@@ -14,31 +14,17 @@ class ResuCraftApp {
     this.zoomLevel = 100;
     this.lastReplacedBullet = null;
 
-    // Auto-restore only custom user sessions from localStorage (never pre-fill old sample JDs on fresh launch)
+    // Always start with a clean empty scanner on page launch (no old JD pre-filled).
+    // Clear legacy 'resucraft_session' so stale JDs from earlier sessions never reappear on startup.
     try {
-      const saved = localStorage.getItem('resucraft_session');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.resumeData && parsed.currentProfileId === 'custom') {
-          this.resumeData = parsed.resumeData;
-          this.jdText = parsed.jdText || "";
-          this.currentProfileId = 'custom';
-          this.hasUserLoadedResume = true;
-        }
-      }
-    } catch(e) { /* localStorage unavailable or corrupt — continue with defaults */ }
+      localStorage.removeItem('resucraft_session');
+    } catch(e) {}
 
     this.init();
   }
 
   saveSession() {
-    try {
-      localStorage.setItem('resucraft_session', JSON.stringify({
-        resumeData: this.resumeData,
-        jdText: this.jdText,
-        currentProfileId: this.currentProfileId
-      }));
-    } catch(e) { /* storage full or private mode — silent fail */ }
+    // Keep current work in-memory during active session; do not persist stale JDs across fresh launches.
   }
 
   init() {
