@@ -816,28 +816,34 @@ class ResumeEngine {
   }
 
   /**
-   * Generates 3 authentic, domain-tailored summary variations based on candidate's background + target JD
+   * Generates 3 authentic, domain-tailored summary variations based strictly on the candidate's real background + target JD.
+   * NEVER fabricates employers, degrees, certifications, or fake metrics.
    */
   generateTailoredSummaries(candidateName, targetRole, yearsExp = "3+", topKeywords = [], originalSummary = "") {
     const rawKeywords = (topKeywords || []).slice(0, 4).map(k => typeof k === 'string' ? k : (k && k.term ? k.term : '')).filter(Boolean);
-    const kwString = rawKeywords.length > 0 ? rawKeywords.join(", ") : "SQL, Python, Power BI, Data Governance";
-    const cleanRole = targetRole || "Senior Business Analyst";
+    const kwString = rawKeywords.length > 0 ? rawKeywords.join(", ") : "cross-functional collaboration, process optimization, and analytical reporting";
+    const cleanRole = (targetRole && !targetRole.endsWith('.')) ? targetRole : "Experienced Professional";
+    const cleanOrig = (originalSummary || "").trim().replace(/\.+$/, "");
+
+    const alignedOriginal = cleanOrig
+      ? `${cleanOrig}. Skilled in ${kwString} to support data-driven operations and measurable outcomes.`
+      : `Results-driven ${cleanRole} with ${yearsExp} years of hands-on experience delivering operational excellence, data integrity, and stakeholder reporting. Skilled in ${kwString}.`;
 
     return [
       {
         id: "sum-transferable",
-        label: "Strategic & Transferable Alignment (Recommended for Target Role)",
-        text: `Results-driven ${cleanRole} with ${yearsExp} years of hands-on experience in enterprise analytics, data integrity, and operational reporting at Titan and Amazon. Proven track record establishing robust ${kwString} frameworks, automating executive KPI suites in Power BI and SQL, and partnering with cross-functional leadership to eliminate data discrepancies and optimize business throughput. M.Tech in Big Data Analytics and Microsoft Certified PL-300.`
+        label: "Authentic Summary + Target Keyword Alignment (Recommended)",
+        text: alignedOriginal
       },
       {
         id: "sum-quantified",
-        label: "Quantified Business Impact & ROI Maximizer",
-        text: `Business Analyst with ${yearsExp} years delivering high-impact analytics across retail and e-commerce networks. Spearheaded data validation and sales velocity initiatives unlocking ₹3.2+ Cr in working capital/sales opportunities and mitigating defect rates by 15–25% across 25K+ SKUs and large-scale delivery routes. Expert in SQL, Python, Power BI, and ${kwString}, with proven competence in root cause remediation and dashboard automation.`
+        label: "Outcome & Impact Focused",
+        text: `${cleanRole} with ${yearsExp} years of experience driving process accuracy, regulatory/operational compliance, and measurable performance improvements. Proven ability to apply ${kwString} across complex workflows.`
       },
       {
         id: "sum-techno-functional",
-        label: "Modern Analytics Stack & Data Quality Focus",
-        text: `Techno-functional Analytics Professional skilled in bridging complex transactional datasets with executive decision-making. Hands-on expertise building scalable analytics pipelines across AWS (Redshift, S3), Azure, and SQL databases, combined with predictive modeling in scikit-learn and XGBoost. Champion of ${kwString} standards, metadata lineage, and audit compliance across downstream operational systems.`
+        label: "Core Competencies & Systems Focus",
+        text: `Detail-oriented ${cleanRole} experienced in managing end-to-end operational workflows, cross-functional coordination, and quality assurance. Hands-on capability integrating ${kwString} into repeatable reporting and decision-making processes.`
       }
     ];
   }
@@ -905,14 +911,15 @@ class ResumeEngine {
       }
     }
 
-    // 3. Update Summary with target alignment if missing terms exist
-    if (validMissing.length > 0) {
-      const topTermsList = validMissing.map(k => k.term || k);
-      const summaries = this.generateTailoredSummaries(resumeData.name, resumeData.targetTitle, "3+", topTermsList, resumeData.summary);
-      if (summaries && summaries.length > 0) {
-        resumeData.summary = summaries[0].text;
+    // 3. Update Summary with target alignment ONLY by gently appending missing competencies to existing summary (never overwrite real background)
+    if (validMissing.length > 0 && resumeData.summary && resumeData.summary.trim().length > 15) {
+      const topTermsList = validMissing.slice(0, 3).map(k => k.term || k).filter(Boolean);
+      const missingInSum = topTermsList.filter(t => !resumeData.summary.toLowerCase().includes(t.toLowerCase()));
+      if (missingInSum.length > 0) {
+        const cleanOrig = resumeData.summary.trim().replace(/\.+$/, "");
+        resumeData.summary = `${cleanOrig}. Experienced in ${missingInSum.join(', ')}.`;
         summaryUpdated = true;
-        changelog.push(`Aligned professional summary with target role requirements`);
+        changelog.push(`Aligned professional summary with target competencies`);
       }
     }
 

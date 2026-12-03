@@ -343,14 +343,16 @@ class ResumeParser {
       }
     }
 
-    // Target title and location from top lines
+    // Target title and location from top header lines ONLY (stop before any section header like Professional Summary)
     for (let i = 0; i < Math.min(5, rawLines.length); i++) {
       const line = rawLines[i];
-      if (line === result.name || isSectionHeader(line)) continue;
+      if (isSectionHeader(line)) break;
+      if (line === result.name) continue;
       if (!result.targetTitle && !emailRe.test(line) && !phoneRe.test(line) && !linkedinRe.test(line)) {
         const parts = line.split(/[|•–—]/);
-        if (parts.length >= 1 && parts[0].trim().length > 2 && parts[0].trim().length < 50) {
-          result.targetTitle = this.cleanText(parts[0]);
+        const cand = parts[0].trim();
+        if (cand.length > 2 && cand.length < 50 && !cand.endsWith('.')) {
+          result.targetTitle = this.cleanText(cand);
         }
         if (parts.length >= 2 && !result.location) {
           result.location = this.cleanText(parts[1]);
@@ -449,6 +451,11 @@ class ResumeParser {
 
     // 6. Process Certifications
     result.certifications = this.parseCertifications(sections.certifications);
+
+    // 7. Fallback targetTitle from most recent role if not explicitly listed in header
+    if (!result.targetTitle && result.experience.length > 0 && result.experience[0].title) {
+      result.targetTitle = result.experience[0].title;
+    }
 
     return result;
   }
