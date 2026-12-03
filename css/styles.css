@@ -1450,17 +1450,18 @@ html, body {
     font-size: 15px !important;
   }
 
-  /* Header Mobile Optimization with CSS Grid */
+  /* Header Mobile Optimization */
   .app-header {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) auto !important;
-    grid-template-rows: auto auto !important;
-    row-gap: 8px !important;
-    column-gap: 8px !important;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px !important;
     padding: 8px 12px !important;
     height: auto !important;
     min-height: 52px;
-    background: #0b0f19 !important;
+    background: #FFFFFF !important;
+    border-bottom: 1px solid #E2E8F0 !important;
     width: 100% !important;
     max-width: 100vw !important;
     box-sizing: border-box !important;
@@ -3354,16 +3355,21 @@ html, body {
   color: #8C8B85;
 }
 
+/* Results Navigation Bar */
 /* Results Navigation Bar with Integrated ATS Match Score Strip */
 .results-header-bar {
+  height: 50px !important;
+  min-height: 50px !important;
   height: auto !important;
   min-height: 62px !important;
   max-height: none !important;
+  background: #F8FAFC !important;
   background: #FFFFFF !important;
   border-bottom: 1px solid #E2E8F0 !important;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
+  padding: 0 20px 0 18px !important;
   padding: 8px 20px 8px 18px !important;
   gap: 16px !important;
   position: sticky !important;
@@ -3374,15 +3380,20 @@ html, body {
 .rhb-left {
   display: flex;
   align-items: center;
+  gap: 14px;
   gap: 12px;
   flex-shrink: 0;
 }
 
 .rhb-center {
+  position: absolute;
+  left: calc(540px + (100% - 540px) / 2);
+  transform: translateX(-50%);
   flex: 1 1 auto;
   display: flex;
   align-items: center;
   justify-content: center;
+  pointer-events: auto;
   min-width: 0;
 }
 
@@ -3393,6 +3404,10 @@ html, body {
   flex-shrink: 0;
 }
 
+@media (max-width: 1200px) {
+  .rhb-center {
+    left: calc(480px + (100% - 480px) / 2);
+  }
 /* Compact Horizontal Score Strip */
 .rhb-score-strip {
   display: flex;
@@ -3406,6 +3421,11 @@ html, body {
   width: 100%;
 }
 
+@media (max-width: 1080px) {
+  .rhb-center {
+    position: static;
+    transform: none;
+  }
 .rhb-dial-wrap {
   position: relative;
   width: 44px;
@@ -3416,6 +3436,7 @@ html, body {
   justify-content: center;
 }
 
+@media (max-width: 992px) {
 .score-svg-sm {
   width: 44px;
   height: 44px;
@@ -3501,13 +3522,21 @@ html, body {
 
 @media (max-width: 1120px) {
   .results-header-bar {
+    height: auto !important;
+    display: flex !important;
     flex-wrap: wrap !important;
+    justify-content: space-between !important;
     gap: 8px !important;
+    padding: 8px 12px !important;
     padding: 8px 14px !important;
   }
   .rhb-center {
+    position: static;
+    transform: none;
     order: 3;
     width: 100%;
+    justify-content: center;
+    padding-top: 2px;
     flex-basis: 100%;
   }
   .rhb-score-strip {
