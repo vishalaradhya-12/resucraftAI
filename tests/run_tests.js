@@ -529,4 +529,83 @@ test('Complete Keerthna PDF parses full wrapped summary, PDF annotations, B.Tech
   assert.strictEqual(parsed.projects[2].name, 'E-commerce Customer Journey & Conversion Analytics');
 });
 
+// 16. Canva 2-Column Sidebar PDF (Gagana Mattad Style): Padded Box Widths, CONTACT/PROFILE Isolation, Tracked KEY SKILLS, & LinkedIn Fallback
+test('Canva 2-col sidebar PDF splits padded boxes, never uses CONTACTPROFILE as name, separates LANGUAGES from PROFILE, and catches K E Y S K I L L S', async () => {
+  const gaganaItems = [
+    // Left sidebar items (with inflated Canva bounding width w=190 on "CONTACT"!)
+    { str: 'CONTACT', transform: [1, 0, 0, 12, 40, 690], width: 190 },
+    { str: '+91 9148202275', transform: [1, 0, 0, 10, 40, 670], width: 110 },
+    { str: 'gaganasm192001@gmail.com', transform: [1, 0, 0, 10, 40, 655], width: 145 },
+    { str: 'linkedin.com/in/gagana-mattad-s-50891b25b', transform: [1, 0, 0, 9, 40, 640], width: 155 },
+    { str: 'SKILLS', transform: [1, 0, 0, 11, 40, 600], width: 60 },
+    { str: 'OS: Linux (RedHat), Windows, MAC', transform: [1, 0, 0, 9.5, 40, 580], width: 140 },
+    { str: 'AWS: EC2, S3, IAM, RDS, VPC, CloudWatch', transform: [1, 0, 0, 9.5, 40, 565], width: 145 },
+    { str: 'Programming & Scripting: Python, C, SQL', transform: [1, 0, 0, 9.5, 40, 550], width: 145 },
+    { str: 'LANGUAGES', transform: [1, 0, 0, 11, 40, 510], width: 80 },
+    { str: 'ENGLISH, HINDI, KANNADA', transform: [1, 0, 0, 9.5, 40, 495], width: 130 },
+
+    // Right main column overlapping exact Y rows!
+    { str: 'PROFILE', transform: [1, 0, 0, 12, 225, 690], width: 70 },
+    { str: 'Enthusiastic and motivated tech fresher with a creative mindset and a strong willingness to', transform: [1, 0, 0, 10, 225, 670], width: 320 },
+    { str: 'learn. Skilled in problem-solving, teamwork, and eager to contribute innovative solutions in a', transform: [1, 0, 0, 10, 225, 655], width: 320 },
+    { str: 'dynamic work environment.', transform: [1, 0, 0, 10, 225, 640], width: 160 },
+    { str: 'EXPERIENCE', transform: [1, 0, 0, 11, 225, 605], width: 90 },
+    { str: 'Junior Process Engineer', transform: [1, 0, 0, 10.5, 225, 585], width: 150 },
+    { str: 'Radial1   NOV 2024 - JUL 2025', transform: [1, 0, 0, 10, 225, 570], width: 280 },
+    { str: '• Led standardization initiatives for tools, fixtures, and assembly techniques, improving consistency across production lines.', transform: [1, 0, 0, 10, 225, 550], width: 320 },
+    { str: 'K E Y S K I L L S', transform: [1, 0, 0, 11, 225, 515], width: 110 },
+    { str: 'LINUX: Configured and managed Virtual machines through VMware workstation, Monitoring the server', transform: [1, 0, 0, 10, 225, 495], width: 320 },
+    { str: 'KEY PROJECTS', transform: [1, 0, 0, 11, 225, 465], width: 100 },
+    { str: 'Deploying a Static Website on AWS S3 with CloudFront (APR, 2025)', transform: [1, 0, 0, 10, 225, 445], width: 300 },
+    { str: '• Hosted static portfolio on Amazon S3 and configured CloudFront CDN for low-latency global delivery.', transform: [1, 0, 0, 10, 225, 430], width: 320 }
+  ];
+
+  ctx.window.pdfjsLib = {
+    GlobalWorkerOptions: {},
+    getDocument: () => ({
+      promise: Promise.resolve({
+        numPages: 1,
+        getPage: async () => ({
+          getTextContent: async () => ({ items: gaganaItems })
+        })
+      })
+    })
+  };
+
+  const extracted = await parser.extractTextFromFile({ name: 'gagana.pdf', arrayBuffer: async () => new ArrayBuffer(8) });
+  const parsed = parser.parseText(extracted);
+
+  assert.notStrictEqual(parsed.name, 'CONTACTPROFILE');
+  assert.strictEqual(parsed.name, 'Gagana Mattad S');
+  assert.ok(parsed.summary.includes('Enthusiastic and motivated tech fresher'), 'PROFILE column should become summary cleanly');
+  assert.ok(!JSON.stringify(parsed.skills['Languages'] || []).includes('Enthusiastic'), 'Languages must NOT swallow PROFILE summary');
+  assert.strictEqual(parsed.experience.length, 1);
+  assert.strictEqual(parsed.experience[0].bullets.length, 1);
+  assert.ok(!parsed.experience[0].bullets[0].includes('K E Y'), 'Experience bullet must NOT swallow K E Y S K I L L S');
+  assert.ok(parsed.skills['LINUX'] && parsed.skills['LINUX'].length > 0, 'KEY SKILLS tracked heading must route LINUX into skills');
+  assert.strictEqual(parsed.projects.length, 1);
+  assert.strictEqual(parsed.projects[0].name, 'Deploying a Static Website on AWS S3 with CloudFront');
+  assert.strictEqual(parsed.projects[0].role, 'APR, 2025');
+});
+
+// 17. Direct Guard Against Glued CONTACTPROFILE + Embedded Tracked Header Inside Plain Text
+test('Guards against CONTACTPROFILE blob and embedded K E Y S K I L L S header even without coordinate split', () => {
+  const fusedText = `CONTACTPROFILE
++91 9148202275 | gaganasm192001@gmail.com | linkedin.com/in/gagana-mattad-s-50891b25b
+SKILLS
+Languages: ENGLISH, HINDI, KANNADA
+Enthusiastic and motivated tech fresher with a creative mindset and strong willingness to learn.
+EXPERIENCE
+Junior Process Engineer
+Radial1   NOV 2024 - JUL 2025
+• Led standardization across production lines. K E Y S K I L L S LINUX: Configured Virtual machines, Monitoring server`;
+
+  const parsed = parser.parseText(fusedText);
+  assert.strictEqual(parsed.name, 'Gagana Mattad S');
+  assert.ok(parsed.summary.includes('Enthusiastic and motivated'));
+  assert.ok(!JSON.stringify(parsed.skills['Languages'] || []).includes('Enthusiastic'));
+  assert.ok(!parsed.experience[0].bullets[0].includes('LINUX:'));
+  assert.ok(parsed.skills['LINUX']);
+});
+
 runAll();

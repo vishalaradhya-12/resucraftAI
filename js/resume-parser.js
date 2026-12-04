@@ -93,6 +93,14 @@ class ResumeParser {
         }
       }
 
+      // Estimate true glyph end X (table/Canva PDF boxes often pad `it.w` across the entire column width)
+      const effEndX = (it) => {
+        const tLen = it.str.trim().length;
+        const capW = Math.max(tLen * it.h * 0.95, it.h * 1.4);
+        const w = (tLen > 0 && tLen <= 28 && !it.str.includes('  ') && it.w > capW * 1.45) ? capW : it.w;
+        return it.x + w;
+      };
+
       // Reconstruct each visual line preserving true spacing without mid-word kerning splits
       const renderItemsToLines = (subsetItems) => {
         const grouped = [];
@@ -127,7 +135,7 @@ class ResumeParser {
             if (!it.str) continue;
             if (/^\s+$/.test(it.str)) {
               if (lineStr && !lineStr.endsWith(' ')) lineStr += ' ';
-              prevEnd = Math.max(prevEnd || it.x, it.x + it.w);
+              prevEnd = Math.max(prevEnd || it.x, effEndX(it));
               continue;
             }
             if (prevEnd !== null) {
@@ -138,7 +146,7 @@ class ResumeParser {
               }
             }
             lineStr += it.str;
-            prevEnd = it.x + it.w;
+            prevEnd = effEndX(it);
           }
           const cleanedLine = this.stripInlineDividers(lineStr).trim();
           if (cleanedLine) out.push({ y: line.y, text: cleanedLine });
@@ -153,26 +161,34 @@ class ResumeParser {
       const nonHeaderItems = items.filter(it => it.h <= 16 && it.str.trim().length > 0 && !/^(?:[-_=─━—–~*•·.|\\/\s]){3,}$/.test(it.str.trim()));
       if (nonHeaderItems.length >= 10) {
         const minX = Math.min(...nonHeaderItems.map(i => i.x));
-        const maxX = Math.max(...nonHeaderItems.map(i => i.x + i.w));
+        const maxX = Math.max(...nonHeaderItems.map(effEndX));
         const spanX = maxX - minX;
+
+        // Ignore a top 15% full-width name/contact banner when scoring column gutters below
+        const minY = Math.min(...nonHeaderItems.map(i => i.y));
+        const maxY = Math.max(...nonHeaderItems.map(i => i.y));
+        const bodyZoneItems = (maxY - minY > 120)
+          ? nonHeaderItems.filter(i => i.y <= maxY - (maxY - minY) * 0.14)
+          : nonHeaderItems;
+        const scanItems = bodyZoneItems.length >= 8 ? bodyZoneItems : nonHeaderItems;
 
         if (spanX > 220) {
           let bestGutterX = null;
           let bestScore = 0;
-          // Scan candidate vertical gutters between 28% and 56% across page width
-          for (let frac = 0.28; frac <= 0.56; frac += 0.04) {
+          // Scan candidate vertical gutters finely (every ~2% of page width across 24%..60%)
+          for (let frac = 0.24; frac <= 0.60; frac += 0.02) {
             const gx = minX + spanX * frac;
-            const crosses = nonHeaderItems.filter(it => it.x < gx - 4 && (it.x + it.w) > gx + 4).length;
-            if (crosses / nonHeaderItems.length > 0.14) continue;
+            const crosses = scanItems.filter(it => it.x < gx - 3 && effEndX(it) > gx + 3).length;
+            if (crosses / scanItems.length > 0.16) continue;
 
-            const leftItems = nonHeaderItems.filter(it => (it.x + it.w) <= gx + 4);
-            const rightItems = nonHeaderItems.filter(it => it.x >= gx - 4);
+            const leftItems = scanItems.filter(it => effEndX(it) <= gx + 4);
+            const rightItems = scanItems.filter(it => it.x >= gx - 4);
             const leftLines = renderItemsToLines(leftItems);
             const rightLines = renderItemsToLines(rightItems);
 
-            const nonDateRight = rightLines.filter(l => l.text.length > 20 || /^[A-Z\s]{4,}$/.test(l.text)).length;
+            const nonDateRight = rightLines.filter(l => l.text.length > 18 || /^[A-Z\s]{4,}$/.test(l.text)).length;
             if (leftLines.length >= 4 && rightLines.length >= 4 && nonDateRight >= 2) {
-              const score = Math.min(leftLines.length, rightLines.length) - crosses;
+              const score = Math.min(leftLines.length, rightLines.length) * 2 - crosses;
               if (score > bestScore) {
                 bestScore = score;
                 bestGutterX = gx;
@@ -181,11 +197,15 @@ class ResumeParser {
           }
 
           if (bestGutterX !== null) {
-            const topFullHeader = items.filter(it => it.x < bestGutterX - 4 && (it.x + it.w) > bestGutterX + 4 && (it.h >= 12 || it.str.includes('@')));
-            const headerBottomY = topFullHeader.length > 0 ? Math.min(...topFullHeader.map(i => i.y)) - 4 : Infinity;
+            const topFullHeader = items.filter(it => it.x < bestGutterX - 4 && effEndX(it) > bestGutterX + 4 && (it.h >= 11 || it.str.includes('@')));
+            const leftColNonHeader = nonHeaderItems.filter(it => effEndX(it) <= bestGutterX + 4);
+            const maxLeftY = leftColNonHeader.length > 0 ? Math.max(...leftColNonHeader.map(i => i.y)) : 0;
+            const largeBannerTop = items.filter(it => it.h >= 17 && it.y >= maxLeftY - 6);
+            const cutCandidates = [...topFullHeader, ...largeBannerTop];
+            const headerBottomY = cutCandidates.length > 0 ? Math.min(...cutCandidates.map(i => i.y)) - 4 : Infinity;
             const headerItems = items.filter(it => it.y >= headerBottomY);
             const bodyItems = items.filter(it => it.y < headerBottomY);
-            const leftBody = bodyItems.filter(it => (it.x + it.w) <= bestGutterX + 4);
+            const leftBody = bodyItems.filter(it => effEndX(it) <= bestGutterX + 4);
             const rightBody = bodyItems.filter(it => it.x >= bestGutterX - 4);
 
             pageLines = [
@@ -302,10 +322,10 @@ class ResumeParser {
       .replace(/\b(WHO)[ \t]*-[ \t]*(DD)\b/gi, '$1-$2')
       .replace(/\b(follow)[ \t]*-[ \t]*(up)\b/gi, '$1-$2')
       .replace(/\b(dose)[ \t]*-[ \t]*(response)\b/gi, '$1-$2')
-      // Trailing single lowercase letter kerning split (skip enumerators like plan b, grade c, phase b)
-      .replace(/\b(?!(?:plan|phase|part|type|class|grade|level|tier|series|option|vitamin|hepatitis|model|group|stage|section)\b)([a-zA-Z]{4,})[ \t]+([b-z])\b/g, '$1$2')
-      // Leading single uppercase letter kerning split (horizontal spaces ONLY)
-      .replace(/\b([A-Z])[ \t]+([a-z]{3,})\b/g, '$1$2')
+      // Trailing single lowercase letter kerning split (skip enumerators like plan b, grade c, objective c)
+      .replace(/\b(?!(?:plan|phase|part|type|class|grade|level|tier|series|option|vitamin|hepatitis|model|group|stage|section|objective|team|unit|zone|block|wave|track|shift|batch|clause|annex|schedule|appendix)\b)([a-zA-Z]{4,})[ \t]+([b-z])\b/g, '$1$2')
+      // Leading single uppercase letter kerning split (never merge English pronouns/articles "A"/"I" or "C"/"R")
+      .replace(/\b(?![AICR]\b)([A-Z])[ \t]+([a-z]{3,})\b/g, '$1$2')
       // Known justified PDF fragments
       .replace(/\b(Redo)[ \t]+(care)\b/gi, '$1$2')
       .replace(/\b(Ph)[ \t]+(armacy)\b/gi, '$1$2')
@@ -313,8 +333,8 @@ class ResumeParser {
       .replace(/\b(Certificat)[ \t]+(ion)\b/gi, '$1$2')
       .replace(/\b(Trave)[ \t]+(lling)\b/gi, '$1$2')
       .replace(/\b(Lt)[ \t]+(d)\b/gi, '$1$2')
-      // Fix uppercase name breaks on the SAME line: "Vivek A RADHYA" -> "Vivek ARADHYA" (never merge across lines!)
-      .replace(/\b([A-Z])[ \t]+([A-Z]{3,})\b/g, '$1$2')
+      // Fix uppercase name breaks preceded by a lowercase word: "Vivek A RADHYA" -> "Vivek ARADHYA"
+      .replace(/([a-z]{2,}[ \t]+)([A-Z])[ \t]+([A-Z]{3,})\b/g, '$1$2$3')
       // Fix spaced LinkedIn URLs
       .replace(/linkedin\.com\/in\/([a-zA-Z0-9_-]+)[ \t]*-[ \t]*([a-zA-Z0-9_-]+)/gi, 'linkedin.com/in/$1-$2')
       // Join line-broken conjunctions / ampersands in lists
@@ -555,15 +575,19 @@ class ResumeParser {
     const isNameInvalid = (n) => {
       if (!n) return true;
       const cleanN = n.replace(/[.,]+$/, '').trim();
-      const roleOnlyRe = /^(?:senior|sr\.?|junior|jr\.?|lead|principal|chief|staff|associate|assistant|intern)?\s*(?:data|business|software|systems|financial|qa|product|project|program|marketing|operations|sales|cloud|clinical)?\s*(?:analyst|engineer|developer|manager|director|architect|scientist|consultant|specialist|designer|officer|trainee|intern|coordinator|administrator|executive|pharmacist|accountant|auditor)s?$/i;
+      const spacelessN = cleanN.replace(/\s+/g, '').toLowerCase();
+      const roleOnlyRe = /^(?:senior|sr\.?|junior|jr\.?|lead|principal|chief|staff|associate|assistant|intern)?\s*(?:data|business|software|systems|financial|qa|product|project|program|marketing|operations|sales|cloud|clinical|process)?\s*(?:analyst|engineer|developer|manager|director|architect|scientist|consultant|specialist|designer|officer|trainee|intern|coordinator|administrator|executive|pharmacist|accountant|auditor)s?$/i;
       const cityCountryRe = /^[A-Za-z.\s]{2,25},\s*(?:[A-Z]{2}|[A-Za-z.\s]{2,25})$/;
-      return /^(?:professional\s+|executive\s+|career\s+|profile\s+)?(?:summary|profile\s+summary|executive\s+profile|profile|statement|objective|about\s+me|experience|work\s+experience|internships?|skills|key\s+skills|technical\s+skills|education|projects?|projects?\s*(?:&|and)\s*virtual\s+experience|achievements?|courses?|certifications?|curriculum\s+vitae|resume|cv)\b/i.test(cleanN)
+      const headerBlobRe = /^(?:contact(?:profile|info|details|information)?|profilesummary|professionalsummary|executivesummary|careerobjective|aboutme|technicalskills|keyskills|coreskills|skillsummary|workexperience|professionalexperience|employmenthistory|keyprojects|personalprojects|languagesknown)$/i;
+      return /^(?:professional\s+|executive\s+|career\s+|profile\s+|personal\s+|contact\s+)?(?:summary|profile\s*summary|executive\s*profile|profile|statement|objective|about\s+me|contact(?:\s+(?:info|details|information|profile))?|experience|work\s+experience|internships?|skills|key\s+skills|technical\s+skills|education|projects?|projects?\s*(?:&|and)\s*virtual\s+experience|achievements?|courses?|certifications?|curriculum\s+vitae|resume|cv)\b/i.test(cleanN)
+        || headerBlobRe.test(spacelessN)
         || roleOnlyRe.test(cleanN)
         || cityCountryRe.test(cleanN);
     };
 
     // Comprehensive Section Classification Headers (singular/plural + common variations)
     const secHeaders = [
+      { key: 'contact', regex: /^contact(?:\s*(?:details|info|information))?$/i },
       { key: 'summary', regex: /^(?:professional\s+|executive\s+|career\s+|profile\s+|personal\s+)?(?:summary|profile\s+summary|executive\s+profile|profile|statement|objective|career\s+objective|career\s+overview|professional\s+overview|career\s+snapshot|summary\s+of\s+qualifications|about\s+me|about|highlights|career\s+highlights|bio|overview)$/i },
       { key: 'skills', regex: /^(?:technical\s+|core\s+|key\s+|functional\s+)?(?:skills|skill\s+set|technologies|tools|tech\s+stack|technical\s+stack|competencies|proficiencies|expertise|areas\s+of\s+expertise|skills\s+summary|summary\s+of\s+skills)(?:\s*(?:&|and|\/)\s*(?:tools|technologies|skills|competencies|expertise|abilities))?$/i },
       { key: 'languages', regex: /^(?:languages|languages\s+known|spoken\s+languages)$/i },
@@ -574,18 +598,36 @@ class ResumeParser {
       { key: 'other', regex: /^(?:hobbies|interests|extracurricular(?:\s+activities)?|declaration|personal\s+details|personal\s+information|references|strengths|key\s+strengths|volunteering|volunteer\s+experience)$/i }
     ];
 
+    const spacelessHeaderMap = [
+      { key: 'contact', regex: /^contact(?:details|info|information)?$/i },
+      { key: 'summary', regex: /^(?:professional|executive|career|profile|personal)?(?:summary|profilesummary|profile|objective|careerobjective|aboutme)$/i },
+      { key: 'skills', regex: /^(?:technical|core|key|functional)?(?:skills|skillset|technologies|tools|techstack|competencies|expertise|skillsummary|keyskills|technicalskills|coreskills)$/i },
+      { key: 'languages', regex: /^languages(?:known)?$/i },
+      { key: 'experience', regex: /^(?:work|professional|employment|relevant|industry)?(?:experience|workexperience|professionalexperience|employmenthistory|internships?)$/i },
+      { key: 'projects', regex: /^(?:key|selected|technical|featured|personal|academic|major|capstone)?projects?$/i },
+      { key: 'education', regex: /^(?:education|academicbackground|academics|qualifications)$/i },
+      { key: 'certifications', regex: /^(?:certifications?|certificates?|courses?|achievements?|honors?|awards?)$/i },
+      { key: 'other', regex: /^(?:hobbies|interests|declaration|personaldetails|references|strengths|volunteering)$/i }
+    ];
+
     const isSectionHeader = (line) => {
       let clean = line
         .replace(/^[•\-\*#\d\.\)\(\[\]_=─━—–|\s]+/, '')
         .replace(/[:\-–—_=─━\]\|\s]+$/, '')
         .trim();
-      // Normalize tracked-out uppercase letters ("S K I L L S" -> "SKILLS", "W O R K  E X P E R I E N C E" -> "WORK EXPERIENCE")
+      // Normalize tracked-out uppercase letters ("S K I L L S" -> "SKILLS", "K E Y S K I L L S" -> "KEYSKILLS")
       if (/^(?:[A-Z]\s+){3,}[A-Z](?:\s+(?:[A-Z]\s+)*[A-Z])*$/.test(clean)) {
         clean = clean.split(/\s{2,}/).map(w => w.replace(/\s+/g, '')).join(' ');
       }
       if (!clean || clean.length > 65) return null;
       for (const h of secHeaders) {
         if (h.regex.test(clean)) return h.key;
+      }
+      const spaceless = clean.replace(/\s+/g, '');
+      if (spaceless.length >= 5 && spaceless.length <= 32) {
+        for (const h of spacelessHeaderMap) {
+          if (h.regex.test(spaceless)) return h.key;
+        }
       }
       return null;
     };
@@ -655,7 +697,7 @@ class ResumeParser {
             if (rawCand.split('|').length >= 3) continue;
             const splitCand = this.extractNameAndTitle(rawCand);
             const candName = splitCand.name;
-            if (candName.length > 2 && candName.length < 48 && !isSectionHeader(candName) && !isNameInvalid(candName) && !emailRe.test(candName) && !phoneRe.test(candName)) {
+            if (candName.length > 2 && candName.length < 48 && !isSectionHeader(candName) && !isNameInvalid(candName) && !emailRe.test(candName) && !phoneRe.test(candName) && !linkedinRe.test(candName) && !githubRe.test(candName) && !candName.includes(':')) {
               result.name = candName;
               if (splitCand.title && !result.targetTitle) result.targetTitle = splitCand.title;
               if (splitCand.location && !result.location) result.location = splitCand.location;
@@ -666,11 +708,11 @@ class ResumeParser {
         // Fallback: if contact info shared the exact same PDF line as the name (e.g. "John Doe | john@example.com")
         if (!result.name || isNameInvalid(result.name)) {
           const strippedSame = line
-            .replace(emailRe, '').replace(phoneRe, '').replace(linkedinRe, '').replace(githubRe, '').replace(linkedinLabelRe, '')
+            .replace(emailRe, '').replace(phoneRe, '').replace(linkedinRe, '').replace(githubRe, '').replace(linkedinLabelRe, '').replace(portfolioLabelRe, '')
             .replace(/[|•]/g, ' ').replace(/\s+/g, ' ').trim();
           if (strippedSame.length > 2 && strippedSame.length < 85 && !isSectionHeader(strippedSame) && !isNameInvalid(strippedSame)) {
             const splitSame = this.extractNameAndTitle(strippedSame);
-            if (splitSame.name && !isNameInvalid(splitSame.name) && splitSame.name.length < 48) {
+            if (splitSame.name && !isNameInvalid(splitSame.name) && splitSame.name.length < 48 && !splitSame.name.includes(':')) {
               result.name = splitSame.name;
               if (splitSame.title && !result.targetTitle) result.targetTitle = splitSame.title;
               if (splitSame.location && !result.location) result.location = splitSame.location;
@@ -680,11 +722,13 @@ class ResumeParser {
       }
     }
 
-    // Name extraction fallback: first non-header, non-contact line from the top
+    // Name extraction fallback: first non-header, non-contact line from the top before body sections
     if (!result.name || isNameInvalid(result.name)) {
       for (let i = 0; i < Math.min(6, rawLines.length); i++) {
         const line = rawLines[i];
-        if (!isSectionHeader(line) && !isNameInvalid(line) && !emailRe.test(line) && !phoneRe.test(line)) {
+        const secHit = isSectionHeader(line);
+        if (i > 0 && secHit && secHit !== 'contact') break;
+        if (!secHit && !isNameInvalid(line) && !emailRe.test(line) && !phoneRe.test(line) && !linkedinRe.test(line) && !linkedinLabelRe.test(line) && !githubRe.test(line) && !portfolioLabelRe.test(line) && !/https?:\/\//i.test(line) && !line.includes(':')) {
           const splitCand = this.extractNameAndTitle(line);
           if (splitCand.name && splitCand.name.length > 2 && splitCand.name.length < 48 && !isNameInvalid(splitCand.name)) {
             result.name = splitCand.name;
@@ -696,6 +740,18 @@ class ResumeParser {
       }
     }
 
+    // Last-resort candidate name recovery if name banner in PDF was a vector graphic / omitted from text
+    if ((!result.name || isNameInvalid(result.name)) && result.linkedin) {
+      const slug = result.linkedin.replace(/^.*linkedin\.com\/in\//i, '').replace(/\/+$/, '');
+      const cleanSlug = slug
+        .replace(/-(?:[a-f0-9]{6,}|[0-9]{4,}|[a-z0-9]*\d[a-z0-9]{4,})$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .trim();
+      if (cleanSlug.length >= 3 && !isNameInvalid(cleanSlug)) {
+        result.name = cleanSlug.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+      }
+    }
+
     // Target title and location from top header lines ONLY (stop before any section header)
     const prefaceIntroLines = [];
     let collectingPreface = false;
@@ -703,7 +759,7 @@ class ResumeParser {
       const line = rawLines[i];
       if (isSectionHeader(line)) break;
       const extracted = this.extractNameAndTitle(line);
-      if (line === result.name || extracted.name === result.name) continue;
+      if (line === result.name || extracted.name === result.name || isNameInvalid(line)) continue;
       if (emailRe.test(line) || phoneRe.test(line) || linkedinRe.test(line) || linkedinLabelRe.test(line) || githubRe.test(line) || portfolioLabelRe.test(line)) continue;
 
       if (!collectingPreface && !result.targetTitle && line.length > 2 && line.length < 85 && !line.endsWith('.') && line.split(/\s+/).length <= 10) {
@@ -722,6 +778,7 @@ class ResumeParser {
     }
 
     const sections = {
+      contact: [],
       summary: [],
       skills: [],
       languages: [],
@@ -733,14 +790,34 @@ class ResumeParser {
     };
 
     let currentSec = null;
+    const summaryBioHintRe = /\b(?:enthusiastic|motivated|self-motivated|results-driven|experienced|years of experience|skilled in|fresher|willingness to learn|creative mindset)\b/i;
 
     for (let i = 0; i < rawLines.length; i++) {
-      const line = rawLines[i];
+      let line = rawLines[i];
+      // Split embedded tracked-out uppercase header fused onto previous prose (e.g. "...lines. K E Y S K I L L S LINUX: ...")
+      const trackedMatch = line.match(/\b((?:[A-Z]\s+){4,}[A-Z])(?=\s|$)/);
+      if (trackedMatch && trackedMatch.index > 0 && isSectionHeader(trackedMatch[1])) {
+        const beforePart = line.slice(0, trackedMatch.index).trim();
+        const headerPart = trackedMatch[1].trim();
+        const afterPart = line.slice(trackedMatch.index + trackedMatch[1].length).trim();
+        if (beforePart && currentSec && sections[currentSec]) sections[currentSec].push(beforePart);
+        currentSec = isSectionHeader(headerPart);
+        if (afterPart) {
+          if (currentSec && sections[currentSec]) sections[currentSec].push(afterPart);
+        }
+        continue;
+      }
+
       const detectedSec = isSectionHeader(line);
 
       if (detectedSec) {
         currentSec = detectedSec;
         continue;
+      }
+
+      // Prevent narrative bio paragraphs from being swallowed into LANGUAGES
+      if (currentSec === 'languages' && ((line.length > 65 && /[.!?]/.test(line)) || summaryBioHintRe.test(line))) {
+        currentSec = 'summary';
       }
 
       // Guard: Do not let an unrecognized ALL-CAPS standalone heading (e.g. PUBLICATIONS, DECLARATION) dump into Skills
@@ -775,7 +852,14 @@ class ResumeParser {
     for (const rawLine of sections.skills) {
       let line = this.stripInlineDividers(rawLine);
       if (!line || !/[a-zA-Z0-9]/.test(line)) continue;
-      if (/^(?:[•▸✓●▪■◆◇►✔]|[-–—*+]\s+)?[A-Za-z\s&/]+:/.test(line)) {
+      // Guard: never glue narrative bio paragraphs onto a Languages: or Skills: row
+      if (unwrappedSkills.length > 0 && /^languages?\s*:/i.test(unwrappedSkills[unwrappedSkills.length - 1]) && ((line.length > 65 && /[.!?]/.test(line)) || summaryBioHintRe.test(line))) {
+        if (!result.summary) {
+          sections.summary.push(line);
+        }
+        continue;
+      }
+      if (/^(?:[•▸✓●▪■◆◇►✔]|[-–—*+]\s+)?[A-Za-z0-9][A-Za-z0-9\s&/+.#()-]{1,40}:(?!\/)/.test(line)) {
         unwrappedSkills.push(line);
       } else if (unwrappedSkills.length > 0) {
         if (skillBulletRe.test(line)) {
@@ -791,6 +875,9 @@ class ResumeParser {
         unwrappedSkills.push(line);
       }
     }
+    if (!result.summary && sections.summary.length > 0) {
+      result.summary = this.cleanText(sections.summary.join(' '));
+    }
 
     const skillsObj = {};
     for (const line of unwrappedSkills) {
@@ -799,7 +886,7 @@ class ResumeParser {
         const cleanCat = this.cleanText(cat.replace(/^[•\-\*#\d\.\s]+/, ''));
         const vals = this.splitSkills(rawVals);
         if (vals.length > 0 && cleanCat) {
-          skillsObj[cleanCat] = vals;
+          skillsObj[cleanCat] = [...(skillsObj[cleanCat] || []), ...vals];
         }
       } else {
         const vals = this.splitSkills(line);
@@ -1154,9 +1241,9 @@ class ResumeParser {
         continue;
       }
 
-      const inlineProjDate = line.match(/\s+((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{1,2}\/\d{4})$/i);
+      const inlineProjDate = line.match(/\s*(?:\(((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?,?\s+\d{4}|\d{1,2}\/\d{4})\)|((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?,?\s+\d{4}|\d{1,2}\/\d{4}))$/i);
       const cleanProjLine = inlineProjDate ? line.slice(0, inlineProjDate.index).trim() : line;
-      const inlineProjRoleDate = inlineProjDate ? inlineProjDate[1] : '';
+      const inlineProjRoleDate = inlineProjDate ? (inlineProjDate[1] || inlineProjDate[2] || '').trim() : '';
 
       if (cleanProjLine.length < 90 && !cleanProjLine.endsWith('.')) {
         if (currentProj && currentProj.bullets.length > 0) {
