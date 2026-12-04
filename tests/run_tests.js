@@ -249,7 +249,86 @@ test('PDF item reconstruction sorts out-of-order streams by visual Y/X and joins
   assert.strictEqual(lines[4], 'Monitored data quality');
 });
 
-// 9. Vercel API Adapter Check
+// 9. Arlin Joshua Complete Fresher/Internships Resume Test
+test('Arlin Joshua resume separates PROJECT, INTERNSHIPS, EDUCATION, and COURSES cleanly with zero Skills leakage', () => {
+  const arlinText = `Arlin Joshua
+arlinjosh1402@gmail.com| +91 6364541431|Bengaluru, Karnataka.
+GitHub: github.com/ArlinJosh | LinkedIn: arlin-joshua
+PROFILE SUMMARY
+Self-motivated, organized, and efficient data analyst with hands-on training in Python, SQL, Excel, and Power BI, along with internship experience in data management and reporting. Skilled in cleaning, analyzing, and visualizing data to generate meaningful insights, with strong problem-solving and communication abilities.
+SKILLS
+• Core Analytics & Data Tools: Advanced Excel (VLOOKUP, Pivot Tables, COUNTIFS), SQL (Joins, Aggregations, Subqueries, Window Functions)
+• Data Visualization & Reporting: Power BI (Interactive Dashboards, DAX)
+• Programming & Libraries: Python (Pandas, NumPy, Matplotlib, Seaborn)
+• Other Skills: Data Cleaning, Data Visualization, Git, GitHub, VS Code, Prompt Engineering
+• Soft Skills: Communication, Teamwork, Problem-solving
+• Languages: English, Malayalam, Tamil, Kannada
+PROJECT
+Superstore-Sales Analysis 07/2026
+• Performed end-to-end data analysis using Python, SQL, and Power BI.
+• Cleaned and processed 10, 000+ rows of sales data using Pandas.
+• Used SQL to extract key business insights from structured datasets.
+• Built interactive Power BI dashboard to track sales, profit, and trends.
+• Identified top-performing products and regional sales patterns.
+• Published project on GitHub (link).
+INTERNSHIPS
+Professional Training – Data Analytics
+Data Analytics Trainee at JSpiders 11/2025 – 10/2026
+• Completed training in Python, NumPy, Pandas, SQL, Power BI and Excel.
+• Practiced data cleaning, transformation, and analysis on real datasets.
+• Built basic visualizations and insights using Python and SQL.
+Rats Technologies
+Operations & Data Support Intern 01/2025 – 03/2025
+• Managed trainee admissions and maintained structured data records.
+• Organized and cleaned student data for tracking and reporting.
+• Assisted in frontend development for internal tools.
+• Created structured documentation for training programs.
+EDUCATION
+Bangalore North University   KGF, Karnataka
+Bachelor Of Computer Applications CGPA: 8.52 (A+)   Graduated: 2025
+COURSES
+• Data Analytics Course – Q & J Spiders
+• ChatGPT, Generative AI & Prompt Engineering Masterclass – Udemy
+• 90 Days Internship in Data Support and Management – Rats Technologies`;
+
+  const parsed = parser.parseText(arlinText);
+  assert.strictEqual(parsed.name, 'Arlin Joshua');
+  assert.strictEqual(parsed.email, 'arlinjosh1402@gmail.com');
+  assert.strictEqual(parsed.linkedin, 'linkedin.com/in/arlin-joshua');
+  assert.strictEqual(parsed.github, 'github.com/ArlinJosh');
+  assert.ok(parsed.summary.includes('Self-motivated'), 'Summary extracted cleanly');
+
+  // Skills must NOT contain PROJECT or INTERNSHIPS
+  const skillsStr = JSON.stringify(parsed.skills);
+  assert.ok(!skillsStr.includes('Superstore-Sales') && !skillsStr.includes('JSpiders'), 'Skills must not swallow PROJECT or INTERNSHIPS');
+
+  // PROJECT must parse cleanly with 10,000+ fixed
+  assert.strictEqual(parsed.projects.length, 1, `Expected 1 project, got ${parsed.projects.length}`);
+  assert.strictEqual(parsed.projects[0].name, 'Superstore-Sales Analysis');
+  assert.strictEqual(parsed.projects[0].role, '07/2026');
+  assert.strictEqual(parsed.projects[0].bullets.length, 6, 'Project should have 6 bullets');
+  assert.ok(parsed.projects[0].bullets[1].includes('10,000+'), 'Should fix "10, 000+" to "10,000+"');
+
+  // INTERNSHIPS must parse into 2 experience roles cleanly
+  assert.strictEqual(parsed.experience.length, 2, `Expected 2 internships, got ${parsed.experience.length}`);
+  assert.strictEqual(parsed.experience[0].company, 'JSpiders');
+  assert.ok(parsed.experience[0].title.includes('Data Analytics Trainee'));
+  assert.strictEqual(parsed.experience[1].title, 'Operations & Data Support Intern');
+  assert.strictEqual(parsed.experience[1].company, 'Rats Technologies');
+  assert.strictEqual(parsed.experience[1].bullets.length, 4);
+
+  // EDUCATION must NOT swallow COURSES or retain "Graduated:"
+  assert.strictEqual(parsed.education.length, 1, `Expected 1 education entry, got ${parsed.education.length}`);
+  assert.strictEqual(parsed.education[0].institution, 'Bangalore North University');
+  assert.strictEqual(parsed.education[0].location, 'KGF, Karnataka');
+  assert.ok(!parsed.education[0].degree.includes('Graduated'), 'Degree should not include "Graduated:"');
+  assert.strictEqual(parsed.education[0].year, '2025');
+
+  // COURSES must parse cleanly into 3 items
+  assert.strictEqual(parsed.certifications.length, 3, `Expected 3 courses, got ${parsed.certifications.length}`);
+});
+
+// 10. Vercel API Adapter Check
 test('Vercel /api/parse-resume adapter exports valid handler', () => {
   const fn = require('../api/parse-resume.js');
   assert.strictEqual(typeof fn, 'function');

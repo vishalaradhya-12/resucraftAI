@@ -5,12 +5,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>ResuCraft AI — Tailor Your Resume to Any Job in 1 Click</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230284C7' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3m0 14v3M2 12h3m14 0h3'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230284C7' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3m0 14v3M2 12h3m14 0h3'/%3E%3C/svg%3E">
   <meta name="description"
     content="Upload your resume, paste a job description, and ResuCraft AI instantly shows your ATS match score, missing keywords, and auto-tailors your resume to get more interviews. 100% free, runs in your browser.">
 
   <meta name="robots" content="index, follow">
-  <meta name="keywords" content="ResuCraft AI, ATS Resume Optimizer, Resume Tailor, Job Description Match, Free ATS Resume Checker, ATS Score">
+  <meta name="keywords"
+    content="ResuCraft AI, ATS Resume Optimizer, Resume Tailor, Job Description Match, Free ATS Resume Checker, ATS Score">
 
   <!-- Open Graph / Social Share -->
   <meta property="og:type" content="website">
@@ -36,8 +38,8 @@
     rel="stylesheet">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/styles.css?v=20261204_v2">
-  <link rel="stylesheet" href="css/resume-templates.css?v=20261204_v2">
+  <link rel="stylesheet" href="css/styles.css?v=20261203_v3">
+  <link rel="stylesheet" href="css/resume-templates.css?v=20261203_v3">
 
   <style>
     .quickstart-guide {
@@ -91,7 +93,8 @@
   <header class="app-header">
     <div class="brand-wrapper">
       <div class="brand-logo-icon">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"></circle>
           <path d="M12 2v3m0 14v3M2 12h3m14 0h3m-3.5-6.5-2.1 2.1m-8.8 8.8-2.1 2.1m0-13 2.1 2.1m8.8 8.8 2.1 2.1"></path>
         </svg>
@@ -132,8 +135,10 @@
     <!-- Right: Clean Minimal Actions -->
     <div class="header-actions">
       <!-- Try Demo Button -->
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-header-demo-top" title="Explore with a sample resume and job description">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 5px;">
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-header-demo-top"
+        title="Explore with a sample resume and job description">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" style="margin-right: 5px;">
           <polygon points="5 3 19 12 5 21 5 3"></polygon>
         </svg>
         <span>Sample Profile</span>
@@ -152,8 +157,10 @@
 
       <!-- Utilities Popover Menu (More Options) -->
       <div class="header-utils-wrap">
-        <button type="button" class="btn btn-secondary btn-sm btn-icon" id="btn-header-more" title="More Options" aria-label="More Options">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" class="btn btn-secondary btn-sm btn-icon" id="btn-header-more" title="More Options"
+          aria-label="More Options">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="1"></circle>
             <circle cx="19" cy="12" r="1"></circle>
             <circle cx="5" cy="12" r="1"></circle>
@@ -161,7 +168,9 @@
         </button>
         <div class="header-utils-dropdown" id="header-utils-dropdown" style="display: none;">
           <div class="hud-item">
-            <label for="sample-profile-select" style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 5px; font-weight: 500;">Sample Profiles</label>
+            <label for="sample-profile-select"
+              style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 5px; font-weight: 500;">Sample
+              Profiles</label>
             <select id="sample-profile-select" class="form-select form-select-sm" style="width: 100%;">
               <optgroup label="Sample Profiles" id="optgroup-sample-profiles">
                 <option value="vishal_aradhya" selected>Vishal Aradhya (Business Analyst)</option>
@@ -182,7 +191,8 @@
           <button id="btn-header-how-it-works" class="hud-btn" title="How It Works">
             How It Works
           </button>
-          <button id="btn-clear-local-data" class="hud-btn" style="color: #B91C1C;" title="Erase saved resume, JD, and API key from this browser">
+          <button id="btn-clear-local-data" class="hud-btn" style="color: #B91C1C;"
+            title="Erase saved resume, JD, and API key from this browser">
             Erase Local Data
           </button>
           <div class="hud-divider"></div>
@@ -201,23 +211,25 @@
 
   <!-- ================= VIEW 1: 2-BOX SCANNER (CLAUDE-STYLE EDITORIAL CANVAS) ================= -->
   <section class="app-scanner-view" id="view-scanner">
-    
+
     <!-- Hero Value Proposition -->
     <div class="scanner-hero">
       <div class="scanner-hero-badge">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"></circle>
           <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
         </svg>
         <span>Powered by Google Gemini</span>
       </div>
       <h1>Tailor your resume for any role.</h1>
-      <p>Evaluate keyword coverage, uncover qualification gaps, and optimize your bullets with algorithmic precision.</p>
+      <p>Evaluate keyword coverage, uncover qualification gaps, and optimize your bullets with algorithmic precision.
+      </p>
     </div>
 
     <!-- The 2-Box Core Scanner Grid -->
     <div class="scanner-grid">
-      
+
       <!-- BOX 1: Your Resume -->
       <div class="scanner-card" id="box-resume-card">
         <div class="scanner-card-header">
@@ -231,7 +243,8 @@
         <div class="scanner-dropzone-box" id="scanner-dropzone">
           <input type="file" id="scanner-resume-file-input" accept=".pdf,.docx,.txt,.md" style="display: none;">
           <div class="scanner-dropzone-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -239,7 +252,8 @@
           </div>
           <div class="scanner-dropzone-title">Drop your resume here</div>
           <div class="scanner-dropzone-desc">Supports PDF &amp; Word (.docx)</div>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-scanner-browse-file" style="margin-bottom: 8px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-scanner-browse-file"
+            style="margin-bottom: 8px;">
             Browse files
           </button>
           <button type="button" class="btn-micro btn-text-subtle" id="btn-toggle-paste-view">
@@ -267,7 +281,8 @@
           <div>
             <div class="srl-top">
               <span class="srl-icon">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                   <polyline points="14 2 14 8 20 8"></polyline>
                   <line x1="16" y1="13" x2="8" y2="13"></line>
@@ -289,14 +304,16 @@
             <button type="button" class="btn btn-secondary btn-sm" id="btn-scanner-replace-resume" style="flex: 1;">
               Replace File
             </button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-scanner-ai-deep-read" title="Re-evaluate with Gemini Flash">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-scanner-ai-deep-read"
+              title="Re-evaluate with Gemini Flash">
               Re-scan with AI
             </button>
           </div>
         </div>
 
         <!-- Inline Status & AI Message inside Box 1 -->
-        <div id="scanner-box-status" style="display: none; margin-top: 10px; font-size: 12px; padding: 10px 14px; border-radius: 8px;"></div>
+        <div id="scanner-box-status"
+          style="display: none; margin-top: 10px; font-size: 12px; padding: 10px 14px; border-radius: 8px;"></div>
       </div>
 
       <!-- BOX 2: The Job Description -->
@@ -309,7 +326,8 @@
             <button type="button" id="btn-scanner-load-jd" class="btn-link-action" title="Load sample requirements">
               Try Sample Job
             </button>
-            <button type="button" id="btn-scanner-clear-jd" class="btn-link-action btn-link-muted" title="Clear job posting">
+            <button type="button" id="btn-scanner-clear-jd" class="btn-link-action btn-link-muted"
+              title="Clear job posting">
               Clear
             </button>
           </div>
@@ -325,14 +343,16 @@
     <div class="scanner-action-bar">
       <button type="button" class="btn-scan-hero" id="btn-match-and-tailor">
         <span>Evaluate &amp; Tailor Resume</span>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
           <line x1="5" y1="12" x2="19" y2="12"></line>
           <polyline points="12 5 19 12 12 19"></polyline>
         </svg>
       </button>
       <div class="scanner-trust-text">
         Private and client-side. Your resume data remains in your browser.
-        <button type="button" id="btn-open-privacy-modal" class="btn-link-action" style="margin-left: 6px; font-size: 12px;">How your data is handled</button>
+        <button type="button" id="btn-open-privacy-modal" class="btn-link-action"
+          style="margin-left: 6px; font-size: 12px;">How your data is handled</button>
       </div>
     </div>
 
@@ -345,7 +365,8 @@
       <div class="rhb-left">
         <div class="brand-wrapper" id="btn-results-brand-home" style="cursor: pointer;" title="Back to Scanner">
           <div class="brand-logo-icon">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3"></circle>
               <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
             </svg>
@@ -376,19 +397,27 @@
             <div class="rhb-metrics-row">
               <div class="rhb-metric">
                 <div class="rhb-metric-top"><span>Keywords</span><strong id="cov-score-val">85%</strong></div>
-                <div class="meter-track"><div class="meter-fill" id="cov-score-bar" style="width: 85%;"></div></div>
+                <div class="meter-track">
+                  <div class="meter-fill" id="cov-score-bar" style="width: 85%;"></div>
+                </div>
               </div>
               <div class="rhb-metric">
                 <div class="rhb-metric-top"><span>Skills</span><strong id="tech-score-val">90%</strong></div>
-                <div class="meter-track"><div class="meter-fill" id="tech-score-bar" style="width: 90%;"></div></div>
+                <div class="meter-track">
+                  <div class="meter-fill" id="tech-score-bar" style="width: 90%;"></div>
+                </div>
               </div>
               <div class="rhb-metric">
                 <div class="rhb-metric-top"><span>Metrics</span><strong id="quant-score-val">82%</strong></div>
-                <div class="meter-track"><div class="meter-fill" id="quant-score-bar" style="width: 82%;"></div></div>
+                <div class="meter-track">
+                  <div class="meter-fill" id="quant-score-bar" style="width: 82%;"></div>
+                </div>
               </div>
               <div class="rhb-metric">
                 <div class="rhb-metric-top"><span>Action</span><strong id="verb-score-val">88%</strong></div>
-                <div class="meter-track"><div class="meter-fill" id="verb-score-bar" style="width: 88%;"></div></div>
+                <div class="meter-track">
+                  <div class="meter-fill" id="verb-score-bar" style="width: 88%;"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -396,15 +425,18 @@
       </div>
 
       <div class="rhb-right">
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-ats-results" title="Copy plaintext for application forms">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 5px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-ats-results"
+          title="Copy plaintext for application forms">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" style="margin-right: 5px;">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
           </svg>
           <span>Copy Text</span>
         </button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-print-pdf-results" title="Download tailored PDF">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 5px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" style="margin-right: 5px;">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -417,617 +449,649 @@
 
 
 
-  <!-- Mobile Segmented View Control (Visible only on mobile/tablet <= 992px) -->
-  <div class="mobile-segmented-bar" id="mobile-view-nav">
-    <button class="mobile-seg-btn active" id="btn-seg-editor" data-view="editor">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-        stroke-linecap="round" stroke-linejoin="round">
-        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-      </svg>
-      <span>Editor</span>
-    </button>
-    <button class="mobile-seg-btn" id="btn-seg-preview" data-view="preview">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-        stroke-linecap="round" stroke-linejoin="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-        <polyline points="14 2 14 8 20 8"></polyline>
-        <line x1="16" y1="13" x2="8" y2="13"></line>
-        <line x1="16" y1="17" x2="8" y2="17"></line>
-      </svg>
-      <span>Resume</span>
-      <span class="mobile-score-badge" id="mobile-badge-score">--</span>
-    </button>
-  </div>
+    <!-- Mobile Segmented View Control (Visible only on mobile/tablet <= 992px) -->
+    <div class="mobile-segmented-bar" id="mobile-view-nav">
+      <button class="mobile-seg-btn active" id="btn-seg-editor" data-view="editor">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+        </svg>
+        <span>Editor</span>
+      </button>
+      <button class="mobile-seg-btn" id="btn-seg-preview" data-view="preview">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="16" y1="13" x2="8" y2="13"></line>
+          <line x1="16" y1="17" x2="8" y2="17"></line>
+        </svg>
+        <span>Resume</span>
+        <span class="mobile-score-badge" id="mobile-badge-score">--</span>
+      </button>
+    </div>
 
-  <!-- Main Split Studio Layout -->
-  <main class="studio-container mobile-mode-editor" id="main-studio-container">
+    <!-- Main Split Studio Layout -->
+    <main class="studio-container mobile-mode-editor" id="main-studio-container">
 
-  <!-- Left Panel: Job Match Analyzer & Resume Editor -->
-    <aside class="left-cockpit">
+      <!-- Left Panel: Job Match Analyzer & Resume Editor -->
+      <aside class="left-cockpit">
 
-      <!-- Panel Tabs: Focused 2-Tab Workflow -->
-      <nav class="cockpit-tabs-nav" aria-label="Panel Tabs">
-        <button class="nav-tab active" data-tab="jd-analyzer" id="tab-btn-jd">
-          Match &amp; Tailor
-          <span class="tab-badge" id="tab-match-badge">Live</span>
-        </button>
-        <button class="nav-tab" data-tab="content-editor" id="tab-btn-editor">
-          Edit Resume Content
-        </button>
-        <!-- Keep bullet-tailorer accessible for internal routing without clutter -->
-        <button class="nav-tab" data-tab="bullet-tailorer" id="tab-btn-tailor" style="display: none;">
-          Improve Bullets
-        </button>
-      </nav>
+        <!-- Panel Tabs: Focused 2-Tab Workflow -->
+        <nav class="cockpit-tabs-nav" aria-label="Panel Tabs">
+          <button class="nav-tab active" data-tab="jd-analyzer" id="tab-btn-jd">
+            Match &amp; Tailor
+            <span class="tab-badge" id="tab-match-badge">Live</span>
+          </button>
+          <button class="nav-tab" data-tab="content-editor" id="tab-btn-editor">
+            Edit Resume Content
+          </button>
+          <!-- Keep bullet-tailorer accessible for internal routing without clutter -->
+          <button class="nav-tab" data-tab="bullet-tailorer" id="tab-btn-tailor" style="display: none;">
+            Improve Bullets
+          </button>
+        </nav>
 
-      <div class="cockpit-content">
+        <div class="cockpit-content">
 
-        <!-- ================= PANEL 1: JD ANALYZER & ATS RADAR ================= -->
-        <section class="tab-panel active" id="panel-jd-analyzer">
+          <!-- ================= PANEL 1: JD ANALYZER & ATS RADAR ================= -->
+          <section class="tab-panel active" id="panel-jd-analyzer">
 
-          <!-- Active Resume Status Card with 1-Click AI Smart Read -->
-          <div class="active-resume-card" id="main-active-resume-card">
-            <div class="arc-header">
-              <span class="arc-badge-live" id="cg-badge-resume">ACTIVE RESUME</span>
-              <button type="button" class="btn btn-secondary btn-micro" id="btn-card-change-resume"
-                title="Upload or paste your own resume">
-                Change Resume
-              </button>
-            </div>
-            <div class="arc-body">
-              <div class="arc-title" id="arc-candidate-name">Vishal Aradhya JC</div>
-              <div class="arc-meta" id="arc-candidate-meta">Senior Business Analyst • 3 Roles • 18 Skills</div>
-            </div>
-            <div class="arc-footer">
-              <button type="button" class="btn btn-primary btn-micro" id="btn-card-ai-rescan"
-                style="width: 100%; padding: 8px 12px; font-size: 12px; font-weight: 700;"
-                title="Re-analyze this resume with Google Gemini Flash for 99% accuracy">
-                Deep AI Read (Gemini Flash)
-              </button>
-            </div>
-          </div>
-
-          <!-- ATS Master Score Card -->
-          <!-- How it Works Quick Guide -->
-          <div class="quickstart-guide desktop-only">
-            <div class="qs-steps">
-              <span class="qs-step"><span class="qs-num">1</span> Paste the job posting below</span>
-              <span class="qs-sep">→</span>
-              <span class="qs-step"><span class="qs-num">2</span> See your live match score &amp; missing keywords</span>
-              <span class="qs-sep">→</span>
-              <span class="qs-step"><span class="qs-num">3</span> Click "Add to Resume" to tailor it</span>
-              <span class="qs-sep">→</span>
-              <span class="qs-step"><span class="qs-num">4</span> Download your PDF</span>
-            </div>
-          </div>
-
-          <!-- ATS Match Score Strip is now pinned cleanly in the top header banner -->
-
-          <!-- One-Click Auto-Tailor Action Command Bar -->
-          <div class="auto-tailor-banner" id="auto-tailor-banner">
-            <div class="auto-tailor-left">
-              <div class="auto-tailor-badge">1-Click Resume Tailor</div>
-              <h4 id="auto-tailor-title">Add Missing Keywords to Your Resume</h4>
-              <p id="auto-tailor-desc" class="desktop-only">
-                Automatically adds the keywords from this job posting into your skills section and weaves them into your experience bullets — so your resume reads like a perfect fit.
-              </p>
-            </div>
-            <div class="auto-tailor-actions">
-              <button id="btn-auto-tailor-all" class="btn btn-primary"
-                title="Automatically inject curated missing skills and weave domain terms into bullets">
-                Add All to Resume
-              </button>
-              <button id="btn-restore-resume" class="btn btn-secondary btn-sm"
-                title="Restore original pristine resume before auto-tailoring">
-                Undo Changes
-              </button>
-              <button id="btn-auto-add-skills" class="btn btn-secondary btn-sm"
-                title="Add curated missing technical skills to your Skills Matrix">
-                + Skills Only
-              </button>
-            </div>
-          </div>
-
-          <!-- Job Description Input Area -->
-          <div class="section-block">
-            <div class="section-block-header">
-              <span class="section-block-title">
-                Paste the Job Description Here
-              </span>
-              <div style="display: flex; gap: 6px;">
-                <button id="btn-load-matched-jd" class="btn-micro"
-                  style="color: #0F172A; border-color: #CBD5E1; font-weight: 600;"
-                  title="Load your matching benchmark JD (Senior Business Analyst – Retail & E-Commerce)">Load Sample JD</button>
-                <button id="btn-clear-jd" class="btn-micro btn-danger"
-                  title="Clear to paste your own job description">Clear</button>
-              </div>
-            </div>
-
-            <textarea id="jd-input-text" class="form-textarea" rows="7"
-              placeholder="Paste the full job description here (job title, requirements, skills, responsibilities) — your match score updates live as you type..."></textarea>
-          </div>
-
-          <!-- Matched Keywords Matrix -->
-          <div class="section-block">
-            <div class="section-block-header">
-              <span class="section-block-title">
-                Matched Job Keywords
-              </span>
-            </div>
-            <div class="keyword-cloud-box" id="matched-keywords-container">
-              <!-- Dynamically populated -->
-            </div>
-          </div>
-
-          <!-- Missing Keywords Gap Radar -->
-          <div class="section-block">
-            <div class="section-block-header">
-              <span class="section-block-title">
-                Missing Job Keywords
-              </span>
-              <div style="display: flex; gap: 6px;">
-                <button id="btn-missing-add-all-skills" class="btn-micro"
-                  title="Add all missing skills to skills matrix">+ Add All to Skills</button>
-                <button id="btn-missing-weave-all" class="btn-micro" title="Weave into experience bullets">Weave into
-                  Bullets</button>
-              </div>
-            </div>
-            <p style="font-size: 11px; color: var(--text-dim); margin-bottom: 8px;">
-              Click <strong>+ Add to Skills</strong> to add a keyword to your skills section, or <strong>Weave into Role</strong> to naturally work it into your experience bullets.
-            </p>
-            <div class="missing-keywords-list" id="missing-keywords-container">
-              <!-- Dynamically populated -->
-            </div>
-          </div>
-
-        </section>
-
-
-        <!-- ================= PANEL 2: BULLET OPTIMIZER (XYZ) ================= -->
-        <section class="tab-panel" id="panel-bullet-tailorer">
-
-          <div class="tailor-banner">
-            <h3>Rewrite a Bullet Point to Sound More Impressive</h3>
-            <p>Formula: <em>"Accomplished X, as measured by Y, by doing Z"</em>. Transforms generic bullets into
-              high-impact, keyword-rich metrics.</p>
-          </div>
-
-          <div class="tailor-control-card">
-            <div class="form-group">
-              <label class="form-label" for="tailor-bullet-select">Choose a Bullet to Rewrite:</label>
-              <select id="tailor-bullet-select" class="form-select">
-                <!-- Dynamically populated with resume bullets -->
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">Original Bullet:</label>
-              <div id="tailor-original-bullet" class="orig-bullet-box">
-                Identified ₹1.2 Cr of excess inventory and working capital opportunities through SKU-level sales
-                velocity, ageing and stock-cover analysis across 25K+ SKUs, helping merchandising teams prioritise
-                liquidation and stock redistribution.
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="tailor-target-keyword">Keywords to Add (from the Job Posting):</label>
-              <input type="text" id="tailor-target-keyword" class="form-input"
-                placeholder="e.g. Python, Root Cause Analysis, Power BI — or click a suggestion below">
-              <div id="tailor-keyword-suggestions" class="kw-suggestions-row"></div>
-            </div>
-
-            <button id="btn-generate-bullets" class="btn btn-primary" style="width: 100%;">
-              Enhance Bullet
-            </button>
-          </div>
-
-          <!-- Generated Variations Container -->
-          <div id="tailor-results-container">
-            <!-- Populated on click -->
-          </div>
-
-        </section>
-
-
-        <!-- ================= PANEL 3: RESUME CONTENT EDITOR ================= -->
-        <section class="tab-panel" id="panel-content-editor">
-
-          <!-- Universal Onboarding Banner -->
-          <div class="resume-import-banner">
-            <div class="rib-content">
-              <span class="rib-badge">Custom Resume</span>
-              <h4>Currently viewing a sample. Add your real resume to get started.</h4>
-              <p>Drop your PDF, Word file, or paste your resume text — we'll fill in all the fields automatically in seconds.</p>
-            </div>
-            <div class="rib-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-banner-import-resume">
-                Upload Resume
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-banner-blank-resume">
-                Start Blank
-              </button>
-            </div>
-          </div>
-
-          <div class="accordion-controls-bar">
-            <span style="font-size: 11.5px; color: var(--text-dim);">Click any section below to expand or collapse it</span>
-            <button id="btn-toggle-all-accordions" class="btn-micro" title="Toggle expand or collapse all sections">▾ Collapse All</button>
-          </div>
-
-          <!-- 1. Personal Details -->
-          <div class="accordion-section" id="acc-sec-personal">
-            <div class="accordion-header" data-target="acc-body-personal">
-              <div class="accordion-header-left">
-                <span class="accordion-title">Your Details & Contact Info</span>
-              </div>
-              <div class="accordion-header-right">
-                <span class="accordion-chevron">▾</span>
-              </div>
-            </div>
-            <div class="accordion-body" id="acc-body-personal">
-              <div class="editor-card-grid">
-                <div>
-                  <label class="form-label-sm">Full Name</label>
-                  <input type="text" id="input-name" class="form-input" placeholder="Your Name">
-                </div>
-                <div>
-                  <label class="form-label-sm">Target Role Title</label>
-                  <input type="text" id="input-target-title" class="form-input" placeholder="Target Role Title">
-                </div>
-                <div>
-                  <label class="form-label-sm">Email Address</label>
-                  <input type="email" id="input-email" class="form-input" placeholder="name@domain.com">
-                </div>
-                <div>
-                  <label class="form-label-sm">Phone Number</label>
-                  <input type="text" id="input-phone" class="form-input" placeholder="+1 (555) 000-0000">
-                </div>
-                <div>
-                  <label class="form-label-sm">Location</label>
-                  <input type="text" id="input-location" class="form-input" placeholder="City, State">
-                </div>
-                <div>
-                  <label class="form-label-sm">LinkedIn URL</label>
-                  <input type="text" id="input-linkedin" class="form-input" placeholder="linkedin.com/in/username">
-                </div>
-                <div>
-                  <label class="form-label-sm">GitHub / Repo URL</label>
-                  <input type="text" id="input-github" class="form-input" placeholder="github.com/username">
-                </div>
-                <div>
-                  <label class="form-label-sm">Portfolio / Website</label>
-                  <input type="text" id="input-portfolio" class="form-input" placeholder="yourportfolio.dev">
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. About You / Summary -->
-          <div class="accordion-section" id="acc-sec-summary">
-            <div class="accordion-header" data-target="acc-body-summary">
-              <div class="accordion-header-left">
-                <span class="accordion-title">Professional Summary</span>
-              </div>
-              <div class="accordion-header-right">
-                <button id="btn-ai-summary" class="btn-micro"
-                  title="Auto-craft tailored summary weaving target JD keywords" onclick="event.stopPropagation();">
-                  Tailor for Job
+            <!-- Active Resume Status Card with 1-Click AI Smart Read -->
+            <div class="active-resume-card" id="main-active-resume-card">
+              <div class="arc-header">
+                <span class="arc-badge-live" id="cg-badge-resume">ACTIVE RESUME</span>
+                <button type="button" class="btn btn-secondary btn-micro" id="btn-card-change-resume"
+                  title="Upload or paste your own resume">
+                  Change Resume
                 </button>
-                <span class="accordion-chevron">▾</span>
+              </div>
+              <div class="arc-body">
+                <div class="arc-title" id="arc-candidate-name">Vishal Aradhya JC</div>
+                <div class="arc-meta" id="arc-candidate-meta">Senior Business Analyst • 3 Roles • 18 Skills</div>
+              </div>
+              <div class="arc-footer">
+                <button type="button" class="btn btn-primary btn-micro" id="btn-card-ai-rescan"
+                  style="width: 100%; padding: 8px 12px; font-size: 12px; font-weight: 700;"
+                  title="Re-analyze this resume with Google Gemini Flash for 99% accuracy">
+                  Deep AI Read (Gemini Flash)
+                </button>
               </div>
             </div>
-            <div class="accordion-body" id="acc-body-summary">
-              <textarea id="input-summary" class="form-textarea" rows="4"
-                placeholder="Write a short intro about yourself — what you do, what you're good at, and what you're looking for..."></textarea>
-            </div>
-          </div>
 
-          <!-- 3. Work History -->
-          <div class="accordion-section" id="acc-sec-experience">
-            <div class="accordion-header" data-target="acc-body-experience">
-              <div class="accordion-header-left">
-                <span class="accordion-title">Work Experience</span>
-                <span class="accordion-badge" id="badge-count-exp">3 Roles</span>
-              </div>
-              <div class="accordion-header-right">
-                <button id="btn-add-experience" class="btn-micro btn-secondary" onclick="event.stopPropagation();">+ Add Job</button>
-                <span class="accordion-chevron">▾</span>
-              </div>
-            </div>
-            <div class="accordion-body" id="acc-body-experience">
-              <div id="editor-experience-container">
-                <!-- Dynamically rendered -->
+            <!-- ATS Master Score Card -->
+            <!-- How it Works Quick Guide -->
+            <div class="quickstart-guide desktop-only">
+              <div class="qs-steps">
+                <span class="qs-step"><span class="qs-num">1</span> Paste the job posting below</span>
+                <span class="qs-sep">→</span>
+                <span class="qs-step"><span class="qs-num">2</span> See your live match score &amp; missing
+                  keywords</span>
+                <span class="qs-sep">→</span>
+                <span class="qs-step"><span class="qs-num">3</span> Click "Add to Resume" to tailor it</span>
+                <span class="qs-sep">→</span>
+                <span class="qs-step"><span class="qs-num">4</span> Download your PDF</span>
               </div>
             </div>
-          </div>
 
-          <!-- 4. Technical Skills -->
-          <div class="accordion-section" id="acc-sec-skills">
-            <div class="accordion-header" data-target="acc-body-skills">
-              <div class="accordion-header-left">
-                <span class="accordion-title">Your Skills</span>
-                <span class="accordion-badge" id="badge-count-skills">5 Categories</span>
-              </div>
-              <div class="accordion-header-right">
-                <span class="accordion-chevron">▾</span>
-              </div>
-            </div>
-            <div class="accordion-body" id="acc-body-skills">
-              <div id="editor-skills-container">
-                <!-- Dynamically rendered -->
-              </div>
-            </div>
-          </div>
+            <!-- ATS Match Score Strip is now pinned cleanly in the top header banner -->
 
-          <!-- 5. Projects -->
-          <div class="accordion-section" id="acc-sec-projects">
-            <div class="accordion-header" data-target="acc-body-projects">
-              <div class="accordion-header-left">
-                <span class="accordion-title">Projects</span>
-                <span class="accordion-badge" id="badge-count-projects">1 Project</span>
+            <!-- One-Click Auto-Tailor Action Command Bar -->
+            <div class="auto-tailor-banner" id="auto-tailor-banner">
+              <div class="auto-tailor-left">
+                <div class="auto-tailor-badge">1-Click Resume Tailor</div>
+                <h4 id="auto-tailor-title">Add Missing Keywords to Your Resume</h4>
+                <p id="auto-tailor-desc" class="desktop-only">
+                  Automatically adds the keywords from this job posting into your skills section and weaves them into
+                  your experience bullets — so your resume reads like a perfect fit.
+                </p>
               </div>
-              <div class="accordion-header-right">
-                <button id="btn-add-project" class="btn-micro btn-secondary" onclick="event.stopPropagation();">+ Add Project</button>
-                <span class="accordion-chevron">▾</span>
+              <div class="auto-tailor-actions">
+                <button id="btn-auto-tailor-all" class="btn btn-primary"
+                  title="Automatically inject curated missing skills and weave domain terms into bullets">
+                  Add All to Resume
+                </button>
+                <button id="btn-restore-resume" class="btn btn-secondary btn-sm"
+                  title="Restore original pristine resume before auto-tailoring">
+                  Undo Changes
+                </button>
+                <button id="btn-auto-add-skills" class="btn btn-secondary btn-sm"
+                  title="Add curated missing technical skills to your Skills Matrix">
+                  + Skills Only
+                </button>
               </div>
             </div>
-            <div class="accordion-body" id="acc-body-projects">
-              <div id="editor-projects-container">
-                <!-- Dynamically rendered -->
-              </div>
-            </div>
-          </div>
 
-          <!-- 6. Education -->
-          <div class="accordion-section" id="acc-sec-education">
-            <div class="accordion-header" data-target="acc-body-education">
-              <div class="accordion-header-left">
-                <span class="accordion-title">Education</span>
-                <span class="accordion-badge" id="badge-count-edu">2 Degrees</span>
+            <!-- Job Description Input Area -->
+            <div class="section-block">
+              <div class="section-block-header">
+                <span class="section-block-title">
+                  Paste the Job Description Here
+                </span>
+                <div style="display: flex; gap: 6px;">
+                  <button id="btn-load-matched-jd" class="btn-micro"
+                    style="color: #0F172A; border-color: #CBD5E1; font-weight: 600;"
+                    title="Load your matching benchmark JD (Senior Business Analyst – Retail & E-Commerce)">Load Sample
+                    JD</button>
+                  <button id="btn-clear-jd" class="btn-micro btn-danger"
+                    title="Clear to paste your own job description">Clear</button>
+                </div>
               </div>
-              <div class="accordion-header-right">
-                <button id="btn-add-education" class="btn-micro btn-secondary" onclick="event.stopPropagation();">+ Add Degree</button>
-                <span class="accordion-chevron">▾</span>
+
+              <textarea id="jd-input-text" class="form-textarea" rows="7"
+                placeholder="Paste the full job description here (job title, requirements, skills, responsibilities) — your match score updates live as you type..."></textarea>
+            </div>
+
+            <!-- Matched Keywords Matrix -->
+            <div class="section-block">
+              <div class="section-block-header">
+                <span class="section-block-title">
+                  Matched Job Keywords
+                </span>
+              </div>
+              <div class="keyword-cloud-box" id="matched-keywords-container">
+                <!-- Dynamically populated -->
               </div>
             </div>
-            <div class="accordion-body" id="acc-body-education">
-              <div id="editor-education-container">
-                <!-- Dynamically rendered -->
+
+            <!-- Missing Keywords Gap Radar -->
+            <div class="section-block">
+              <div class="section-block-header">
+                <span class="section-block-title">
+                  Missing Job Keywords
+                </span>
+                <div style="display: flex; gap: 6px;">
+                  <button id="btn-missing-add-all-skills" class="btn-micro"
+                    title="Add all missing skills to skills matrix">+ Add All to Skills</button>
+                  <button id="btn-missing-weave-all" class="btn-micro" title="Weave into experience bullets">Weave into
+                    Bullets</button>
+                </div>
+              </div>
+              <p style="font-size: 11px; color: var(--text-dim); margin-bottom: 8px;">
+                Click <strong>+ Add to Skills</strong> to add a keyword to your skills section, or <strong>Weave into
+                  Role</strong> to naturally work it into your experience bullets.
+              </p>
+              <div class="missing-keywords-list" id="missing-keywords-container">
+                <!-- Dynamically populated -->
               </div>
             </div>
-          </div>
 
-          <!-- 7. Certifications -->
-          <div class="accordion-section" id="acc-sec-certs">
-            <div class="accordion-header" data-target="acc-body-certs">
-              <div class="accordion-header-left">
-                <span class="accordion-title">Certifications</span>
-                <span class="accordion-badge" id="badge-count-certs">1 Cert</span>
+          </section>
+
+
+          <!-- ================= PANEL 2: BULLET OPTIMIZER (XYZ) ================= -->
+          <section class="tab-panel" id="panel-bullet-tailorer">
+
+            <div class="tailor-banner">
+              <h3>Rewrite a Bullet Point to Sound More Impressive</h3>
+              <p>Formula: <em>"Accomplished X, as measured by Y, by doing Z"</em>. Transforms generic bullets into
+                high-impact, keyword-rich metrics.</p>
+            </div>
+
+            <div class="tailor-control-card">
+              <div class="form-group">
+                <label class="form-label" for="tailor-bullet-select">Choose a Bullet to Rewrite:</label>
+                <select id="tailor-bullet-select" class="form-select">
+                  <!-- Dynamically populated with resume bullets -->
+                </select>
               </div>
-              <div class="accordion-header-right">
-                <button id="btn-add-cert" class="btn-micro btn-secondary" onclick="event.stopPropagation();">+ Add Cert</button>
-                <span class="accordion-chevron">▾</span>
+
+              <div class="form-group">
+                <label class="form-label">Original Bullet:</label>
+                <div id="tailor-original-bullet" class="orig-bullet-box">
+                  Identified ₹1.2 Cr of excess inventory and working capital opportunities through SKU-level sales
+                  velocity, ageing and stock-cover analysis across 25K+ SKUs, helping merchandising teams prioritise
+                  liquidation and stock redistribution.
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tailor-target-keyword">Keywords to Add (from the Job Posting):</label>
+                <input type="text" id="tailor-target-keyword" class="form-input"
+                  placeholder="e.g. Python, Root Cause Analysis, Power BI — or click a suggestion below">
+                <div id="tailor-keyword-suggestions" class="kw-suggestions-row"></div>
+              </div>
+
+              <button id="btn-generate-bullets" class="btn btn-primary" style="width: 100%;">
+                Enhance Bullet
+              </button>
+            </div>
+
+            <!-- Generated Variations Container -->
+            <div id="tailor-results-container">
+              <!-- Populated on click -->
+            </div>
+
+          </section>
+
+
+          <!-- ================= PANEL 3: RESUME CONTENT EDITOR ================= -->
+          <section class="tab-panel" id="panel-content-editor">
+
+            <!-- Universal Onboarding Banner -->
+            <div class="resume-import-banner">
+              <div class="rib-content">
+                <span class="rib-badge">Custom Resume</span>
+                <h4>Currently viewing a sample. Add your real resume to get started.</h4>
+                <p>Drop your PDF, Word file, or paste your resume text — we'll fill in all the fields automatically in
+                  seconds.</p>
+              </div>
+              <div class="rib-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-banner-import-resume">
+                  Upload Resume
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-banner-blank-resume">
+                  Start Blank
+                </button>
               </div>
             </div>
-            <div class="accordion-body" id="acc-body-certs">
-              <div id="editor-certs-container">
-                <!-- Dynamically rendered -->
+
+            <div class="accordion-controls-bar">
+              <span style="font-size: 11.5px; color: var(--text-dim);">Click any section below to expand or collapse
+                it</span>
+              <button id="btn-toggle-all-accordions" class="btn-micro" title="Toggle expand or collapse all sections">▾
+                Collapse All</button>
+            </div>
+
+            <!-- 1. Personal Details -->
+            <div class="accordion-section" id="acc-sec-personal">
+              <div class="accordion-header" data-target="acc-body-personal">
+                <div class="accordion-header-left">
+                  <span class="accordion-title">Your Details & Contact Info</span>
+                </div>
+                <div class="accordion-header-right">
+                  <span class="accordion-chevron">▾</span>
+                </div>
+              </div>
+              <div class="accordion-body" id="acc-body-personal">
+                <div class="editor-card-grid">
+                  <div>
+                    <label class="form-label-sm">Full Name</label>
+                    <input type="text" id="input-name" class="form-input" placeholder="Your Name">
+                  </div>
+                  <div>
+                    <label class="form-label-sm">Target Role Title</label>
+                    <input type="text" id="input-target-title" class="form-input" placeholder="Target Role Title">
+                  </div>
+                  <div>
+                    <label class="form-label-sm">Email Address</label>
+                    <input type="email" id="input-email" class="form-input" placeholder="name@domain.com">
+                  </div>
+                  <div>
+                    <label class="form-label-sm">Phone Number</label>
+                    <input type="text" id="input-phone" class="form-input" placeholder="+1 (555) 000-0000">
+                  </div>
+                  <div>
+                    <label class="form-label-sm">Location</label>
+                    <input type="text" id="input-location" class="form-input" placeholder="City, State">
+                  </div>
+                  <div>
+                    <label class="form-label-sm">LinkedIn URL</label>
+                    <input type="text" id="input-linkedin" class="form-input" placeholder="linkedin.com/in/username">
+                  </div>
+                  <div>
+                    <label class="form-label-sm">GitHub / Repo URL</label>
+                    <input type="text" id="input-github" class="form-input" placeholder="github.com/username">
+                  </div>
+                  <div>
+                    <label class="form-label-sm">Portfolio / Website</label>
+                    <input type="text" id="input-portfolio" class="form-input" placeholder="yourportfolio.dev">
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
 
-        </section>
+            <!-- 2. About You / Summary -->
+            <div class="accordion-section" id="acc-sec-summary">
+              <div class="accordion-header" data-target="acc-body-summary">
+                <div class="accordion-header-left">
+                  <span class="accordion-title">Professional Summary</span>
+                </div>
+                <div class="accordion-header-right">
+                  <button id="btn-ai-summary" class="btn-micro"
+                    title="Auto-craft tailored summary weaving target JD keywords" onclick="event.stopPropagation();">
+                    Tailor for Job
+                  </button>
+                  <span class="accordion-chevron">▾</span>
+                </div>
+              </div>
+              <div class="accordion-body" id="acc-body-summary">
+                <textarea id="input-summary" class="form-textarea" rows="4"
+                  placeholder="Write a short intro about yourself — what you do, what you're good at, and what you're looking for..."></textarea>
+              </div>
+            </div>
 
-      </div>
+            <!-- 3. Work History -->
+            <div class="accordion-section" id="acc-sec-experience">
+              <div class="accordion-header" data-target="acc-body-experience">
+                <div class="accordion-header-left">
+                  <span class="accordion-title">Work Experience</span>
+                  <span class="accordion-badge" id="badge-count-exp">3 Roles</span>
+                </div>
+                <div class="accordion-header-right">
+                  <button id="btn-add-experience" class="btn-micro btn-secondary" onclick="event.stopPropagation();">+
+                    Add Job</button>
+                  <span class="accordion-chevron">▾</span>
+                </div>
+              </div>
+              <div class="accordion-body" id="acc-body-experience">
+                <div id="editor-experience-container">
+                  <!-- Dynamically rendered -->
+                </div>
+              </div>
+            </div>
 
-      <!-- Mobile Sticky Jump CTA to Preview -->
-      <div class="mobile-cta-wrapper">
-        <button id="btn-mobile-jump-preview" class="btn btn-primary btn-block btn-lg mobile-cta-btn">
-          <span style="display: inline-flex; align-items: center; gap: 8px;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
+            <!-- 4. Technical Skills -->
+            <div class="accordion-section" id="acc-sec-skills">
+              <div class="accordion-header" data-target="acc-body-skills">
+                <div class="accordion-header-left">
+                  <span class="accordion-title">Your Skills</span>
+                  <span class="accordion-badge" id="badge-count-skills">5 Categories</span>
+                </div>
+                <div class="accordion-header-right">
+                  <span class="accordion-chevron">▾</span>
+                </div>
+              </div>
+              <div class="accordion-body" id="acc-body-skills">
+                <div id="editor-skills-container">
+                  <!-- Dynamically rendered -->
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. Projects -->
+            <div class="accordion-section" id="acc-sec-projects">
+              <div class="accordion-header" data-target="acc-body-projects">
+                <div class="accordion-header-left">
+                  <span class="accordion-title">Projects</span>
+                  <span class="accordion-badge" id="badge-count-projects">1 Project</span>
+                </div>
+                <div class="accordion-header-right">
+                  <button id="btn-add-project" class="btn-micro btn-secondary" onclick="event.stopPropagation();">+ Add
+                    Project</button>
+                  <span class="accordion-chevron">▾</span>
+                </div>
+              </div>
+              <div class="accordion-body" id="acc-body-projects">
+                <div id="editor-projects-container">
+                  <!-- Dynamically rendered -->
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. Education -->
+            <div class="accordion-section" id="acc-sec-education">
+              <div class="accordion-header" data-target="acc-body-education">
+                <div class="accordion-header-left">
+                  <span class="accordion-title">Education</span>
+                  <span class="accordion-badge" id="badge-count-edu">2 Degrees</span>
+                </div>
+                <div class="accordion-header-right">
+                  <button id="btn-add-education" class="btn-micro btn-secondary" onclick="event.stopPropagation();">+
+                    Add Degree</button>
+                  <span class="accordion-chevron">▾</span>
+                </div>
+              </div>
+              <div class="accordion-body" id="acc-body-education">
+                <div id="editor-education-container">
+                  <!-- Dynamically rendered -->
+                </div>
+              </div>
+            </div>
+
+            <!-- 7. Certifications -->
+            <div class="accordion-section" id="acc-sec-certs">
+              <div class="accordion-header" data-target="acc-body-certs">
+                <div class="accordion-header-left">
+                  <span class="accordion-title">Certifications</span>
+                  <span class="accordion-badge" id="badge-count-certs">1 Cert</span>
+                </div>
+                <div class="accordion-header-right">
+                  <button id="btn-add-cert" class="btn-micro btn-secondary" onclick="event.stopPropagation();">+ Add
+                    Cert</button>
+                  <span class="accordion-chevron">▾</span>
+                </div>
+              </div>
+              <div class="accordion-body" id="acc-body-certs">
+                <div id="editor-certs-container">
+                  <!-- Dynamically rendered -->
+                </div>
+              </div>
+            </div>
+
+          </section>
+
+        </div>
+
+        <!-- Mobile Sticky Jump CTA to Preview -->
+        <div class="mobile-cta-wrapper">
+          <button id="btn-mobile-jump-preview" class="btn btn-primary btn-block btn-lg mobile-cta-btn">
+            <span style="display: inline-flex; align-items: center; gap: 8px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <span>View Resume Preview</span>
+            </span>
+            <span class="mobile-cta-score-tag" id="mobile-cta-score-tag">ATS: --</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right Studio: Live WYSIWYG Resume Canvas -->
+      <section class="right-studio">
+
+        <!-- Mobile Back to Editor Bar -->
+        <div class="mobile-back-bar">
+          <button id="btn-mobile-back-editor" class="btn btn-secondary btn-sm mobile-back-btn">
+            ← Back to Editor
+          </button>
+          <button id="btn-mobile-download-pdf" class="btn btn-primary btn-sm mobile-pdf-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
             </svg>
-            <span>View Resume Preview</span>
-          </span>
-          <span class="mobile-cta-score-tag" id="mobile-cta-score-tag">ATS: --</span>
-        </button>
-      </div>
-    </aside>
+            <span>PDF</span>
+          </button>
+        </div>
 
-    <!-- Right Studio: Live WYSIWYG Resume Canvas -->
-    <section class="right-studio">
+        <!-- Studio Canvas Toolbar -->
+        <div class="canvas-toolbar">
+          <div class="toolbar-left">
 
-      <!-- Mobile Back to Editor Bar -->
-      <div class="mobile-back-bar">
-        <button id="btn-mobile-back-editor" class="btn btn-secondary btn-sm mobile-back-btn">
-          ← Back to Editor
-        </button>
-        <button id="btn-mobile-download-pdf" class="btn btn-primary btn-sm mobile-pdf-btn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <polyline points="6 9 6 2 18 2 18 9"></polyline>
-            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-            <rect x="6" y="14" width="12" height="8"></rect>
-          </svg>
-          <span>PDF</span>
-        </button>
-      </div>
+            <!-- Visual Template Layout Switcher -->
+            <div class="template-selector-zone">
+              <div class="template-picker-group" role="tablist" aria-label="Resume Layout Templates">
+                <button class="tpl-btn active" data-tpl="classic-ats" id="tpl-btn-classic"
+                  title="Single-column reference ATS design (Taleo, Workday, Greenhouse, SAP compliant)">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" class="tpl-icon">
+                    <rect x="2" y="1.5" width="12" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2" />
+                    <line x1="4.5" y1="4" x2="11.5" y2="4" stroke="currentColor" stroke-width="1.5"
+                      stroke-linecap="round" />
+                    <line x1="4.5" y1="6.5" x2="11.5" y2="6.5" stroke="currentColor" stroke-width="0.9"
+                      stroke-linecap="round" />
+                    <line x1="4.5" y1="8.5" x2="11.5" y2="8.5" stroke="currentColor" stroke-width="0.9"
+                      stroke-linecap="round" />
+                    <line x1="4.5" y1="10.5" x2="9.5" y2="10.5" stroke="currentColor" stroke-width="0.9"
+                      stroke-linecap="round" />
+                    <line x1="4.5" y1="12.5" x2="10.5" y2="12.5" stroke="currentColor" stroke-width="0.9"
+                      stroke-linecap="round" />
+                  </svg>
+                  <span>Classic ATS</span>
+                </button>
 
-      <!-- Studio Canvas Toolbar -->
-      <div class="canvas-toolbar">
-        <div class="toolbar-left">
+                <button class="tpl-btn" data-tpl="tech" id="tpl-btn-tech"
+                  title="Modern skills-first layout for software & cloud engineers">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" class="tpl-icon">
+                    <rect x="2" y="1.5" width="12" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2" />
+                    <line x1="4.5" y1="4" x2="9" y2="4" stroke="currentColor" stroke-width="1.5"
+                      stroke-linecap="round" />
+                    <rect x="4.5" y="6" width="7" height="2.5" rx="0.5" fill="currentColor" fill-opacity="0.25"
+                      stroke="currentColor" stroke-width="0.8" />
+                    <line x1="4.5" y1="10.5" x2="11.5" y2="10.5" stroke="currentColor" stroke-width="0.9"
+                      stroke-linecap="round" />
+                    <line x1="4.5" y1="12.5" x2="10" y2="12.5" stroke="currentColor" stroke-width="0.9"
+                      stroke-linecap="round" />
+                  </svg>
+                  <span>Tech Modern</span>
+                </button>
 
-          <!-- Visual Template Layout Switcher -->
-          <div class="template-selector-zone">
-            <div class="template-picker-group" role="tablist" aria-label="Resume Layout Templates">
-              <button class="tpl-btn active" data-tpl="classic-ats" id="tpl-btn-classic"
-                title="Single-column reference ATS design (Taleo, Workday, Greenhouse, SAP compliant)">
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" class="tpl-icon">
-                  <rect x="2" y="1.5" width="12" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
-                  <line x1="4.5" y1="4" x2="11.5" y2="4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                  <line x1="4.5" y1="6.5" x2="11.5" y2="6.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/>
-                  <line x1="4.5" y1="8.5" x2="11.5" y2="8.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/>
-                  <line x1="4.5" y1="10.5" x2="9.5" y2="10.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/>
-                  <line x1="4.5" y1="12.5" x2="10.5" y2="12.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/>
+                <button class="tpl-btn" data-tpl="executive" id="tpl-btn-executive"
+                  title="Executive leadership format with distinguished header bar">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" class="tpl-icon">
+                    <rect x="2" y="1.5" width="12" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2" />
+                    <path d="M2 1.5H14V4.5H2V1.5Z" fill="currentColor" fill-opacity="0.3" />
+                    <line x1="5.5" y1="6.5" x2="10.5" y2="6.5" stroke="currentColor" stroke-width="1.3"
+                      stroke-linecap="round" />
+                    <line x1="4.5" y1="9" x2="11.5" y2="9" stroke="currentColor" stroke-width="0.9"
+                      stroke-linecap="round" />
+                    <line x1="4.5" y1="11" x2="11.5" y2="11" stroke="currentColor" stroke-width="0.9"
+                      stroke-linecap="round" />
+                    <line x1="4.5" y1="13" x2="9" y2="13" stroke="currentColor" stroke-width="0.9"
+                      stroke-linecap="round" />
+                  </svg>
+                  <span>Executive</span>
+                </button>
+
+                <button class="tpl-btn" data-tpl="minimal" id="tpl-btn-minimal"
+                  title="Ivy League / Harvard standard compact monochrome layout">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" class="tpl-icon">
+                    <rect x="2" y="1.5" width="12" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2" />
+                    <line x1="6" y1="3.5" x2="10" y2="3.5" stroke="currentColor" stroke-width="1.2"
+                      stroke-linecap="round" />
+                    <line x1="3.5" y1="5.5" x2="12.5" y2="5.5" stroke="currentColor" stroke-width="0.8" />
+                    <line x1="4.5" y1="7.5" x2="11.5" y2="7.5" stroke="currentColor" stroke-width="0.8" />
+                    <line x1="4.5" y1="9.5" x2="11.5" y2="9.5" stroke="currentColor" stroke-width="0.8" />
+                    <line x1="4.5" y1="11.5" x2="11.5" y2="11.5" stroke="currentColor" stroke-width="0.8" />
+                    <line x1="4.5" y1="13" x2="9" y2="13" stroke="currentColor" stroke-width="0.8" />
+                  </svg>
+                  <span>Harvard Minimal</span>
+                </button>
+
+                <button class="tpl-btn" data-tpl="nordic" id="tpl-btn-nordic"
+                  title="Contemporary 2-column layout with left sidebar for skills & contact">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" class="tpl-icon">
+                    <rect x="2" y="1.5" width="12" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2" />
+                    <rect x="2" y="1.5" width="4" height="13" fill="currentColor" fill-opacity="0.3" />
+                    <line x1="7.5" y1="4" x2="12.5" y2="4" stroke="currentColor" stroke-width="1.2"
+                      stroke-linecap="round" />
+                    <line x1="7.5" y1="6.5" x2="12.5" y2="6.5" stroke="currentColor" stroke-width="0.9" />
+                    <line x1="7.5" y1="8.5" x2="12.5" y2="8.5" stroke="currentColor" stroke-width="0.9" />
+                    <line x1="7.5" y1="10.5" x2="12.5" y2="10.5" stroke="currentColor" stroke-width="0.9" />
+                    <line x1="7.5" y1="12.5" x2="11" y2="12.5" stroke="currentColor" stroke-width="0.9" />
+                  </svg>
+                  <span>Nordic Clean (2-Col)</span>
+                </button>
+              </div>
+
+              <!-- Layout Gallery Button -->
+              <button type="button" class="btn-browse-layouts" id="btn-open-template-gallery"
+                title="Open visual layout guide and recommendations">
+                <span>Layout Guide</span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
-                <span>Classic ATS</span>
-              </button>
-
-              <button class="tpl-btn" data-tpl="tech" id="tpl-btn-tech"
-                title="Modern skills-first layout for software & cloud engineers">
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" class="tpl-icon">
-                  <rect x="2" y="1.5" width="12" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
-                  <line x1="4.5" y1="4" x2="9" y2="4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                  <rect x="4.5" y="6" width="7" height="2.5" rx="0.5" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="0.8"/>
-                  <line x1="4.5" y1="10.5" x2="11.5" y2="10.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/>
-                  <line x1="4.5" y1="12.5" x2="10" y2="12.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/>
-                </svg>
-                <span>Tech Modern</span>
-              </button>
-
-              <button class="tpl-btn" data-tpl="executive" id="tpl-btn-executive"
-                title="Executive leadership format with distinguished header bar">
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" class="tpl-icon">
-                  <rect x="2" y="1.5" width="12" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
-                  <path d="M2 1.5H14V4.5H2V1.5Z" fill="currentColor" fill-opacity="0.3"/>
-                  <line x1="5.5" y1="6.5" x2="10.5" y2="6.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-                  <line x1="4.5" y1="9" x2="11.5" y2="9" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/>
-                  <line x1="4.5" y1="11" x2="11.5" y2="11" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/>
-                  <line x1="4.5" y1="13" x2="9" y2="13" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/>
-                </svg>
-                <span>Executive</span>
-              </button>
-
-              <button class="tpl-btn" data-tpl="minimal" id="tpl-btn-minimal"
-                title="Ivy League / Harvard standard compact monochrome layout">
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" class="tpl-icon">
-                  <rect x="2" y="1.5" width="12" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
-                  <line x1="6" y1="3.5" x2="10" y2="3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-                  <line x1="3.5" y1="5.5" x2="12.5" y2="5.5" stroke="currentColor" stroke-width="0.8"/>
-                  <line x1="4.5" y1="7.5" x2="11.5" y2="7.5" stroke="currentColor" stroke-width="0.8"/>
-                  <line x1="4.5" y1="9.5" x2="11.5" y2="9.5" stroke="currentColor" stroke-width="0.8"/>
-                  <line x1="4.5" y1="11.5" x2="11.5" y2="11.5" stroke="currentColor" stroke-width="0.8"/>
-                  <line x1="4.5" y1="13" x2="9" y2="13" stroke="currentColor" stroke-width="0.8"/>
-                </svg>
-                <span>Harvard Minimal</span>
-              </button>
-
-              <button class="tpl-btn" data-tpl="nordic" id="tpl-btn-nordic"
-                title="Contemporary 2-column layout with left sidebar for skills & contact">
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" class="tpl-icon">
-                  <rect x="2" y="1.5" width="12" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
-                  <rect x="2" y="1.5" width="4" height="13" fill="currentColor" fill-opacity="0.3"/>
-                  <line x1="7.5" y1="4" x2="12.5" y2="4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-                  <line x1="7.5" y1="6.5" x2="12.5" y2="6.5" stroke="currentColor" stroke-width="0.9"/>
-                  <line x1="7.5" y1="8.5" x2="12.5" y2="8.5" stroke="currentColor" stroke-width="0.9"/>
-                  <line x1="7.5" y1="10.5" x2="12.5" y2="10.5" stroke="currentColor" stroke-width="0.9"/>
-                  <line x1="7.5" y1="12.5" x2="11" y2="12.5" stroke="currentColor" stroke-width="0.9"/>
-                </svg>
-                <span>Nordic Clean (2-Col)</span>
               </button>
             </div>
 
-            <!-- Layout Gallery Button -->
-            <button type="button" class="btn-browse-layouts" id="btn-open-template-gallery" title="Open visual layout guide and recommendations">
-              <span>Layout Guide</span>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <div class="toolbar-sep"></div>
+
+            <!-- Color Palettes with Label -->
+            <div class="color-picker-wrap">
+              <span class="toolbar-label">Accent:</span>
+              <div class="color-picker-group" title="Select Heading Accent">
+                <span class="color-swatch swatch-black active" data-theme="black"
+                  title="Executive Charcoal (ATS Default)"></span>
+                <span class="color-swatch swatch-navy" data-theme="navy" title="Deep Navy"></span>
+                <span class="color-swatch swatch-indigo" data-theme="indigo" title="Ocean Sapphire"></span>
+                <span class="color-swatch swatch-emerald" data-theme="emerald" title="Emerald Slate"></span>
+                <span class="color-swatch swatch-cyan" data-theme="cyan" title="Electric Cyan"></span>
+                <span class="color-swatch swatch-purple" data-theme="purple" title="Royal Purple"></span>
+                <span class="color-swatch swatch-slate" data-theme="slate" title="Obsidian Slate"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar-right">
+            <!-- Zoom Controls -->
+            <div class="zoom-controls-group" title="Zoom Canvas View">
+              <button id="btn-zoom-out" class="zoom-btn" title="Zoom Out (−)">−</button>
+              <span id="zoom-level-label" class="zoom-level-text">100%</span>
+              <button id="btn-zoom-in" class="zoom-btn" title="Zoom In (+)">+</button>
+              <button id="btn-zoom-fit" class="zoom-btn" style="width: auto; padding: 0 6px; font-size: 11px;"
+                title="Reset Zoom to 100%">100%</button>
+            </div>
+
+            <!-- Keyword Highlight Toggle -->
+            <label class="toggle-wrapper" title="Visually highlight keywords from the target JD in the resume">
+              <span class="switch">
+                <input type="checkbox" id="toggle-kw-highlight" checked>
+                <span class="slider"></span>
+              </span>
+              <span>Highlight Keywords</span>
+            </label>
+
+            <!-- Typography Style Selector -->
+            <select id="font-family-select" class="form-select font-family-select"
+              style="width: auto; padding: 4px 8px; font-size: 11px; font-weight: 500;"
+              title="Select Resume Typography Style">
+              <option value="sora" selected>Sora — Clean Geometric</option>
+              <option value="space">Space Grotesk — Technical Sans</option>
+              <option value="garamond">EB Garamond — Classic Editorial</option>
+              <option value="playfair">Playfair Display — Refined Serif</option>
+              <option value="merriweather">Merriweather — Formal Executive</option>
+              <option value="inter">Inter — Neutral Sans</option>
+            </select>
+
+            <!-- Font Size Scaling -->
+            <select id="font-size-select" class="form-select" style="width: auto; padding: 4px 8px; font-size: 11px;">
+              <option value="small">Compact (1 Page)</option>
+              <option value="medium" selected>Standard</option>
+              <option value="large">Spacious (2 Pages)</option>
+            </select>
+
+            <!-- Page Fit Indicator -->
+            <div id="page-fit-badge">
+              <span class="page-pill page-pill-success">1 Page Fit</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resume Identity & Active Profile Banner -->
+        <div class="canvas-profile-bar demo-mode" id="canvas-profile-bar">
+          <div class="cpb-identity">
+            <span class="cpb-dot-demo" id="cpb-status-dot"></span>
+            <div class="cpb-text">
+              <span class="cpb-tag cpb-tag-demo" id="cpb-tag">Viewing Sample</span>
+              <span>Sample resume: <strong id="cpb-candidate-name">Vishal Aradhya JC</strong></span>
+            </div>
+          </div>
+          <div class="cpb-actions" id="cpb-actions">
+            <button id="btn-cpb-upload" class="btn-cpb-primary" title="Upload your PDF/Word resume to replace sample">
+              <span>Use My Resume</span>
+            </button>
+            <button id="btn-cpb-blank" class="btn-cpb-secondary" title="Start with a blank clean resume">
+              <span>Start Blank</span>
             </button>
           </div>
+        </div>
 
-          <div class="toolbar-sep"></div>
-
-          <!-- Color Palettes with Label -->
-          <div class="color-picker-wrap">
-            <span class="toolbar-label">Accent:</span>
-            <div class="color-picker-group" title="Select Heading Accent">
-              <span class="color-swatch swatch-black active" data-theme="black" title="Executive Charcoal (ATS Default)"></span>
-              <span class="color-swatch swatch-navy" data-theme="navy" title="Deep Navy"></span>
-              <span class="color-swatch swatch-indigo" data-theme="indigo" title="Ocean Sapphire"></span>
-              <span class="color-swatch swatch-emerald" data-theme="emerald" title="Emerald Slate"></span>
-              <span class="color-swatch swatch-cyan" data-theme="cyan" title="Electric Cyan"></span>
-              <span class="color-swatch swatch-purple" data-theme="purple" title="Royal Purple"></span>
-              <span class="color-swatch swatch-slate" data-theme="slate" title="Obsidian Slate"></span>
+        <!-- Live Canvas Paper Viewport -->
+        <div class="canvas-viewport" id="canvas-scroll-container">
+          <div class="resume-scale-wrapper" id="resume-scale-wrapper">
+            <div id="resume-canvas-body">
+              <!-- Live rendered resume document gets injected here -->
             </div>
           </div>
         </div>
 
-        <div class="toolbar-right">
-          <!-- Zoom Controls -->
-          <div class="zoom-controls-group" title="Zoom Canvas View">
-            <button id="btn-zoom-out" class="zoom-btn" title="Zoom Out (−)">−</button>
-            <span id="zoom-level-label" class="zoom-level-text">100%</span>
-            <button id="btn-zoom-in" class="zoom-btn" title="Zoom In (+)">+</button>
-            <button id="btn-zoom-fit" class="zoom-btn" style="width: auto; padding: 0 6px; font-size: 11px;"
-              title="Reset Zoom to 100%">100%</button>
-          </div>
+      </section>
 
-          <!-- Keyword Highlight Toggle -->
-          <label class="toggle-wrapper" title="Visually highlight keywords from the target JD in the resume">
-            <span class="switch">
-              <input type="checkbox" id="toggle-kw-highlight" checked>
-              <span class="slider"></span>
-            </span>
-            <span>Highlight Keywords</span>
-          </label>
-
-          <!-- Typography Style Selector -->
-          <select id="font-family-select" class="form-select font-family-select" style="width: auto; padding: 4px 8px; font-size: 11px; font-weight: 500;" title="Select Resume Typography Style">
-            <option value="sora" selected>Sora — Clean Geometric</option>
-            <option value="space">Space Grotesk — Technical Sans</option>
-            <option value="garamond">EB Garamond — Classic Editorial</option>
-            <option value="playfair">Playfair Display — Refined Serif</option>
-            <option value="merriweather">Merriweather — Formal Executive</option>
-            <option value="inter">Inter — Neutral Sans</option>
-          </select>
-
-          <!-- Font Size Scaling -->
-          <select id="font-size-select" class="form-select" style="width: auto; padding: 4px 8px; font-size: 11px;">
-            <option value="small">Compact (1 Page)</option>
-            <option value="medium" selected>Standard</option>
-            <option value="large">Spacious (2 Pages)</option>
-          </select>
-
-          <!-- Page Fit Indicator -->
-          <div id="page-fit-badge">
-            <span class="page-pill page-pill-success">1 Page Fit</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Resume Identity & Active Profile Banner -->
-      <div class="canvas-profile-bar demo-mode" id="canvas-profile-bar">
-        <div class="cpb-identity">
-          <span class="cpb-dot-demo" id="cpb-status-dot"></span>
-          <div class="cpb-text">
-            <span class="cpb-tag cpb-tag-demo" id="cpb-tag">Viewing Sample</span>
-            <span>Sample resume: <strong id="cpb-candidate-name">Vishal Aradhya JC</strong></span>
-          </div>
-        </div>
-        <div class="cpb-actions" id="cpb-actions">
-          <button id="btn-cpb-upload" class="btn-cpb-primary" title="Upload your PDF/Word resume to replace sample">
-            <span>Use My Resume</span>
-          </button>
-          <button id="btn-cpb-blank" class="btn-cpb-secondary" title="Start with a blank clean resume">
-            <span>Start Blank</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Live Canvas Paper Viewport -->
-      <div class="canvas-viewport" id="canvas-scroll-container">
-        <div class="resume-scale-wrapper" id="resume-scale-wrapper">
-          <div id="resume-canvas-body">
-            <!-- Live rendered resume document gets injected here -->
-          </div>
-        </div>
-      </div>
-
-    </section>
-
-  </main>
+    </main>
   </div><!-- /#view-results -->
 
 
@@ -1036,33 +1100,37 @@
     <div class="modal-dialog">
       <div class="modal-header">
         <div class="modal-title-wrap">
-          
+
           <div>
             <h3>Upload Your Resume</h3>
-            <p class="modal-subtitle">Upload your PDF/Word document or paste text. Includes <strong>Gemini Flash AI Deep Parse</strong> for 99% accuracy on complex layouts.</p>
+            <p class="modal-subtitle">Upload your PDF/Word document or paste text. Includes <strong>Gemini Flash AI Deep
+                Parse</strong> for 99% accuracy on complex layouts.</p>
           </div>
         </div>
         <button type="button" class="modal-close-btn" id="btn-close-import-modal" title="Close">&times;</button>
       </div>
 
       <!-- Engine Selection: AI Smart Extract vs Fast Local -->
-        <div class="import-engine-choice" style="margin: 0 0 14px;">
-          <div class="engine-radio-card active" id="engine-card-ai" data-engine="ai" title="Recommended for modern, Canva, and multi-column resumes">
-            <span class="erc-badge">RECOMMENDED</span>
-            <div class="erc-title">AI Deep Parse (Gemini Flash)</div>
-            <div class="erc-desc">Deeply reads 2-column, Canva, and scanned resumes with 99% accuracy.</div>
-          </div>
-          <div class="engine-radio-card" id="engine-card-local" data-engine="local" title="Fast local client extraction">
-            <span class="erc-badge">OFFLINE</span>
-            <div class="erc-title">Standard Document Scan</div>
-            <div class="erc-desc">Instant 10ms extraction for standard simple single-column documents.</div>
-          </div>
+      <div class="import-engine-choice" style="margin: 0 0 14px;">
+        <div class="engine-radio-card active" id="engine-card-ai" data-engine="ai"
+          title="Recommended for modern, Canva, and multi-column resumes">
+          <span class="erc-badge">RECOMMENDED</span>
+          <div class="erc-title">AI Deep Parse (Gemini Flash)</div>
+          <div class="erc-desc">Deeply reads 2-column, Canva, and scanned resumes with 99% accuracy.</div>
         </div>
+        <div class="engine-radio-card" id="engine-card-local" data-engine="local" title="Fast local client extraction">
+          <span class="erc-badge">OFFLINE</span>
+          <div class="erc-title">Standard Document Scan</div>
+          <div class="erc-desc">Instant 10ms extraction for standard simple single-column documents.</div>
+        </div>
+      </div>
 
-        <!-- Modal Tabs -->
+      <!-- Modal Tabs -->
       <div class="modal-tabs">
-        <button type="button" class="modal-tab-btn active" data-tab="file" id="modal-tab-file">Upload a File (PDF, Word, or TXT)</button>
-        <button type="button" class="modal-tab-btn" data-tab="paste" id="modal-tab-paste">Paste Resume Text Instead</button>
+        <button type="button" class="modal-tab-btn active" data-tab="file" id="modal-tab-file">Upload a File (PDF, Word,
+          or TXT)</button>
+        <button type="button" class="modal-tab-btn" data-tab="paste" id="modal-tab-paste">Paste Resume Text
+          Instead</button>
       </div>
 
       <div class="modal-body">
@@ -1071,20 +1139,21 @@
           <div class="file-dropzone" id="resume-file-dropzone">
             <input type="file" id="resume-file-input" accept=".pdf,.docx,.txt,.md" style="display: none;">
             <div class="dropzone-icon">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); margin-bottom: 8px;">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="17 8 12 3 7 8"></polyline>
-                  <line x1="12" y1="3" x2="12" y2="15"></line>
-                </svg>
-              </div>
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); margin-bottom: 8px;">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
             <h4>Drag & Drop Your Resume Here</h4>
             <p>Supports <strong>PDF, Word (.docx), Plain Text (.txt, .md)</strong></p>
-            <div style="margin: 8px 0; display: inline-flex; align-items: center; gap: 6px; background: #F1F5F9; padding: 4px 12px; border-radius: 20px; font-size: 11.5px; border: 1px solid #E2E8F0; color: #475569;">
+            <div
+              style="margin: 8px 0; display: inline-flex; align-items: center; gap: 6px; background: #F1F5F9; padding: 4px 12px; border-radius: 20px; font-size: 11.5px; border: 1px solid #E2E8F0; color: #475569;">
               <span>High-precision parsing for complex or multi-column layouts</span>
             </div>
             <div>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-browse-resume-file"
-                style="margin-top: 8px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-browse-resume-file" style="margin-top: 8px;">
                 Choose File from Device
               </button>
             </div>
@@ -1094,7 +1163,8 @@
 
         <!-- Paste Text View -->
         <div class="modal-tab-content" id="modal-content-paste">
-          <label class="form-label-sm" style="margin-bottom: 6px; display: block;">Copy your resume text from LinkedIn, Word, Google Docs, or anywhere and paste it here:</label>
+          <label class="form-label-sm" style="margin-bottom: 6px; display: block;">Copy your resume text from LinkedIn,
+            Word, Google Docs, or anywhere and paste it here:</label>
           <textarea id="import-paste-textarea" class="form-textarea" rows="11"
             placeholder="Paste your resume text here...&#10;&#10;John Doe&#10;Senior Software Engineer | San Francisco, CA&#10;john.doe@email.com | (555) 012-3456 | linkedin.com/in/johndoe&#10;&#10;SUMMARY&#10;Experienced engineer with 5+ years building scalable systems...&#10;&#10;EXPERIENCE&#10;Lead Developer @ TechCorp (2021 - Present)&#10;• Built scalable microservices reducing p99 latency by 40%..."></textarea>
         </div>
@@ -1103,17 +1173,22 @@
         <div id="import-preview-box" class="import-preview-card" style="display: none;">
 
           <!-- Quick scan summary -->
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+          <div
+            style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
             <span class="preview-badge-status" id="preview-status-badge">Document Parsed</span>
             <span style="font-size: 11px; color: var(--text-muted);">Scroll down to see what was read</span>
           </div>
           <div class="import-preview-stats" id="import-preview-stats"></div>
 
           <!-- AI Smart Read — prominent CTA -->
-          <div style="margin-top: 14px; padding: 14px 16px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;">
-            <div style="font-size: 13px; font-weight: 600; color: #0F172A; margin-bottom: 4px;">Enhance Extraction with AI Smart Read</div>
+          <div
+            style="margin-top: 14px; padding: 14px 16px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;">
+            <div style="font-size: 13px; font-weight: 600; color: #0F172A; margin-bottom: 4px;">Enhance Extraction with
+              AI Smart Read</div>
             <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.5;">
-              The quick scan above works for most standard resumes. But if yours has a <strong style="color:#0F172A;">Canva design, two columns, or was scanned as an image</strong> — click below and AI will re-read it perfectly.
+              The quick scan above works for most standard resumes. But if yours has a <strong
+                style="color:#0F172A;">Canva design, two columns, or was scanned as an image</strong> — click below and
+              AI will re-read it perfectly.
             </p>
             <button type="button" class="btn btn-primary btn-sm" id="btn-ai-deep-parse"
               style="width: 100%; font-size: 13px; padding: 10px 16px;"
@@ -1122,17 +1197,25 @@
             </button>
           </div>
 
-          <div id="ai-deep-parse-status" style="display: none; margin-top: 10px; font-size: 11.5px; padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.1);"></div>
+          <div id="ai-deep-parse-status"
+            style="display: none; margin-top: 10px; font-size: 11.5px; padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.1);">
+          </div>
 
           <!-- API key config (shown only if no key set) -->
-          <div id="ai-key-config-box" style="display: none; margin-top: 12px; padding: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;">
-            <div style="font-size: 12px; font-weight: 600; color: #0F172A; margin-bottom: 4px;">Google Gemini API Key Setup</div>
+          <div id="ai-key-config-box"
+            style="display: none; margin-top: 12px; padding: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;">
+            <div style="font-size: 12px; font-weight: 600; color: #0F172A; margin-bottom: 4px;">Google Gemini API Key
+              Setup</div>
             <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px; line-height: 1.4;">
-              Get a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" style="color: #0F172A; text-decoration: underline;">Google AI Studio</a> (60 seconds, no credit card). Paste it below — saved only in your browser:
+              Get a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener"
+                style="color: #0F172A; text-decoration: underline;">Google AI Studio</a> (60 seconds, no credit card).
+              Paste it below — saved only in your browser:
             </p>
             <div style="display: flex; gap: 8px;">
-              <input type="password" id="input-user-gemini-key" class="form-input" style="flex: 1; padding: 6px 10px; font-size: 12px;" placeholder="Paste your key here (AIzaSy...)">
-              <button type="button" id="btn-save-gemini-key" class="btn btn-primary btn-micro">Save &amp; Try Again</button>
+              <input type="password" id="input-user-gemini-key" class="form-input"
+                style="flex: 1; padding: 6px 10px; font-size: 12px;" placeholder="Paste your key here (AIzaSy...)">
+              <button type="button" id="btn-save-gemini-key" class="btn btn-primary btn-micro">Save &amp; Try
+                Again</button>
             </div>
           </div>
         </div>
@@ -1153,7 +1236,8 @@
       <div class="welcome-header">
         <div class="welcome-badge">Resume Engine</div>
         <h2>Welcome to ResuCraft AI</h2>
-        <p class="welcome-subtitle">Upload your resume, paste the job you want, and get a tailored resume ready to send — in under 2 minutes. Free, private, no account needed.</p>
+        <p class="welcome-subtitle">Upload your resume, paste the job you want, and get a tailored resume ready to send
+          — in under 2 minutes. Free, private, no account needed.</p>
       </div>
 
       <div class="welcome-steps-overview">
@@ -1185,13 +1269,18 @@
       <div class="welcome-options-container">
         <!-- Option 1: Primary Action -->
         <button type="button" class="welcome-card welcome-card-primary" id="btn-welcome-upload">
-          <div class="wc-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg></div>
+          <div class="wc-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.75">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg></div>
           <div class="wc-info">
             <div class="wc-title-row">
               <span class="wc-title">Upload My Resume</span>
               <span class="wc-badge">Recommended</span>
             </div>
-            <p class="wc-desc">Drop your PDF, Word file, or paste your resume — we'll read it and fill everything in automatically.</p>
+            <p class="wc-desc">Drop your PDF, Word file, or paste your resume — we'll read it and fill everything in
+              automatically.</p>
           </div>
           <div class="wc-arrow">→</div>
         </button>
@@ -1199,7 +1288,12 @@
         <div class="welcome-secondary-row">
           <!-- Option 2: Blank Resume -->
           <button type="button" class="welcome-card welcome-card-sub" id="btn-welcome-blank">
-            <div class="wc-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></div>
+            <div class="wc-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.75">
+                <polygon
+                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2">
+                </polygon>
+              </svg></div>
             <div class="wc-info">
               <span class="wc-title">Start from Scratch</span>
               <p class="wc-desc">Fill in your details manually using simple forms.</p>
@@ -1208,7 +1302,10 @@
 
           <!-- Option 3: Explore Demo -->
           <button type="button" class="welcome-card welcome-card-sub" id="btn-welcome-demo">
-            <div class="wc-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg></div>
+            <div class="wc-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.75">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg></div>
             <div class="wc-info">
               <span class="wc-title">Try it with a Sample Resume</span>
               <p class="wc-desc">See how everything works using a pre-filled example resume.</p>
@@ -1231,7 +1328,8 @@
         <div class="modal-title-wrap">
           <div>
             <h3>Resume Layout Archetypes</h3>
-            <p class="modal-subtitle">Each template is tailored for different hiring standards. Select an archetype to preview it live.</p>
+            <p class="modal-subtitle">Each template is tailored for different hiring standards. Select an archetype to
+              preview it live.</p>
           </div>
         </div>
         <button type="button" class="modal-close-btn" id="btn-close-gallery-modal" title="Close">&times;</button>
@@ -1260,7 +1358,8 @@
                 <span class="gc-active-pill">ACTIVE</span>
               </div>
               <h4 class="gc-name">Classic ATS</h4>
-              <p class="gc-desc">Single-column layout with standard sequential hierarchy. 100% compliant with Taleo, Workday, Greenhouse & SAP.</p>
+              <p class="gc-desc">Single-column layout with standard sequential hierarchy. 100% compliant with Taleo,
+                Workday, Greenhouse & SAP.</p>
               <div class="gc-best-for"><strong>Best for:</strong> Corporate, Enterprise & Fortune 500 applications</div>
             </div>
           </div>
@@ -1271,7 +1370,9 @@
               <div class="gc-wireframe wf-tech">
                 <div class="wf-header"></div>
                 <div class="wf-skills-box">
-                  <div class="wf-chip"></div><div class="wf-chip"></div><div class="wf-chip"></div>
+                  <div class="wf-chip"></div>
+                  <div class="wf-chip"></div>
+                  <div class="wf-chip"></div>
                 </div>
                 <div class="wf-rule"></div>
                 <div class="wf-line full"></div>
@@ -1285,7 +1386,8 @@
                 <span class="gc-active-pill">ACTIVE</span>
               </div>
               <h4 class="gc-name">Tech Modern</h4>
-              <p class="gc-desc">Puts your Technical Skills Matrix & repositories upfront with modern section cards. Built for engineering screenings.</p>
+              <p class="gc-desc">Puts your Technical Skills Matrix & repositories upfront with modern section cards.
+                Built for engineering screenings.</p>
               <div class="gc-best-for"><strong>Best for:</strong> Software, Data Science, AI/ML & DevOps Engineers</div>
             </div>
           </div>
@@ -1308,7 +1410,8 @@
                 <span class="gc-active-pill">ACTIVE</span>
               </div>
               <h4 class="gc-name">Executive Leadership</h4>
-              <p class="gc-desc">Centered distinguished header with formal accent bar. Highlights strategic leadership scope and career milestones.</p>
+              <p class="gc-desc">Centered distinguished header with formal accent bar. Highlights strategic leadership
+                scope and career milestones.</p>
               <div class="gc-best-for"><strong>Best for:</strong> Directors, VPs, Product Managers & C-Suite</div>
             </div>
           </div>
@@ -1332,8 +1435,10 @@
                 <span class="gc-active-pill">ACTIVE</span>
               </div>
               <h4 class="gc-name">Harvard Minimal</h4>
-              <p class="gc-desc">Classic high-density academic and finance format. Minimalist serif elegance that packs maximum experience into 1 page.</p>
-              <div class="gc-best-for"><strong>Best for:</strong> Investment Banking, Private Equity, Consulting & Law</div>
+              <p class="gc-desc">Classic high-density academic and finance format. Minimalist serif elegance that packs
+                maximum experience into 1 page.</p>
+              <div class="gc-best-for"><strong>Best for:</strong> Investment Banking, Private Equity, Consulting & Law
+              </div>
             </div>
           </div>
 
@@ -1360,7 +1465,8 @@
                 <span class="gc-active-pill">ACTIVE</span>
               </div>
               <h4 class="gc-name">Nordic Clean</h4>
-              <p class="gc-desc">Contemporary Scandinavian 2-column architecture. Dedicated left sidebar for skills, contact and credentials.</p>
+              <p class="gc-desc">Contemporary Scandinavian 2-column architecture. Dedicated left sidebar for skills,
+                contact and credentials.</p>
               <div class="gc-best-for"><strong>Best for:</strong> Tech Startups, UI/UX, Product & Creative roles</div>
             </div>
           </div>
@@ -1380,27 +1486,39 @@
         <div class="modal-title-wrap">
           <div>
             <h3>Data Security &amp; Privacy Architecture</h3>
-            <p class="modal-subtitle">How ResuCraft protects your resume, job descriptions, and personal information.</p>
+            <p class="modal-subtitle">How ResuCraft protects your resume, job descriptions, and personal information.
+            </p>
           </div>
         </div>
         <button type="button" class="modal-close-btn" id="btn-close-privacy-modal" title="Close">&times;</button>
       </div>
-      <div class="modal-body" style="padding: 18px 24px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: #334155; line-height: 1.55;">
+      <div class="modal-body"
+        style="padding: 18px 24px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: #334155; line-height: 1.55;">
         <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px;">
-          <strong style="color: #0F172A; display: block; margin-bottom: 3px;">1. 100% Client-Side Parsing, ATS Scoring &amp; PDF Export</strong>
-          Uploading PDF/Word files (<code>pdf.js</code> / <code>mammoth.js</code>), keyword matching, bullet tailoring, and PDF generation all execute strictly inside your browser. Zero bytes are sent to any server during normal use.
+          <strong style="color: #0F172A; display: block; margin-bottom: 3px;">1. 100% Client-Side Parsing, ATS Scoring
+            &amp; PDF Export</strong>
+          Uploading PDF/Word files (<code>pdf.js</code> / <code>mammoth.js</code>), keyword matching, bullet tailoring,
+          and PDF generation all execute strictly inside your browser. Zero bytes are sent to any server during normal
+          use.
         </div>
         <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px;">
-          <strong style="color: #0F172A; display: block; margin-bottom: 3px;">2. Zero Database &amp; Zero File Storage</strong>
-          ResuCraft has no backend database, no user accounts, and no server-side file storage. Drafts are stored only in your own browser's <code>localStorage</code> so you don't lose work on refresh.
+          <strong style="color: #0F172A; display: block; margin-bottom: 3px;">2. Zero Database &amp; Zero File
+            Storage</strong>
+          ResuCraft has no backend database, no user accounts, and no server-side file storage. Drafts are stored only
+          in your own browser's <code>localStorage</code> so you don't lose work on refresh.
         </div>
         <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px;">
-          <strong style="color: #0F172A; display: block; margin-bottom: 3px;">3. Optional AI Deep Read (Stateless HTTPS)</strong>
-          Only when you explicitly click <em>Deep AI Read</em>, your resume text is transmitted over encrypted HTTPS via a stateless serverless proxy (or directly from your browser if using your own key) to Google's Gemini API and immediately discarded.
+          <strong style="color: #0F172A; display: block; margin-bottom: 3px;">3. Optional AI Deep Read (Stateless
+            HTTPS)</strong>
+          Only when you explicitly click <em>Deep AI Read</em>, your resume text is transmitted over encrypted HTTPS via
+          a stateless serverless proxy (or directly from your browser if using your own key) to Google's Gemini API and
+          immediately discarded.
         </div>
       </div>
-      <div class="modal-footer" style="padding: 12px 24px; display: flex; justify-content: space-between; align-items: center;">
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-erase-data" style="color: #B91C1C; border-color: #FECACA;">
+      <div class="modal-footer"
+        style="padding: 12px 24px; display: flex; justify-content: space-between; align-items: center;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-erase-data"
+          style="color: #B91C1C; border-color: #FECACA;">
           Erase All Local Data
         </button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-close-privacy-footer">
@@ -1415,11 +1533,11 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 
   <!-- Script Modules with Cache Busters -->
-  <script src="js/sample-data.js?v=20261204_v4"></script>
-  <script src="js/resume-parser.js?v=20261204_v4"></script>
-  <script src="js/engine.js?v=20261204_v4"></script>
-  <script src="js/templates.js?v=20261204_v4"></script>
-  <script src="js/app.js?v=20261204_v4"></script>
+  <script src="js/sample-data.js?v=20261204_v5"></script>
+  <script src="js/resume-parser.js?v=20261204_v5"></script>
+  <script src="js/engine.js?v=20261204_v5"></script>
+  <script src="js/templates.js?v=20261204_v5"></script>
+  <script src="js/app.js?v=20261204_v5"></script>
 </body>
 
 </html>

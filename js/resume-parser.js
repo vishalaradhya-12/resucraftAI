@@ -149,6 +149,7 @@ class ResumeParser {
       .replace(/([a-zA-Z])\s+-\s*([a-zA-Z])/g, '$1-$2') // Fix separated hyphens: "SQL -based" -> "SQL-based"
       .replace(/₹\s+/g, '₹')              // "₹ 1.2 Cr" -> "₹1.2 Cr"
       .replace(/\$\s+/g, '$')              // "$ 100" -> "$100"
+      .replace(/\b(\d{1,3}),\s+(\d{3})\b/g, '$1,$2') // "10, 000+" -> "10,000+"
       .replace(/\s{2,}/g, ' ')            // Multiple spaces to single space
       .trim();
   }
@@ -256,8 +257,11 @@ class ResumeParser {
           const prevEndsWithTerminator = /[.!?]['"]?\s*$/.test(prev);
           // 2. If current line starts with lowercase, it's definitely continuation
           const startsWithLower = /^[a-z]/.test(line);
-          // 3. Check if this line is an actual job title header
-          const isHeader = !startsWithLower && (line.includes('@') || line.includes(' | ') || (jobTitleKeywords.test(line) && line.length < 50 && prevEndsWithTerminator));
+          // 3. Check if this line is an actual job title or company header
+          const nextLineIsDate = (i + 1 < lines.length) && dateRe.test(lines[i + 1]);
+          const companyHintRe = /\b(pvt\.?\s*ltd|llc|inc\.?|corp\.?|ltd\.?|limited|llp|gmbh|technologies|solutions|services|systems|pharma|pharmaceuticals|labs|laboratories|group|company|hospital|clinic|bank|university|institute)\b/i;
+          const isHeader = !startsWithLower && (line.includes('@') || line.includes(' | ') ||
+            (prevEndsWithTerminator && line.length < 65 && (jobTitleKeywords.test(line) || companyHintRe.test(line) || nextLineIsDate)));
 
           if (!isHeader || !prevEndsWithTerminator || startsWithLower) {
             // Continuation of previous bullet!
@@ -339,21 +343,22 @@ class ResumeParser {
     const emailRe = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/;
     const phoneRe = /(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{2,4}\)?[\s.-]?\d{3,5}[\s.-]?\d{4,5}|\d{10}|\d{5}[\s-]?\d{5})/;
     const linkedinRe = /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/([a-zA-Z0-9_-]+)/i;
+    const linkedinLabelRe = /LinkedIn:\s*([a-zA-Z0-9_-]+)/i;
     const githubRe = /(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9_-]+)/i;
 
     const isNameInvalid = (n) => {
       return !n ||
-        /^(?:professional\s+|executive\s+|career\s+|profile\s+)?(?:summary|profile\s+summary|executive\s+profile|profile|statement|objective|about\s+me|experience|work\s+experience|skills|key\s+skills|technical\s+skills|education|projects|projects\s*(?:&|and)\s*virtual\s+experience|achievements|certifications|curriculum\s+vitae|resume|cv)\b/i.test(n);
+        /^(?:professional\s+|executive\s+|career\s+|profile\s+)?(?:summary|profile\s+summary|executive\s+profile|profile|statement|objective|about\s+me|experience|work\s+experience|internships?|skills|key\s+skills|technical\s+skills|education|projects?|projects?\s*(?:&|and)\s*virtual\s+experience|achievements?|courses?|certifications?|curriculum\s+vitae|resume|cv)\b/i.test(n);
     };
 
-    // Section classification headers
+    // Comprehensive Section Classification Headers (singular/plural + common variations)
     const secHeaders = [
       { key: 'summary', regex: /^(?:professional\s+|executive\s+|career\s+|profile\s+)?(?:summary|profile\s+summary|executive\s+profile|profile|statement|objective|career\s+objective|about\s+me)$/i },
       { key: 'skills', regex: /^(?:technical\s+|core\s+|key\s+)?(?:skills|technologies|tools|competencies)(?:\s*(?:&|and)\s*(?:tools|skills|competencies|expertise))?$/i },
-      { key: 'experience', regex: /^(?:work\s+|professional\s+|employment\s+|relevant\s+)?(?:experience|employment\s+history|career\s+history|work\s+history)$/i },
-      { key: 'projects', regex: /^(?:key\s+|selected\s+|technical\s+|featured\s+|personal\s+|academic\s+|independent\s+)?projects(?:\s*(?:&|and|\/)\s*(?:virtual\s+experience|research|case\s+studies|publications|initiatives))?$/i },
+      { key: 'experience', regex: /^(?:work\s+|professional\s+|employment\s+|relevant\s+|industry\s+)?(?:experience|employment\s+history|career\s+history|work\s+history|internships?(?:\s*(?:&|and)\s*(?:training|experience))?)$/i },
+      { key: 'projects', regex: /^(?:key\s+|selected\s+|technical\s+|featured\s+|personal\s+|academic\s+|independent\s+)?projects?(?:\s*(?:&|and|\/)\s*(?:virtual\s+experience|research|case\s+studies|publications|initiatives))?$/i },
       { key: 'education', regex: /^(?:education|academic\s+background|academics|qualifications|education\s*(?:&|and)\s*training)$/i },
-      { key: 'certifications', regex: /^(?:certifications?|licenses?|credentials|achievements?|honors?|awards?|honors?\s*(?:&|and)\s*(?:awards?|certifications?)|awards?\s*(?:&|and)\s*achievements?|certifications?\s*[\/&]\s*(?:short\s+courses|training|licenses))$/i },
+      { key: 'certifications', regex: /^(?:certifications?|certificates?|courses?|training|licenses?|credentials|achievements?|honors?|awards?|honors?\s*(?:&|and)\s*(?:awards?|certifications?)|awards?\s*(?:&|and)\s*achievements?|certifications?\s*[\/&]\s*(?:short\s+courses|courses|training|licenses))$/i },
       { key: 'hobbies', regex: /^(?:hobbies|interests|extracurricular(?:\s+activities)?)$/i }
     ];
 
@@ -371,7 +376,7 @@ class ResumeParser {
       const line = rawLines[i];
       const em = line.match(emailRe);
       const ph = line.match(phoneRe);
-      const li = line.match(linkedinRe);
+      const li = line.match(linkedinRe) || line.match(linkedinLabelRe);
       const gh = line.match(githubRe);
 
       if (em && !result.email) result.email = em[1].trim();
@@ -443,10 +448,17 @@ class ResumeParser {
         continue;
       }
 
+      // Guard: Do not let an unrecognized ALL-CAPS standalone heading (e.g. PUBLICATIONS, DECLARATION) dump into Skills
+      const trimmedHead = line.trim();
+      if (currentSec === 'skills' && /^[A-Z][A-Z\s&\/\-]{3,32}$/.test(trimmedHead) && !/[:.,•|]/.test(trimmedHead)) {
+        currentSec = null;
+        continue;
+      }
+
       // Ignore isolated contact lines or candidate name so they don't pollute bullet points
       const normLine = line.replace(/\s+/g, ' ').trim().toLowerCase();
       const normName = (result.name || '').replace(/\s+/g, ' ').trim().toLowerCase();
-      if (emailRe.test(line) || phoneRe.test(line) || linkedinRe.test(line) || githubRe.test(line) || (normName && (normLine === normName || normLine.includes(normName)))) {
+      if (emailRe.test(line) || phoneRe.test(line) || linkedinRe.test(line) || linkedinLabelRe.test(line) || githubRe.test(line) || (normName && (normLine === normName || normLine.includes(normName)))) {
         continue;
       }
 
@@ -583,6 +595,13 @@ class ResumeParser {
             const parts = remaining.split('@');
             company = parts[0].trim();
             location = parts[1].trim();
+          } else if (/\s+at\s+/i.test(remaining)) {
+            // Pattern: "Data Analytics Trainee at JSpiders"
+            const atMatch = remaining.match(/^(.+?)\s+at\s+(.+)$/i);
+            if (atMatch) {
+              title = title ? `${atMatch[1].trim()} (${title})` : atMatch[1].trim();
+              company = atMatch[2].trim();
+            }
           } else if (remaining.includes('•') || remaining.includes('|')) {
             const parts = remaining.split(/[•|]/);
             company = parts[0].trim();
@@ -783,8 +802,8 @@ class ResumeParser {
         continue;
       }
 
-      // Standalone Month + Year date line inside Projects (e.g. "April 2026", "Apr 2026")
-      const projDateOnlyRe = /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}(?:\s*[-–—to\s]+\s*(?:Present|Current|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}))?$/i;
+      // Standalone Month + Year or MM/YYYY date line inside Projects
+      const projDateOnlyRe = /^(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{1,2}\/\d{4})(?:\s*[-–—to\s]+\s*(?:Present|Current|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{1,2}\/\d{4}))?$/i;
       if (projDateOnlyRe.test(line)) {
         if (currentProj && !currentProj.role) {
           currentProj.role = line;
@@ -792,13 +811,18 @@ class ResumeParser {
         continue;
       }
 
+      // Extract inline trailing MM/YYYY or Month YYYY date from Project title (e.g. "Superstore-Sales Analysis 07/2026")
+      const inlineProjDate = line.match(/\s+((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{1,2}\/\d{4})$/i);
+      const cleanProjLine = inlineProjDate ? line.slice(0, inlineProjDate.index).trim() : line;
+      const inlineProjRoleDate = inlineProjDate ? inlineProjDate[1] : '';
+
       // New project title
-      if (line.length < 90 && !line.endsWith('.')) {
+      if (cleanProjLine.length < 90 && !cleanProjLine.endsWith('.')) {
         if (currentProj && currentProj.bullets.length > 0) {
           currentProj = {
             id: 'proj-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
-            name: this.cleanText(line),
-            role: '',
+            name: this.cleanText(cleanProjLine),
+            role: inlineProjRoleDate,
             tech: '',
             link: '',
             bullets: []
@@ -808,15 +832,16 @@ class ResumeParser {
           if (!currentProj) {
             currentProj = {
               id: 'proj-' + Date.now(),
-              name: this.cleanText(line),
-              role: '',
+              name: this.cleanText(cleanProjLine),
+              role: inlineProjRoleDate,
               tech: '',
               link: '',
               bullets: []
             };
             projList.push(currentProj);
           } else {
-            currentProj.name = this.cleanText(line);
+            currentProj.name = this.cleanText(cleanProjLine);
+            if (inlineProjRoleDate && !currentProj.role) currentProj.role = inlineProjRoleDate;
           }
         }
       } else {
@@ -872,20 +897,32 @@ class ResumeParser {
         continue;
       }
 
-      // Case B: Line i is Institution and Line i+1 is Degree & Location
+      // Case B: Line i is Institution (possibly with Location) and Line i+1 is Degree (possibly with "Graduated: YYYY")
       if (!degreeKeywords.test(line) && i + 1 < rawLines.length && degreeKeywords.test(rawLines[i + 1])) {
         const nextLine = rawLines[i + 1].trim();
         const nyMatch = nextLine.match(yearRe);
         if (nyMatch && !year) year = nyMatch[0];
 
-        let degreeText = nextLine.replace(yearRe, '').replace(/[\(\)]/g, '').replace(/[,|–—]$/, '').trim();
+        let degreeText = nextLine
+          .replace(yearRe, '')
+          .replace(/\bGraduated\s*:?\s*/gi, '')
+          .replace(/[,|–—:\s]+$/, '')
+          .trim();
         let location = '';
+        let instText = line.trim();
+
+        // Check for right-aligned location on Institution line (e.g. "Bangalore North University   KGF, Karnataka")
+        const instLocMatch = instText.match(/\s{2,}([A-Z][a-zA-Z]+,\s*[A-Z][a-zA-Z\s]+)$/);
+        if (instLocMatch) {
+          location = instLocMatch[1].trim();
+          instText = instText.slice(0, instLocMatch.index).trim();
+        }
 
         if (degreeText.includes('–') || degreeText.includes('—') || degreeText.includes('|')) {
           const parts = degreeText.split(/[|–—]/).map(p => p.trim()).filter(Boolean);
           degreeText = parts[0] || '';
-          location = parts.slice(1).join(', ');
-        } else {
+          if (!location) location = parts.slice(1).join(', ');
+        } else if (!location) {
           const locMatch = degreeText.match(/\b([A-Z][a-z]{2,}),\s*([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)$/);
           if (locMatch) {
             location = locMatch[0].trim();
@@ -896,7 +933,7 @@ class ResumeParser {
         eduList.push({
           id: 'edu-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
           degree: this.cleanText(degreeText),
-          institution: this.cleanText(line),
+          institution: this.cleanText(instText),
           year: year,
           location: this.cleanText(location)
         });
