@@ -256,6 +256,11 @@ class ResumeTemplates {
                 <a href="https://${this.escapeHtml(data.github.replace(/^https?:\/\//, ''))}" target="_blank">${this.escapeHtml(data.github.replace(/^https?:\/\//, ''))}</a>
               </span>
             ` : ''}
+            ${data.portfolio ? `
+              <span class="classic-contact-item">
+                <a href="${this.escapeHtml(data.portfolio.match(/^https?:\/\//) ? data.portfolio : 'https://' + data.portfolio)}" target="_blank">${this.escapeHtml(data.portfolio.replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, ''))}</a>
+              </span>
+            ` : ''}
           </div>
         </header>
 
@@ -393,7 +398,7 @@ class ResumeTemplates {
         <div class="classic-edu-container">
           ${education.map(edu => `
             <div class="classic-edu-row">
-              <strong>${this.escapeHtml(edu.degree || '')}</strong> &ndash; ${this.escapeHtml(edu.institution || '')}${edu.location ? ` &bull; ${this.escapeHtml(edu.location)}` : ''}${edu.year ? ` &bull; ${this.escapeHtml(edu.year)}` : ''}
+              <strong>${this.escapeHtml(edu.degree || '')}</strong>${edu.institution ? ` &ndash; ${this.escapeHtml(edu.institution)}` : ''}${edu.location ? ` &bull; ${this.escapeHtml(edu.location)}` : ''}${edu.year ? ` &bull; ${this.escapeHtml(edu.year)}` : ''}
             </div>
           `).join('')}
         </div>

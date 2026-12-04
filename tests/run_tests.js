@@ -470,4 +470,63 @@ test('normalizeGeminiOutput aligns project tech, education institution, and skil
   assert.strictEqual(out.certifications[0], 'PL-300 - Microsoft - 2024');
 });
 
+// 15. Complete Keerthna PDF Layout: Wrapped Unlabeled Summary, PDF Annotations, Colon Education + Month-Year, & Named Bullet Projects
+test('Complete Keerthna PDF parses full wrapped summary, PDF annotations, B.Tech:College+Jul 2018-Jul 2022, and 3 named projects', async () => {
+  const mockItems = [
+    { str: 'Keerthna Annadurai Jaya - Data Analyst', transform: [1, 0, 0, 14, 150, 775], width: 250 },
+    { str: '● Phone : 9600123221 ● keerthnaaj@gmail.com ● Linkedin ● Portfolio ●', transform: [1, 0, 0, 10, 80, 760], width: 420 },
+    { str: '—------------------------------------------------------------------------------------', transform: [1, 0, 0, 10, 40, 748], width: 500 },
+    { str: 'Business Data Analyst with 4.5 years of experience leveraging SQL, Python and Power BI to deliver business intelligence,', transform: [1, 0, 0, 10, 40, 730], width: 500 },
+    { str: 'analytics automation and data driven solutions. Experienced in handling large scale datasets, ETL workflows, data validation, KPI', transform: [1, 0, 0, 10, 40, 718], width: 500 },
+    { str: 'reporting and translating complex business requirements into actionable insights that improve operational efficiency and business', transform: [1, 0, 0, 10, 40, 706], width: 500 },
+    { str: 'decisions.', transform: [1, 0, 0, 10, 40, 694], width: 60 },
+    { str: 'Professional Experience', transform: [1, 0, 0, 11, 200, 675], width: 150 },
+    { str: 'Data Analyst - More Retail , Bengaluru', transform: [1, 0, 0, 10, 40, 660], width: 220 },
+    { str: 'May 2025 - Present', transform: [1, 0, 0, 10, 460, 660], width: 90 },
+    { str: '● Automated manpower cost consolidation across 8+ DCs.', transform: [1, 0, 0, 10, 40, 645], width: 320 },
+    { str: 'Education', transform: [1, 0, 0, 11, 240, 610], width: 80 },
+    { str: 'B.Tech - IT : College Of Engineering, Guindy, Anna University', transform: [1, 0, 0, 10, 40, 595], width: 340 },
+    { str: 'Jul 2018 - Jul 2022', transform: [1, 0, 0, 10, 460, 595], width: 90 },
+    { str: 'Personal Projects', transform: [1, 0, 0, 11, 220, 560], width: 120 },
+    { str: '● Performance Analytics Dashboard : Developed an interactive Power BI dashboard to track workforce KPIs.', transform: [1, 0, 0, 10, 40, 545], width: 480 },
+    { str: '● Customer Churn Analytics : Analyzed key insights using Python to identify churn drivers.', transform: [1, 0, 0, 10, 40, 530], width: 460 },
+    { str: '● E-commerce Customer Journey & Conversion Analytics : Leveraged SQL and Power BI to analyse funnels.', transform: [1, 0, 0, 10, 40, 515], width: 480 }
+  ];
+  const mockAnnots = [
+    { subtype: 'Link', url: 'http://www.linkedin.com/in/keerthna-dataanalyst/', rect: [373, 756, 413, 768] },
+    { subtype: 'Link', url: 'http://keerthnaaj.wixsite.com/my-data-portfolio', rect: [422, 756, 462, 768] }
+  ];
+
+  ctx.window.pdfjsLib = {
+    GlobalWorkerOptions: {},
+    getDocument: () => ({
+      promise: Promise.resolve({
+        numPages: 1,
+        getPage: async () => ({
+          getViewport: () => ({ height: 792 }),
+          getTextContent: async () => ({ items: mockItems }),
+          getAnnotations: async () => mockAnnots
+        })
+      })
+    })
+  };
+
+  const extracted = await parser.extractTextFromFile({ name: 'keerthna.pdf', arrayBuffer: async () => new ArrayBuffer(8) });
+  const parsed = parser.parseText(extracted);
+
+  assert.strictEqual(parsed.name, 'Keerthna Annadurai Jaya');
+  assert.strictEqual(parsed.targetTitle, 'Data Analyst');
+  assert.strictEqual(parsed.linkedin, 'linkedin.com/in/keerthna-dataanalyst');
+  assert.strictEqual(parsed.portfolio, 'http://keerthnaaj.wixsite.com/my-data-portfolio');
+  assert.ok(parsed.summary.endsWith('business decisions.'), `Expected full summary ending in 'business decisions.', got: ${parsed.summary}`);
+  assert.strictEqual(parsed.education.length, 1);
+  assert.strictEqual(parsed.education[0].degree, 'B.Tech - IT');
+  assert.strictEqual(parsed.education[0].institution, 'College Of Engineering, Guindy, Anna University');
+  assert.strictEqual(parsed.education[0].year, 'Jul 2018 - Jul 2022');
+  assert.strictEqual(parsed.projects.length, 3, `Expected 3 distinct projects, got ${parsed.projects.length}`);
+  assert.strictEqual(parsed.projects[0].name, 'Performance Analytics Dashboard');
+  assert.strictEqual(parsed.projects[1].name, 'Customer Churn Analytics');
+  assert.strictEqual(parsed.projects[2].name, 'E-commerce Customer Journey & Conversion Analytics');
+});
+
 runAll();

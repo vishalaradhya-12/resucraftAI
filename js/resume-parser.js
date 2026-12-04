@@ -197,6 +197,32 @@ class ResumeParser {
         }
       }
 
+      // Extract clickable PDF hyperlink annotations (e.g. LinkedIn / GitHub / Portfolio badges with text "Linkedin" / "Portfolio")
+      const annots = (typeof page.getAnnotations === 'function') ? await page.getAnnotations().catch(() => []) : [];
+      if (Array.isArray(annots) && annots.length > 0) {
+        const joinedText = pageLines.join('\n').toLowerCase();
+        const headerHint = pageLines.slice(0, 6).join(' ').toLowerCase();
+        const viewportH = (typeof page.getViewport === 'function') ? (page.getViewport({ scale: 1.0 }).height || 792) : 792;
+        const annotLines = [];
+        for (const a of annots) {
+          if (!a || a.subtype !== 'Link' || typeof a.url !== 'string') continue;
+          const url = a.url.trim();
+          if (!/^https?:\/\//i.test(url)) continue;
+          const bareUrl = url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '').toLowerCase();
+          if (joinedText.includes(bareUrl)) continue;
+          if (/linkedin\.com\/in\//i.test(url)) {
+            annotLines.push('LinkedIn: ' + url);
+          } else if (/github\.com\//i.test(url)) {
+            annotLines.push('GitHub: ' + url);
+          } else if (!a.rect || a.rect[1] > viewportH * 0.65 || /portfolio|website/i.test(headerHint)) {
+            annotLines.push('Portfolio: ' + url);
+          }
+        }
+        if (annotLines.length > 0) {
+          pageLines.splice(Math.min(2, pageLines.length), 0, ...Array.from(new Set(annotLines)));
+        }
+      }
+
       fullText += pageLines.join('\n') + '\n\n';
     }
 
@@ -565,19 +591,21 @@ class ResumeParser {
     };
 
     // Helper: returns true only when a line is purely contact info / header repetition (never drops content bullets)
+    const portfolioLabelRe = /Portfolio:\s*(https?:\/\/[^\s|•]+)/i;
     const isPureContactOrNameLine = (line, candidateName) => {
-      const hasContact = emailRe.test(line) || phoneRe.test(line) || linkedinRe.test(line) || linkedinLabelRe.test(line) || githubRe.test(line);
+      const hasContact = emailRe.test(line) || phoneRe.test(line) || linkedinRe.test(line) || linkedinLabelRe.test(line) || githubRe.test(line) || portfolioLabelRe.test(line);
       const normLine = line.replace(/\s+/g, ' ').trim().toLowerCase();
       const normName = (candidateName || '').replace(/\s+/g, ' ').trim().toLowerCase();
       if (normName && normLine === normName) return true;
       if (!hasContact && !(normName && normLine.includes(normName))) return false;
-      if (line.length > 105) return false;
+      if (line.length > 120) return false;
       const stripped = line
         .replace(emailRe, ' ')
         .replace(phoneRe, ' ')
         .replace(linkedinRe, ' ')
         .replace(linkedinLabelRe, ' ')
         .replace(githubRe, ' ')
+        .replace(portfolioLabelRe, ' ')
         .replace(/\b(?:e-?mail|phone|mobile|mob|tel|contact|linkedin|github|portfolio|location|address)\b[:\s]*/gi, ' ')
         .replace(/[|•,.\-–—\/:+()\[\]]/g, ' ')
         .replace(/\s+/g, ' ')
@@ -596,11 +624,13 @@ class ResumeParser {
       const ph = line.match(phoneRe);
       const li = line.match(linkedinRe) || line.match(linkedinLabelRe);
       const gh = line.match(githubRe);
+      const pf = line.match(portfolioLabelRe);
 
       if (em && !result.email) result.email = em[1].trim();
       if (ph && !result.phone) result.phone = ph[0].trim();
       if (li && !result.linkedin) result.linkedin = 'linkedin.com/in/' + li[1];
       if (gh && !result.github) result.github = 'github.com/' + gh[1];
+      if (pf && !result.portfolio) result.portfolio = pf[1].replace(/\/+$/, '').trim();
 
       // Also extract city/location from top contact bar if present (e.g. "Bengaluru, Karnataka")
       if (i < 6 && !result.location && (em || ph || li || gh)) {
@@ -668,14 +698,15 @@ class ResumeParser {
 
     // Target title and location from top header lines ONLY (stop before any section header)
     const prefaceIntroLines = [];
-    for (let i = 0; i < Math.min(8, rawLines.length); i++) {
+    let collectingPreface = false;
+    for (let i = 0; i < Math.min(14, rawLines.length); i++) {
       const line = rawLines[i];
       if (isSectionHeader(line)) break;
       const extracted = this.extractNameAndTitle(line);
       if (line === result.name || extracted.name === result.name) continue;
-      if (emailRe.test(line) || phoneRe.test(line) || linkedinRe.test(line) || linkedinLabelRe.test(line) || githubRe.test(line)) continue;
+      if (emailRe.test(line) || phoneRe.test(line) || linkedinRe.test(line) || linkedinLabelRe.test(line) || githubRe.test(line) || portfolioLabelRe.test(line)) continue;
 
-      if (!result.targetTitle && line.length > 2 && line.length < 85 && !line.endsWith('.') && line.split(/\s+/).length <= 10) {
+      if (!collectingPreface && !result.targetTitle && line.length > 2 && line.length < 85 && !line.endsWith('.') && line.split(/\s+/).length <= 10) {
         const parts = line.split(/[|•–—]/);
         const cand = line.length < 85 && line.includes('|') ? line.trim() : parts[0].trim();
         if (cand.length > 2 && cand.length < 85 && !cand.endsWith('.')) {
@@ -684,7 +715,8 @@ class ResumeParser {
         if (!line.includes('|') && parts.length >= 2 && !result.location) {
           result.location = this.cleanText(parts[1]);
         }
-      } else if (line.length > 60 || (line.endsWith('.') && line.split(/\s+/).length >= 9)) {
+      } else if (collectingPreface || line.length > 60 || (line.endsWith('.') && line.split(/\s+/).length >= 9)) {
+        collectingPreface = true;
         prefaceIntroLines.push(line);
       }
     }
@@ -1054,6 +1086,23 @@ class ResumeParser {
       if (bMatch) {
         const cleanB = this.cleanText(bMatch[1]);
         if (!cleanB || !/[a-zA-Z0-9]/.test(cleanB)) continue;
+
+        // Detect named bullet project format: "• Project Title : Description sentence..."
+        const namedBulletMatch = cleanB.match(/^([A-Za-z0-9][A-Za-z0-9\s&\/(),.'+-]{2,72}?)\s*:\s+([A-Z].{15,})$/);
+        const isMetaLabel = namedBulletMatch && /^(?:Tech(?:\s*Stack)?|Tools|Technologies|Role|Link|GitHub|Duration|Stack|Platform|Environment|Overview|Description)$/i.test(namedBulletMatch[1].trim());
+        if (namedBulletMatch && !isMetaLabel) {
+          currentProj = {
+            id: 'proj-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+            name: this.cleanText(namedBulletMatch[1]),
+            role: '',
+            tech: '',
+            link: '',
+            bullets: [this.cleanText(namedBulletMatch[2])]
+          };
+          projList.push(currentProj);
+          continue;
+        }
+
         if (!currentProj) {
           currentProj = {
             id: 'proj-' + Date.now(),
@@ -1150,7 +1199,7 @@ class ResumeParser {
 
   parseEducation(rawLines) {
     const eduList = [];
-    const yearRe = /\b(?:19|20)\d{2}(?:\s*[-–—to\s]+\s*(?:(?:19|20)\d{2}|Present|Current))?\b/i;
+    const yearRe = /(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+)?\b(?:19|20)\d{2}\b(?:\s*[-–—to]+\s*(?:(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+)?\b(?:19|20)\d{2}\b|Present|Current))?/i;
     const degreeKeywords = /\b(?:B\.?E\.?|B\.?Tech\.?|M\.?Tech\.?|B\.?Sc\.?|M\.?Sc\.?|B\.?Com\.?|B\.?C\.?A\.?|M\.?C\.?A\.?|Bachelor|Master|Doctor|Ph\.?D\.?|MBA|Degree|Diploma|PGDM|High\s+School)\b/i;
     const scoreOnlyRe = /^(?:CGPA|GPA|Percentage|Score|Marks|Aggregate)\s*[:\-–]?\s*[\d.%()A-Za-z+\/\s]+$/i;
 
@@ -1243,8 +1292,16 @@ class ResumeParser {
         continue;
       }
 
-      let clean = line.replace(yearRe, '').replace(/\b(?:Graduated|Graduation|Passed\s*Out|Batch)\s*:?\s*/gi, '').replace(/[,|–—]$/, '').trim();
-      const parts = clean.split(/[|–—]/).map(p => p.trim()).filter(Boolean);
+      let clean = line.replace(yearRe, '').replace(/\b(?:Graduated|Graduation|Passed\s*Out|Batch)\s*:?\s*/gi, '').replace(/[,|–—:\s]+$/, '').trim();
+      let parts = clean.split(/[|–—]/).map(p => p.trim()).filter(Boolean);
+      if (parts.length === 1 && clean.includes(':')) {
+        const colonIdx = clean.indexOf(':');
+        const left = clean.slice(0, colonIdx).trim();
+        const right = clean.slice(colonIdx + 1).trim();
+        if (left && right && !/^(?:cgpa|gpa|score|percentage|marks)\b/i.test(left) && /[a-zA-Z]{3,}/.test(right)) {
+          parts = [left, right];
+        }
+      }
 
       eduList.push({
         id: 'edu-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
