@@ -524,7 +524,8 @@ class ResuCraftApp {
     const applyParsedToScanner = (parsed, sourceLabel = 'Parsed Document') => {
       if (!parsed) return;
       this.resumeData = parsed;
-      this.currentProfileId = 'custom_user';
+      this.currentProfileId = 'custom';
+      this.isCustomResume = true;
       this.hasUserLoadedResume = true;
       this.originalResumeSnapshot = JSON.parse(JSON.stringify(parsed));
 
