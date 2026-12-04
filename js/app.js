@@ -562,9 +562,10 @@ class ResuCraftApp {
         scannerDropStatus.innerText = `Reading ${file.name}...`;
       }
       try {
-        const rawText = await window.resumeParser.extractFileText(file);
+        const rawText = await window.resumeParser.extractTextFromFile(file);
+        this._lastExtractedRawText = rawText;
         const parsed = window.resumeParser.parseText(rawText);
-        applyParsedToScanner(parsed, 'Ready to Tailor');
+        applyParsedToScanner(parsed, 'Ready to Match');
         if (scannerDropStatus) scannerDropStatus.innerText = '';
         this.showToast(`Loaded ${parsed.name || file.name}. Click "Evaluate & Tailor Resume" to continue.`, 'success');
       } catch (err) {
@@ -608,6 +609,7 @@ class ResuCraftApp {
           this.showToast('Please paste your resume text first.', 'error');
           return;
         }
+        this._lastExtractedRawText = txt;
         const parsed = window.resumeParser.parseText(txt);
         applyParsedToScanner(parsed, 'Parsed Text');
         this.showToast(`Loaded ${parsed.name || 'your resume'}.`, 'success');
@@ -1569,19 +1571,19 @@ class ResuCraftApp {
     }
 
     const runAiDeepParse = async (customKey = '') => {
-      const textToParse = lastExtractedRawText || (pasteTextarea ? pasteTextarea.value.trim() : '');
+      const textToParse = lastExtractedRawText || this._lastExtractedRawText || (pasteTextarea ? pasteTextarea.value.trim() : '');
       if (!textToParse || textToParse.length < 20) {
         const msg = 'Please upload a resume file or paste resume text first.';
         if (aiStatus) {
           aiStatus.style.display = 'block';
-          aiStatus.style.background = 'rgba(239, 68, 68, 0.15)';
-          aiStatus.style.color = '#f87171';
+          aiStatus.style.background = '#FEF2F2';
+          aiStatus.style.color = '#B91C1C';
           aiStatus.innerHTML = msg;
         }
         if (scannerBoxStatus) {
           scannerBoxStatus.style.display = 'block';
-          scannerBoxStatus.style.background = 'rgba(239, 68, 68, 0.15)';
-          scannerBoxStatus.style.color = '#f87171';
+          scannerBoxStatus.style.background = '#FEF2F2';
+          scannerBoxStatus.style.color = '#B91C1C';
           scannerBoxStatus.innerHTML = msg;
         }
         return;
@@ -1593,14 +1595,14 @@ class ResuCraftApp {
       }
       if (aiStatus) {
         aiStatus.style.display = 'block';
-        aiStatus.style.background = 'rgba(255, 255, 255, 0.08)';
-        aiStatus.style.color = '#ffffff';
-        aiStatus.innerHTML = '<strong>Gemini Flash</strong> is analyzing complex layouts, de-duplicating text, and structuring roles...';
+        aiStatus.style.background = '#F0F9FF';
+        aiStatus.style.color = '#0369A1';
+        aiStatus.innerHTML = '<strong>Gemini Flash</strong> is analyzing layouts, de-duplicating text, and structuring roles...';
       }
       if (scannerBoxStatus) {
         scannerBoxStatus.style.display = 'block';
-        scannerBoxStatus.style.background = 'rgba(255, 255, 255, 0.08)';
-        scannerBoxStatus.style.color = '#ffffff';
+        scannerBoxStatus.style.background = '#F0F9FF';
+        scannerBoxStatus.style.color = '#0369A1';
         scannerBoxStatus.innerHTML = '<strong>Gemini Flash</strong> is analyzing your resume structure & extracting metrics...';
       }
 
@@ -1615,20 +1617,20 @@ class ResuCraftApp {
         const badge = document.getElementById('preview-status-badge');
         if (badge) {
           badge.innerHTML = 'AI Deep Parse Complete (Gemini Flash)';
-          badge.style.color = '#ffffff';
+          badge.style.color = '#047857';
         }
 
         if (aiStatus) {
           aiStatus.style.display = 'block';
-          aiStatus.style.background = 'rgba(16, 185, 129, 0.15)';
-          aiStatus.style.color = '#34d399';
-          aiStatus.innerHTML = '<strong>Gemini Flash extraction complete.</strong> Structured perfectly into 1-click ATS format.';
+          aiStatus.style.background = '#ECFDF5';
+          aiStatus.style.color = '#047857';
+          aiStatus.innerHTML = '<strong>Gemini Flash extraction complete.</strong> Structured cleanly into ATS format.';
         }
         if (scannerBoxStatus) {
           scannerBoxStatus.style.display = 'block';
-          scannerBoxStatus.style.background = 'rgba(16, 185, 129, 0.15)';
-          scannerBoxStatus.style.color = '#34d399';
-          scannerBoxStatus.innerHTML = '<strong>Gemini Flash extraction complete.</strong> 99% accuracy precision.';
+          scannerBoxStatus.style.background = '#ECFDF5';
+          scannerBoxStatus.style.color = '#047857';
+          scannerBoxStatus.innerHTML = '<strong>Gemini Flash extraction complete.</strong> Parsed cleanly.';
           setTimeout(() => { if (scannerBoxStatus) scannerBoxStatus.style.display = 'none'; }, 4000);
         }
         if (fileStatus) {
@@ -1640,17 +1642,17 @@ class ResuCraftApp {
       } catch (err) {
         if (err.code === 'NO_API_KEY') {
           if (aiKeyBox) aiKeyBox.style.display = 'block';
-          const noKeyMsg = '<strong>Gemini API Key Required:</strong> Configure <code>GEMINI_API_KEY</code> in Netlify Environment Variables, or enter your free Google AI Studio key below:';
+          const noKeyMsg = '<strong>Gemini API Key Required:</strong> Configure <code>GEMINI_API_KEY</code> in Environment Variables, or enter your free Google AI Studio key below:';
           if (aiStatus) {
             aiStatus.style.display = 'block';
-            aiStatus.style.background = 'rgba(245, 158, 11, 0.15)';
-            aiStatus.style.color = '#fbbf24';
+            aiStatus.style.background = '#FEF3C7';
+            aiStatus.style.color = '#92400E';
             aiStatus.innerHTML = noKeyMsg;
           }
           if (scannerBoxStatus) {
             scannerBoxStatus.style.display = 'block';
-            scannerBoxStatus.style.background = 'rgba(245, 158, 11, 0.15)';
-            scannerBoxStatus.style.color = '#fbbf24';
+            scannerBoxStatus.style.background = '#FEF3C7';
+            scannerBoxStatus.style.color = '#92400E';
             scannerBoxStatus.innerHTML = noKeyMsg;
           }
         } else {
@@ -1755,8 +1757,9 @@ class ResuCraftApp {
       }
     };
 
+    this.runAiDeepParse = runAiDeepParse;
+
     const dropzones = [
-      document.getElementById('scanner-dropzone'),
       document.getElementById('resume-file-dropzone')
     ].filter(Boolean);
 

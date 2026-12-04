@@ -8,18 +8,25 @@ const vm = require('vm');
 const { execSync } = require('child_process');
 
 let passed = 0;
+const queue = [];
 function test(name, fn) {
-  try {
-    fn();
-    console.log(`  PASS  ${name}`);
-    passed++;
-  } catch (err) {
-    console.error(`  FAIL  ${name}\n        ${err.message}`);
-    process.exitCode = 1;
-  }
+  queue.push({ name, fn });
 }
 
-console.log('\n=== ResuCraft Automated Quality Suite ===\n');
+async function runAll() {
+  console.log('\n=== ResuCraft Automated Quality Suite ===\n');
+  for (const t of queue) {
+    try {
+      await t.fn();
+      console.log(`  PASS  ${t.name}`);
+      passed++;
+    } catch (err) {
+      console.error(`  FAIL  ${t.name}\n        ${err.message}`);
+      process.exitCode = 1;
+    }
+  }
+  console.log(`\n${passed}/${queue.length} tests passed.\n`);
+}
 
 // 1. JS Syntax Checks
 test('All JS & serverless files pass Node syntax check', () => {
@@ -130,10 +137,122 @@ test('All 5 resume templates render without undefined or NaN', () => {
   }
 });
 
-// 7. Vercel API Adapter Check
+// 7. Real 2-Page Analytics Resume (Dineshkumar D)
+test('2-page analytics resume parses name, summary, role/client, 17 bullets, projects, achievements, and education accurately', () => {
+  const dineshText = `DINESHKUMAR D
+ANALYST | BUSINESS ANALYTICS | SQL | TABLEAU | LOOKER | POWER BI
++91 8072093965 | dineshkumardkd26@gmail.com
+PROFILE SUMMARY
+Analyst with 6+ years of experience delivering business insights, data analysis, dashboard development, stakeholder management, and reporting automation for large-scale eCommerce platforms. Skilled in SQL, Adobe Analytics, Tableau, Looker, Power BI, and Excel VBA with strong expertise in KPI reporting, customer journey analysis, A/B testing, and data-driven decision making.
+WORK EXPERIENCE
+Group Leader – Digital Analytics & eCommerce Insights | Lumina Datamatics
+(Client: Walmart - US Retail)
+Sep 2020 - Present
+• Analyzed customer behavior and large-scale business datasets using Adobe Analytics and SQL, identifying trends that improved conversion rate, engagement, and business performance.
+Defined and tracked key KPIs including Conversion Rate, Revenue, AOV, Traffic, and Funnel Drop-offs, enabling data-driven optimization
+Monitored data quality and reporting accuracy, ensuring reliable insights for business stakeholders and decision-making.
+Translated business requirements into reporting solutions and actionable insights to support strategic decision-making.
+Wrote and executed SQL queries (JOINs, aggregations, filtering) to extract and validate large datasets for reporting and analysis
+Conducted A/B testing and statistical analysis to validate performance improvements and optimize digital experiences
+Partnered with business stakeholders to gather requirements and translate business needs into actionable analytics solutions.
+• Collaborated with business, marketing, and technology teams to gather reporting requirements, define tracking specifications, and ensure accurate data collection.
+• Analyzed performance of homepage, category pages, and campaigns (TTO, promotions) to optimize digital merchandising strategies
+• Automated reporting using Excel VBA & Power Query, reducing manual effort by 40–50% and improving accuracy
+• Developed scalable reporting frameworks and automation processes, improving team productivity and turnaround time
+• Performed SEO and search analytics using BrightEdge & Google Search Console, driving organic traffic improvements
+• Performed large-scale data extraction, validation, and analysis using SQL to identify trends and business opportunities.
+• Developed dashboards and reporting frameworks using Tableau, Looker, and Adobe Analytics to support strategic decision-making.
+Presented insights and recommendations through Weekly and Monthly Business Reviews, enabling data-driven business decisions.
+Acted as Primary Point of Contact (POC) for US stakeholders, influencing decisions through data storytelling and insights
+• Led a team in an Agile environment, mentoring analysts and ensuring delivery during high-impact business events
+PROJECTS & VIRTUAL EXPERIENCE
+Deloitte Australia – Data Analytics Job Simulation (Forage)
+April 2026
+• Completed a Deloitte simulation focused on data analytics and forensic technology use cases
+• Built an interactive Tableau dashboard to visualize insights and support business decision-making
+• Performed data classification and analysis using Excel, identifying trends and deriving actionable conclusions
+• Applied structured problem-solving and communicated insights in a stakeholder-friendly format
+Power BI Dashboard Projects (Self-Driven)
+Apr 2026
+• Developed interactive dashboards for sales performance and customer analysis, identifying key trends and business insights
+• Designed and implemented KPIs (Revenue, Growth, Customer Segmentation) to track and measure performance
+KEY SKILLS
+Analytics & Visualization:
+Adobe Analytics, Tableau, Power BI, Looker, Dashboard Development, KPI Reporting
+Data & Querying:
+SQL (Joins, Aggregations, Data Extraction, Data Validation), Data Analysis, Data Modeling Concepts
+Business Analytics:
+Requirements Gathering, Stakeholder Management, Business Insights, Data Storytelling
+Additional Exposure:
+Power BI Data Modeling, Google Standard SQL, Data Governance Concepts
+ACHIEVEMENTS
+• Star Performer Award – Recognized for delivering high-impact analytics and business insights
+• Excellence in Execution – For driving efficiency and improving reporting processes
+EDUCATION
+Bachelor of Technology (Computer Science & Engineering)
+Manakula Vinayagar Institute of Technology, Puducherry
+2015 - 2019`;
+
+  const parsed = parser.parseText(dineshText);
+  assert.strictEqual(parsed.name, 'DINESHKUMAR D');
+  assert.ok(parsed.summary.startsWith('Analyst with 6+ years'), 'Summary should parse cleanly');
+  assert.strictEqual(parsed.experience.length, 1, 'Should have 1 experience entry');
+  assert.strictEqual(parsed.experience[0].title, 'Group Leader – Digital Analytics & eCommerce Insights');
+  assert.ok(parsed.experience[0].company.includes('Lumina Datamatics'));
+  assert.strictEqual(parsed.experience[0].period, 'Sep 2020 - Present');
+  assert.strictEqual(parsed.experience[0].bullets.length, 17, `Expected 17 separate bullets, got ${parsed.experience[0].bullets.length}`);
+  assert.strictEqual(parsed.projects.length, 2, `Expected 2 projects, got ${parsed.projects.length}`);
+  assert.ok(parsed.projects[0].name.includes('Deloitte Australia'));
+  assert.strictEqual(parsed.certifications.length, 2, 'Achievements should parse cleanly without polluting Skills');
+  assert.strictEqual(parsed.education.length, 1, `Expected 1 education entry, got ${parsed.education.length}`);
+  assert.ok(parsed.education[0].degree.includes('Bachelor of Technology'));
+  assert.ok(parsed.education[0].institution.includes('Manakula Vinayagar'));
+  assert.strictEqual(parsed.education[0].year, '2015 - 2019');
+  const skillsText = JSON.stringify(parsed.skills);
+  assert.ok(!skillsText.includes('ACHIEVEMENTS') && !skillsText.includes('Deloitte'), 'Skills must not swallow Achievements or Projects');
+});
+
+// 8. Coordinate-Sorted PDF Reconstruction & Anti-Kerning Split Test
+test('PDF item reconstruction sorts out-of-order streams by visual Y/X and joins kerning-split words', async () => {
+  const mockPdfItems = [
+    // Paint stream puts footer/role AFTER bullets, and splits "Monitored" across two runs with 0.2pt gap
+    { str: 'Mon', transform: [1, 0, 0, 10, 40, 600], width: 20 },
+    { str: 'itored', transform: [1, 0, 0, 10, 60.2, 600], width: 24 },
+    { str: 'data quality', transform: [1, 0, 0, 10, 88, 600], width: 55 },
+    { str: 'Sep 2020 - Present', transform: [1, 0, 0, 10, 40, 630], width: 90 },
+    { str: 'Group Leader | Lumina Datamatics', transform: [1, 0, 0, 11, 40, 650], width: 180 },
+    { str: 'WORK EXPERIENCE', transform: [1, 0, 0, 12, 40, 680], width: 120 },
+    { str: 'DINESHKUMAR', transform: [1, 0, 0, 18, 200, 740], width: 140 },
+    { str: 'D', transform: [1, 0, 0, 18, 345, 740], width: 12 }
+  ];
+
+  // Temporarily mock pdfjsLib in sandbox
+  ctx.window.pdfjsLib = {
+    GlobalWorkerOptions: {},
+    getDocument: () => ({
+      promise: Promise.resolve({
+        numPages: 1,
+        getPage: async () => ({
+          getTextContent: async () => ({ items: mockPdfItems })
+        })
+      })
+    })
+  };
+
+  const fakeFile = { name: 'dinesh.pdf', arrayBuffer: async () => new ArrayBuffer(8) };
+  const extracted = await parser.extractTextFromFile(fakeFile);
+  const lines = extracted.trim().split('\n');
+  assert.strictEqual(lines[0], 'DINESHKUMAR D');
+  assert.strictEqual(lines[1], 'WORK EXPERIENCE');
+  assert.strictEqual(lines[2], 'Group Leader | Lumina Datamatics');
+  assert.strictEqual(lines[3], 'Sep 2020 - Present');
+  assert.strictEqual(lines[4], 'Monitored data quality');
+});
+
+// 9. Vercel API Adapter Check
 test('Vercel /api/parse-resume adapter exports valid handler', () => {
   const fn = require('../api/parse-resume.js');
   assert.strictEqual(typeof fn, 'function');
 });
 
-console.log(`\n${passed} tests completed.\n`);
+runAll();
