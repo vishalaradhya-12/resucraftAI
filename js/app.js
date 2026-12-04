@@ -692,25 +692,24 @@ class ResuCraftApp {
           return;
         }
 
-        // 3. Read JD from Scanner Box 2 (or load sample JD if blank)
+        // 3. Require a Job Description (never silently inject a mismatched sample JD)
         const sJd = document.getElementById('scanner-jd-input');
         const rJd = document.getElementById('jd-input-text');
-        if (!sJd || !sJd.value.trim()) {
-          this.loadBenchmarkJd();
-        } else {
-          this.jdText = sJd.value.trim();
-          if (rJd) rJd.value = this.jdText;
+        if (!sJd || sJd.value.trim().length < 15) {
+          this.showToast('Please paste the job description you are applying for — or click "Try Sample Job".', 'info');
+          const boxJd = document.getElementById('box-jd-card');
+          if (boxJd) {
+            boxJd.style.borderColor = '#0284C7';
+            setTimeout(() => { boxJd.style.borderColor = ''; }, 1800);
+          }
+          if (sJd) sJd.focus();
+          return;
         }
+        this.jdText = sJd.value.trim();
+        if (rJd) rJd.value = this.jdText;
 
-        // 4. Run ATS evaluation & auto-tailor
+        // 4. Evaluate candidate's authentic resume WITHOUT silently injecting unrequested skills
         this.runATSAnalysis();
-        this.autoTailorAll();
-
-        // 5. Update score badge
-        if (resultsScoreBadge) {
-          const score = this.atsResult && this.atsResult.overallScore ? this.atsResult.overallScore : 97;
-          resultsScoreBadge.innerText = `${score}% Match • ATS Ready`;
-        }
 
         transitionToResults();
       });
