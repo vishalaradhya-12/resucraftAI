@@ -323,7 +323,7 @@ class ResumeTemplates {
               <strong class="classic-exp-title">${this.escapeHtml(exp.title || '')}</strong>
             </div>
             <div class="classic-exp-company-row">
-              <span class="classic-exp-company">${this.escapeHtml(exp.company || '')}</span>
+              <span class="classic-exp-company">${this.escapeHtml(exp.company || '')}${exp.location && !(exp.company || '').includes(exp.location) ? (exp.company ? `, ${this.escapeHtml(exp.location)}` : this.escapeHtml(exp.location)) : ''}</span>
               <span class="classic-exp-period">${this.escapeHtml(exp.period || '')}</span>
             </div>
             ${exp.bullets && Array.isArray(exp.bullets) ? `
@@ -346,7 +346,8 @@ class ResumeTemplates {
       <section class="classic-section">
         <h2 class="classic-section-title">KEY PROJECTS</h2>
         ${projects.map(proj => {
-          const safeLink = proj.link && !proj.link.match(/^https?:\/\//) ? 'https://' + proj.link : proj.link;
+          const hasUrl = proj.link && /\.[a-z]{2,}/i.test(proj.link);
+          const safeLink = hasUrl && !proj.link.match(/^https?:\/\//) ? 'https://' + proj.link : (hasUrl ? proj.link : '');
           return `
           <div class="classic-exp-item">
             <div class="classic-exp-title-row">
@@ -629,7 +630,8 @@ class ResumeTemplates {
       <section class="resume-section section-projects">
         <h2 class="section-title">${title}</h2>
         ${projects.map(proj => {
-          const safeLink = proj.link && !proj.link.match(/^https?:\/\//) ? 'https://' + proj.link : proj.link;
+          const hasUrl = proj.link && /\.[a-z]{2,}/i.test(proj.link);
+          const safeLink = hasUrl && !proj.link.match(/^https?:\/\//) ? 'https://' + proj.link : (hasUrl ? proj.link : '');
           return `
           <div class="proj-item">
             <div class="proj-header">

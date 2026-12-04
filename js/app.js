@@ -536,9 +536,9 @@ class ResuCraftApp {
       const srlBadge = document.getElementById('srl-pill-ai-badge');
 
       const expCount = (parsed.experience || []).length;
-      const skillCount = ['technical', 'domain', 'tools', 'soft'].reduce(
-        (sum, k) => sum + ((parsed.skills && parsed.skills[k]) ? parsed.skills[k].length : 0), 0
-      );
+      const skillCount = !parsed.skills ? 0 : Array.isArray(parsed.skills)
+        ? parsed.skills.length
+        : Object.values(parsed.skills).reduce((sum, list) => sum + (Array.isArray(list) ? list.length : 0), 0);
 
       if (srlName) srlName.innerText = parsed.name || 'Resume Loaded';
       if (srlMeta) srlMeta.innerText = parsed.targetTitle || sourceLabel;

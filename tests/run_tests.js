@@ -334,4 +334,140 @@ test('Vercel /api/parse-resume adapter exports valid handler', () => {
   assert.strictEqual(typeof fn, 'function');
 });
 
+// 11. Keerthna-Style Name-Title Split, ASCII Rule Stripping, C/R Skills, Unlabeled Summary & Declaration Guard
+test('Header Name - Title splits cleanly, strips ASCII divider lines, keeps C/R skills, and blocks Declaration leakage', () => {
+  const keerthnaText = `KEERTHNA ANNADURAI JAYA - DATA ANALYST
+keerthnaaj@gmail.com | 9600123221 | Bengaluru, Karnataka
+----------------------------------------------------------------------------
+Data Analyst with 3+ years of experience building scalable SQL and Python reporting solutions and executive Power BI dashboards across retail and IT services.
+============================================================================
+SKILLS
+----------------------------------------------------------------------------
+Programming & Database: SQL (Amazon Redshift, MySQL), Python (Pandas, Gspread, Matplotlib), R
+BI & Reporting: Power BI, Advanced Excel, Dashboard Development, KPI Reporting
+Business Analytics: Business Analysis, Cost Optimization, Stakeholder Management, Requirements Gathering,
+----------------------------------------------------------------------------
+----------------------------------------------------------------------------
+EXPERIENCE
+----------------------------------------------------------------------------
+Data Analyst
+More Retail, Bengaluru   May 2025 - Present
+• Built centralized analytics and reporting solution with SQL and Python, using 2M+ records across 10,000+ employees, reducing manual effort by 95%.
+• Automated manpower cost consolidation across 8+ DCs and 30+ stakeholders using Python and Redshift.
+Data Analyst
+Mphasis, Chennai   Jun 2022 - Apr 2025
+• Analyzed sales and revenue trends using SQL and Power BI contributing to a 20% improvement in reporting effectiveness.
+EDUCATION
+____________________________________________________________________________
+B.Tech Computer Science
+Anna University   2018 - 2022
+CGPA: 8.7 / 10
+DECLARATION
+I hereby declare that all information furnished above is true to the best of my knowledge.`;
+
+  const parsed = parser.parseText(keerthnaText);
+  assert.strictEqual(parsed.name, 'KEERTHNA ANNADURAI JAYA');
+  assert.strictEqual(parsed.targetTitle, 'Data Analyst');
+  assert.strictEqual(parsed.location, 'Bengaluru, Karnataka');
+  assert.ok(parsed.summary.includes('3+ years of experience'), 'Unlabeled intro summary should be captured');
+
+  const skillsStr = JSON.stringify(parsed.skills);
+  assert.ok(!skillsStr.includes('---') && !skillsStr.includes('==='), 'Skills must never contain ASCII divider lines');
+  assert.ok(parsed.skills['Programming & Database'].includes('R'), 'Single-letter skill R must be preserved');
+  assert.ok(parsed.skills['Business Analytics'].includes('Requirements Gathering'), 'Trailing-comma skill line must keep last item cleanly');
+
+  assert.strictEqual(parsed.experience.length, 2, 'Expected 2 experience roles');
+  assert.strictEqual(parsed.experience[0].company, 'More Retail, Bengaluru');
+  assert.strictEqual(parsed.experience[1].company, 'Mphasis, Chennai');
+
+  assert.strictEqual(parsed.education.length, 1, 'Declaration and CGPA line must not create extra Education rows');
+  assert.ok(parsed.education[0].degree.includes('CGPA: 8.7 / 10'), 'Standalone CGPA line should attach to prior degree');
+  assert.ok(!JSON.stringify(parsed.education).includes('hereby declare'), 'Declaration must not leak into Education');
+});
+
+// 12. Tracked-out Headers, Tight Hyphen Name-Role, Date Bullet Safety, and Single-Line Pipe Experience
+test('Handles tracked-out spaced headers, tight Name-Role hyphen, pipe-delimited single-line roles, and bare year lines', () => {
+  const spacedText = `PRIYA SHARMA-BUSINESS ANALYST
+priya@example.com | +91 9876543210
+S K I L L S
+Tools: SQL, Power BI, C
+E X P E R I E N C E
+Business Analyst | Acme Corp   Jan 2023 - Present
+• Automated weekly KPI decks for 15 stakeholders.
+2022 - 2025 should stay intact in bullets or dates`;
+
+  const parsed = parser.parseText(spacedText);
+  assert.strictEqual(parsed.name, 'PRIYA SHARMA');
+  assert.strictEqual(parsed.targetTitle, 'Business Analyst');
+  assert.ok(parsed.skills['Tools'].includes('C'), 'Single-letter C skill should be preserved');
+  assert.strictEqual(parsed.experience.length, 1);
+  assert.strictEqual(parsed.experience[0].title, 'Business Analyst');
+  assert.strictEqual(parsed.experience[0].company, 'Acme Corp');
+  assert.strictEqual(parsed.experience[0].period, 'Jan 2023 - Present');
+});
+
+// 13. 2-Column PDF Reconstruction Splits Sidebar and Main Body Cleanly
+test('PDF item reconstruction separates true 2-column sidebar layout from main content without row-merging', async () => {
+  const twoColItems = [
+    // Header spanning full width
+    { str: 'ANANYA RAO', transform: [1, 0, 0, 18, 40, 760], width: 150 },
+    // Left sidebar column (x: 40..170)
+    { str: 'SKILLS', transform: [1, 0, 0, 11, 40, 700], width: 60 },
+    { str: 'Python, SQL, Tableau', transform: [1, 0, 0, 10, 40, 680], width: 120 },
+    { str: 'Excel, Power BI', transform: [1, 0, 0, 10, 40, 660], width: 110 },
+    { str: 'EDUCATION', transform: [1, 0, 0, 11, 40, 620], width: 80 },
+    { str: 'B.Sc. Statistics', transform: [1, 0, 0, 10, 40, 600], width: 95 },
+    { str: 'Christ University', transform: [1, 0, 0, 10, 40, 580], width: 100 },
+    // Pure divider rule items across column should be ignored
+    { str: '----------------', transform: [1, 0, 0, 10, 40, 720], width: 450 },
+    // Right main column (x: 230..540) overlapping same Y heights!
+    { str: 'SUMMARY', transform: [1, 0, 0, 11, 230, 700], width: 80 },
+    { str: 'Analytical professional experienced in retail forecasting.', transform: [1, 0, 0, 10, 230, 680], width: 290 },
+    { str: 'EXPERIENCE', transform: [1, 0, 0, 11, 230, 650], width: 90 },
+    { str: 'Data Analyst', transform: [1, 0, 0, 10, 230, 630], width: 100 },
+    { str: 'Flipkart | Jan 2023 - Present', transform: [1, 0, 0, 10, 230, 610], width: 180 },
+    { str: '• Built automated inventory forecasting models across 50K+ SKUs.', transform: [1, 0, 0, 10, 230, 590], width: 310 }
+  ];
+
+  ctx.window.pdfjsLib = {
+    GlobalWorkerOptions: {},
+    getDocument: () => ({
+      promise: Promise.resolve({
+        numPages: 1,
+        getPage: async () => ({
+          getTextContent: async () => ({ items: twoColItems })
+        })
+      })
+    })
+  };
+
+  const extracted = await parser.extractTextFromFile({ name: 'twocol.pdf', arrayBuffer: async () => new ArrayBuffer(8) });
+  assert.ok(!extracted.includes('---'), 'Horizontal rule items must be stripped');
+  assert.ok(extracted.includes('SKILLS\nPython, SQL, Tableau'), 'Left column Skills must stay grouped cleanly');
+  assert.ok(extracted.includes('EXPERIENCE\nData Analyst\nFlipkart'), 'Right column Experience must stay grouped cleanly');
+
+  const parsed = parser.parseText(extracted);
+  assert.strictEqual(parsed.name, 'ANANYA RAO');
+  assert.ok(parsed.skills['Technical Skills'].includes('Python'));
+  assert.strictEqual(parsed.experience[0].company, 'Flipkart');
+  assert.strictEqual(parsed.education[0].institution, 'Christ University');
+});
+
+// 14. Gemini Output Normalizer Compatibility Check
+test('normalizeGeminiOutput aligns project tech, education institution, and skill schemas cleanly', () => {
+  const aiRaw = {
+    name: 'Test Candidate',
+    targetTitle: 'Data Analyst',
+    skills: { technical: ['SQL', '---', 'Python'], tools: ['Power BI'] },
+    projects: [{ name: 'Churn Model', techStack: 'Python, scikit-learn', bullets: ['Built churn classifier with 0.89 AUC.'] }],
+    education: [{ degree: 'B.E. ECE', school: 'NIT Trichy', year: '2021' }],
+    certifications: [{ name: 'PL-300', issuer: 'Microsoft', year: '2024' }]
+  };
+  const out = parser.normalizeGeminiOutput(aiRaw);
+  assert.deepStrictEqual(out.skills.technical, ['SQL', 'Python']);
+  assert.strictEqual(out.projects[0].tech, 'Python, scikit-learn');
+  assert.strictEqual(out.education[0].institution, 'NIT Trichy');
+  assert.strictEqual(out.certifications[0], 'PL-300 - Microsoft - 2024');
+});
+
 runAll();
