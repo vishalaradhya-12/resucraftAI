@@ -398,6 +398,49 @@ class ResumeEngine {
       }
     });
 
+    // 2b. Domain-Agnostic Fallback: If the JD is non-tech (e.g. Pharmacy, Finance, Healthcare, HR, Legal),
+    // extract real domain terms, acronyms, and capitalized phrases directly from the JD text.
+    if (scoredEntities.size < 4) {
+      const stopPhrases = new Set([
+        'role overview', 'key responsibilities', 'requirements', 'qualifications', 'about us',
+        'who you are', 'what you bring', 'must have', 'nice to have', 'preferred qualifications',
+        'job description', 'equal opportunity', 'full time', 'part time', 'hybrid', 'remote'
+      ]);
+      const addDynamicTerm = (rawTerm, scoreBoost = 1.2) => {
+        const clean = rawTerm.trim().replace(/^[,.;:()]+|[,.;:()]+$/g, '');
+        const lower = clean.toLowerCase();
+        if (clean.length < 3 || clean.length > 42) return;
+        if (stopPhrases.has(lower) || NOISE_BLACKLIST.has(lower)) return;
+        if (/^(seeking|looking|experienced|required|skills|ability|strong|excellent|minimum|years?)$/i.test(lower)) return;
+        if (scoredEntities.has(lower)) return;
+        // Avoid duplicates if already covered by an ontology alias
+        for (const existing of scoredEntities.values()) {
+          if (existing.aliases.some(a => a === lower) || existing.term.toLowerCase() === lower) return;
+        }
+        scoredEntities.set(lower, {
+          id: 'dyn-' + lower.replace(/[^a-z0-9]+/g, '-'),
+          term: clean,
+          category: 'Core Domain Competencies',
+          skillType: 'domain',
+          aliases: [lower],
+          frequency: 1,
+          weight: scoreBoost
+        });
+      };
+
+      // Extract capitalized multi-word domain phrases (e.g., "Oracle Argus Safety", "MedDRA Coding", "Regulatory Compliance")
+      const phraseMatches = textRaw.match(/\b([A-Z][a-zA-Z0-9\/&-]+(?:\s+[A-Z0-9][a-zA-Z0-9\/&-]+){1,3})\b/g) || [];
+      phraseMatches.forEach(p => addDynamicTerm(p, 2.4));
+
+      // Extract uppercase domain acronyms (e.g., "ICSR", "PSUR", "APQR", "GAAP", "HIPAA", "SOP")
+      const acronymMatches = textRaw.match(/\b([A-Z]{2,8}(?:-[A-Z0-9]{2,})?)\b/g) || [];
+      acronymMatches.forEach(a => {
+        if (!['AND', 'THE', 'FOR', 'WITH', 'YOU', 'ARE', 'OUR', 'WHO', 'ALL', 'ANY', 'NOT'].includes(a)) {
+          addDynamicTerm(a, 2.0);
+        }
+      });
+    }
+
     // 3. Sort entities by calculated recruiter priority score
     const sorted = Array.from(scoredEntities.values()).sort((a, b) => b.weight - a.weight);
 
@@ -698,121 +741,40 @@ class ResumeEngine {
       .filter(k => k && k.length > 2 && !NOISE_BLACKLIST.has(k.toLowerCase()))
       .slice(0, 3);
 
-    const kw1 = cleanKw[0] || "Data Governance";
-    const kw2 = cleanKw[1] || "Root Cause Analysis (CAPA)";
+    const kw1 = cleanKw[0] || "process optimization";
+    const kw2 = cleanKw[1] || "quality compliance";
 
     // 2. Extract metrics and numbers from original text
     const metricMatches = originalBullet.match(/(₹\s?[\d.,]+\s?(?:Cr|Lakh|k)?|\$[\d.,]+[kKmMbB]?|\b\d+(?:\.\d+)?%|\b\d+K\+?|\b\d+,\d+|\b\d+\+?\s?SKUs?|\b\d+\s?squads?|\b\d+\s?designs?)/gi) || [];
-    const metricPrimary = metricMatches[0] || "25%";
-    const metricSecondary = metricMatches[1] || "15%";
+    const metricPrimary = metricMatches[0] || "";
+    const cleanOrig = originalBullet.trim().replace(/\.+$/, "");
 
-    // 3. Detect domain context of the bullet
-    const lowerBullet = originalBullet.toLowerCase();
-    const isRetail = lowerBullet.includes('sku') || lowerBullet.includes('inventory') || lowerBullet.includes('merchandising') || lowerBullet.includes('stock') || lowerBullet.includes('sell-through');
-    const isLogistics = lowerBullet.includes('defect') || lowerBullet.includes('rdr') || lowerBullet.includes('delivery') || lowerBullet.includes('last mile') || lowerBullet.includes('route');
-    const isNLP = lowerBullet.includes('sentiment') || lowerBullet.includes('nlp') || lowerBullet.includes('review') || lowerBullet.includes('word-cloud');
+    // Preserve the candidate's real accomplishment and context; weave in target keywords authentically
+    const metricClause = metricPrimary ? ` while sustaining ${metricPrimary} operational impact` : "";
 
-    let variations = [];
-
-    if (isRetail) {
-      variations = [
-        {
-          id: "var-google-xyz",
-          label: "Google XYZ (Outcome & Metric Maximizer)",
-          text: `Optimized working capital by ${metricPrimary} across ${metricSecondary.includes('SKU') ? metricSecondary : '25K+ SKUs'} by establishing predictive sales velocity models and integrating ${kw1} standards into merchandising redistribution workflows.`,
-          addedKeywords: [kw1].filter(Boolean),
-          metricBoost: "+15% ATS Impact"
-        },
-        {
-          id: "var-systems-alignment",
-          label: "Governance, Accuracy & Systems Alignment",
-          text: `Spearheaded ${kw1} and ${kw2} protocols across retail master catalogs, resolving stock discrepancies and uncovering ${metricPrimary} in high-demand assortment opportunities.`,
-          addedKeywords: [kw1, kw2].filter(Boolean),
-          metricBoost: "+18% Target Competency"
-        },
-        {
-          id: "var-automation",
-          label: "Advanced Analytics & Automation Scale",
-          text: `Engineered automated stock-cover analytics integrating ${kw1} and automated KPI dashboards, reducing slow-moving inventory exposure by ${metricPrimary} and elevating product availability by 10%.`,
-          addedKeywords: [kw1].filter(Boolean),
-          metricBoost: "+12% Technical Depth"
-        }
-      ];
-    } else if (isLogistics) {
-      variations = [
-        {
-          id: "var-google-xyz",
-          label: "Google XYZ (Outcome & Metric Maximizer)",
-          text: `Reduced operational defect rates by ${metricPrimary} across Last Mile delivery routes by executing structured ${kw2} and deploying automated ${kw1} monitoring pipelines.`,
-          addedKeywords: [kw1, kw2].filter(Boolean),
-          metricBoost: "+16% ATS Impact"
-        },
-        {
-          id: "var-systems-alignment",
-          label: "Data Quality & Anomaly Detection",
-          text: `Automated SQL-based data validation and ${kw1} anomaly detection routines on AWS Redshift and S3, elevating reporting accuracy and consistency by ${metricPrimary}.`,
-          addedKeywords: [kw1].filter(Boolean),
-          metricBoost: "+14% Data Quality"
-        },
-        {
-          id: "var-automation",
-          label: "Predictive Analytics & Operational Scale",
-          text: `Built predictive machine learning models leveraging scikit-learn and XGBoost to forecast high-risk route disruptions, applying ${kw1} frameworks to eliminate repeat bottlenecks.`,
-          addedKeywords: [kw1].filter(Boolean),
-          metricBoost: "+15% Predictive Depth"
-        }
-      ];
-    } else if (isNLP) {
-      variations = [
-        {
-          id: "var-google-xyz",
-          label: "Google XYZ (Outcome & Metric Maximizer)",
-          text: `Boosted customer satisfaction by ${metricSecondary.includes('%') ? metricSecondary : '15%'} across ${metricPrimary} customer interactions by applying NLP sentiment analytics and structured ${kw1} frameworks.`,
-          addedKeywords: [kw1].filter(Boolean),
-          metricBoost: "+14% ATS Impact"
-        },
-        {
-          id: "var-systems-alignment",
-          label: "Root Cause Remediation & Insights",
-          text: `Executed statistical ${kw2} and correlation modeling across text datasets, translating unstructured feedback into actionable ${kw1} workflows that mitigated recurring product pain points.`,
-          addedKeywords: [kw1, kw2].filter(Boolean),
-          metricBoost: "+17% Analytical Rigor"
-        },
-        {
-          id: "var-automation",
-          label: "Pipeline Engineering & Visualization",
-          text: `Architected end-to-end Python (pandas, NumPy) and Power BI data pipelines incorporating ${kw1} checks, delivering repeatable executive dashboards for business leadership.`,
-          addedKeywords: [kw1].filter(Boolean),
-          metricBoost: "+13% Pipeline Reliability"
-        }
-      ];
-    } else {
-      variations = [
-        {
-          id: "var-google-xyz",
-          label: "Google XYZ (Outcome & Metric Maximizer)",
-          text: `Drove a ${metricPrimary} improvement in operational throughput by designing scalable ${kw1} frameworks and automating cross-functional validation workflows.`,
-          addedKeywords: [kw1].filter(Boolean),
-          metricBoost: "+14% ATS Impact"
-        },
-        {
-          id: "var-systems-alignment",
-          label: "Data Governance & Process Quality",
-          text: `Established enterprise ${kw1} and ${kw2} standards across core operational systems, mitigating data discrepancies by ${metricPrimary} and ensuring audit compliance.`,
-          addedKeywords: [kw1, kw2].filter(Boolean),
-          metricBoost: "+16% Governance Match"
-        },
-        {
-          id: "var-automation",
-          label: "Scalable Analytics & Tooling",
-          text: `Automated end-to-end reporting routines utilizing SQL and Power BI, embedding ${kw1} best practices that accelerated data ingestion velocity by ${metricPrimary}.`,
-          addedKeywords: [kw1].filter(Boolean),
-          metricBoost: "+12% Technical Relevance"
-        }
-      ];
-    }
-
-    return variations;
+    return [
+      {
+        id: "var-google-xyz",
+        label: "Preserve Accomplishment + Weave Target Competency (Recommended)",
+        text: `${cleanOrig}, applying ${kw1} standards to strengthen accuracy and stakeholder outcomes.`,
+        addedKeywords: [kw1].filter(Boolean),
+        metricBoost: "+15% ATS Alignment"
+      },
+      {
+        id: "var-systems-alignment",
+        label: "Process Quality & Cross-Functional Alignment",
+        text: `${cleanOrig}, integrating ${kw1} and ${kw2} workflows${metricClause}.`,
+        addedKeywords: [kw1, kw2].filter(Boolean),
+        metricBoost: "+18% Target Competency"
+      },
+      {
+        id: "var-automation",
+        label: "Outcome-First Concise Framing",
+        text: `Delivered ${kw1} improvements by executing ${cleanOrig.charAt(0).toLowerCase() + cleanOrig.slice(1)}${metricClause}.`,
+        addedKeywords: [kw1].filter(Boolean),
+        metricBoost: "+12% Keyword Clarity"
+      }
+    ];
   }
 
   /**
@@ -939,17 +901,9 @@ class ResumeEngine {
       return false;
     }
 
-    // Find if ontology has an experienceTemplate for this keyword
-    const entity = this.ontology.find(e => e.canonical.toLowerCase() === keyword.toLowerCase() || e.id === keyword.toLowerCase());
-    let chosenText = "";
-
-    if (entity && entity.experienceTemplate) {
-      chosenText = entity.experienceTemplate;
-    } else {
-      const origBullet = topExp.bullets[1] || topExp.bullets[0];
-      const variations = this.tailorBullet(origBullet, [keyword], topExp.title, topExp.company);
-      chosenText = variations[0].text;
-    }
+    const origBullet = topExp.bullets[1] || topExp.bullets[0] || `Applied ${keyword} in daily operations`;
+    const variations = this.tailorBullet(origBullet, [keyword], topExp.title, topExp.company);
+    const chosenText = variations[0].text;
 
     topExp.bullets.splice(1, 0, chosenText);
     return true;

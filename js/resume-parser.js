@@ -584,6 +584,15 @@ class ResumeParser {
           }
         }
 
+        // Swap if Company appeared on line 1 and Job Title appeared on line 2
+        const companyHintRe = /\b(pvt\.?\s*ltd|llc|inc\.?|corp\.?|ltd\.?|limited|llp|gmbh|technologies|solutions|services|systems|pharma|pharmaceuticals|labs|laboratories|group|company|hospital|clinic|bank|university|institute)\b/i;
+        const roleHintRe = /\b(officer|pharmacist|engineer|developer|analyst|manager|director|lead|architect|specialist|associate|executive|consultant|intern|coordinator|scientist|administrator|representative)\b/i;
+        if (title && company && companyHintRe.test(title) && !companyHintRe.test(company) && roleHintRe.test(company)) {
+          const tmp = title;
+          title = company;
+          company = tmp;
+        }
+
         currentJob = {
           id: 'exp-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
           title: this.cleanText(title || 'Professional Role'),
