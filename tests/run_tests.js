@@ -608,4 +608,126 @@ Radial1   NOV 2024 - JUL 2025
   assert.ok(parsed.skills['LINUX']);
 });
 
+// 18. Full Gagana Mattad Canva Resume (Actual Screenshot Layout): Banner + 2 Columns + 3 Education Levels + Wrapped Certs + 3 Paragraph Projects
+test('Full Gagana Mattad Canva 2-col resume parses top banner, all 3 education degrees (BE/PUC/High School), wrapped certs, 5 exp bullets, and all 3 bulleted projects cleanly', async () => {
+  const fullGaganaPdfItems = [
+    // Centered full-width top banner (h=22 & h=11)
+    { str: 'G A G A N A  M A T T A D  S', transform: [1, 0, 0, 22, 130, 765], width: 320 },
+    { str: 'L I N U X  A D M I N ,  C L O U D  I N F R A ,  D E V O P S', transform: [1, 0, 0, 11, 150, 742], width: 280 },
+    { str: '────────────────────────────────────────────────────────────────', transform: [1, 0, 0, 10, 50, 728], width: 490 },
+
+    // Left Column (x: 50..185)
+    { str: 'C O N T A C T', transform: [1, 0, 0, 12, 50, 705], width: 120 },
+    { str: '+91 9148202275', transform: [1, 0, 0, 9.5, 65, 685], width: 95 },
+    { str: 'gaganasm192001@gmail.com', transform: [1, 0, 0, 9.5, 65, 668], width: 120 },
+    { str: 'linkedin.com/in/gagana-mattad-s-50891b25b', transform: [1, 0, 0, 8.5, 65, 650], width: 125 },
+    { str: 'Bangalore, Karnataka', transform: [1, 0, 0, 9.5, 65, 632], width: 105 },
+    { str: 'S K I L L S', transform: [1, 0, 0, 11, 50, 600], width: 80 },
+    { str: '• OS : Linux (RedHat), Windows, MAC', transform: [1, 0, 0, 9.5, 50, 582], width: 130 },
+    { str: '• AWS: EC2, S3, IAM, RDS, VPC, CloudWatch', transform: [1, 0, 0, 9.5, 50, 565], width: 135 },
+    { str: 'E D U C A T I O N', transform: [1, 0, 0, 11, 50, 480], width: 95 },
+    { str: 'Bachelor of Engineering (EEE)', transform: [1, 0, 0, 9.5, 50, 462], width: 125 },
+    { str: 'JNNCE', transform: [1, 0, 0, 10, 50, 448], width: 55 },
+    { str: '2020-2024', transform: [1, 0, 0, 9.5, 50, 434], width: 65 },
+    { str: 'CGPA 7.98', transform: [1, 0, 0, 9.5, 50, 420], width: 65 },
+    { str: 'PUC (Science)', transform: [1, 0, 0, 9.5, 50, 398], width: 80 },
+    { str: 'AKSHARA PU COLLEGE', transform: [1, 0, 0, 10, 50, 384], width: 115 },
+    { str: '2018-2020', transform: [1, 0, 0, 9.5, 50, 370], width: 65 },
+    { str: 'PERCENTAGE 84.92', transform: [1, 0, 0, 9.5, 50, 356], width: 95 },
+    { str: 'KIRANA KENDRA HIGH SCHOOL', transform: [1, 0, 0, 10, 50, 332], width: 135 },
+    { str: '2017-2018', transform: [1, 0, 0, 9.5, 50, 318], width: 65 },
+    { str: 'PERCENTAGE 76.3', transform: [1, 0, 0, 9.5, 50, 304], width: 90 },
+    { str: 'C E R T I F I C A T I O N S', transform: [1, 0, 0, 11, 50, 270], width: 125 },
+    { str: 'Linux, AWS, CCNA and DevOps live training', transform: [1, 0, 0, 9.5, 50, 252], width: 135 },
+    { str: 'is taking in Besant Technology. Also', transform: [1, 0, 0, 9.5, 50, 238], width: 130 },
+    { str: 'certified in Interpersonal Skills by TCS ION', transform: [1, 0, 0, 9.5, 50, 224], width: 135 },
+    { str: 'L A N G U A G E S', transform: [1, 0, 0, 11, 50, 190], width: 100 },
+    { str: '• ENGLISH', transform: [1, 0, 0, 9.5, 50, 172], width: 70 },
+    { str: '• HINDI', transform: [1, 0, 0, 9.5, 50, 158], width: 60 },
+    { str: '• KANNADA', transform: [1, 0, 0, 9.5, 50, 144], width: 70 },
+
+    // Right Column (x: 225..555)
+    { str: 'P R O F I L E', transform: [1, 0, 0, 12, 225, 705], width: 95 },
+    { str: 'Enthusiastic and motivated tech fresher with a creative mindset and a strong willingness to', transform: [1, 0, 0, 10, 225, 685], width: 325 },
+    { str: 'learn. Skilled in problem-solving, teamwork, and eager to contribute innovative solutions in a', transform: [1, 0, 0, 10, 225, 670], width: 325 },
+    { str: 'dynamic work environment.', transform: [1, 0, 0, 10, 225, 655], width: 180 },
+    { str: 'E X P E R I E N C E', transform: [1, 0, 0, 11, 225, 625], width: 115 },
+    { str: 'Junior Process Engineer', transform: [1, 0, 0, 11, 225, 608], width: 160 },
+    { str: 'Radial1', transform: [1, 0, 0, 10, 225, 594], width: 65 },
+    { str: 'NOV 2024 - JUL 2025', transform: [1, 0, 0, 10, 455, 594], width: 95 },
+    { str: 'Acted as a vital link between the design team and shop floor fitters, ensuring seamless communication.', transform: [1, 0, 0, 9.5, 225, 576], width: 325 },
+    { str: 'Developed and implemented efficient workflows to enhance productivity and minimize errors.', transform: [1, 0, 0, 9.5, 225, 560], width: 325 },
+    { str: 'Collaborated with cross-functional teams to translate design intent into clear work instructions.', transform: [1, 0, 0, 9.5, 225, 544], width: 325 },
+    { str: 'Participated in root cause analysis (RCA) and corrective action implementation for quality issues.', transform: [1, 0, 0, 9.5, 225, 528], width: 325 },
+    { str: 'Led standardization initiatives for tools, fixtures, and assembly techniques across lines.', transform: [1, 0, 0, 9.5, 225, 512], width: 325 },
+    { str: '------------------------------------------------------------', transform: [1, 0, 0, 10, 225, 496], width: 320 },
+    { str: 'K E Y  S K I L L S', transform: [1, 0, 0, 11, 225, 480], width: 110 },
+    { str: 'LINUX: Configured and managed Virtual machines through VMware workstation, Monitoring the server', transform: [1, 0, 0, 9.5, 225, 462], width: 325 },
+    { str: 'DevOps : Basic understanding of CI/CD pipelines using GitHub Actions, Docker', transform: [1, 0, 0, 9.5, 225, 430], width: 325 },
+    { str: 'P R O J E C T S', transform: [1, 0, 0, 11, 225, 390], width: 100 },
+    { str: '• Deploying a Static Website on AWS S3 with CloudFront (APR-2025)', transform: [1, 0, 0, 10, 225, 372], width: 320 },
+    { str: 'The project involved hosting a static website using Amazon S3 and configuring CloudFront as a CDN.', transform: [1, 0, 0, 9.5, 238, 356], width: 310 },
+    { str: '• Launching a Scalable Web Server on AWS EC2 with Auto Scaling and Load Balancer (May-2025)', transform: [1, 0, 0, 10, 225, 330], width: 325 },
+    { str: 'This project involved deploying a basic web application on Amazon EC2 with Auto Scaling and ALB.', transform: [1, 0, 0, 9.5, 238, 314], width: 310 },
+    { str: '• CI/CD Pipeline Setup Using GitHub Actions and AWS EC2 (JUN-2025)', transform: [1, 0, 0, 10, 225, 288], width: 320 },
+    { str: 'This project involved setting up a continuous integration and deployment pipeline using GitHub Actions.', transform: [1, 0, 0, 9.5, 238, 272], width: 310 }
+  ];
+
+  ctx.window.pdfjsLib = {
+    GlobalWorkerOptions: {},
+    getDocument: () => ({
+      promise: Promise.resolve({
+        numPages: 1,
+        getPage: async () => ({
+          getTextContent: async () => ({ items: fullGaganaPdfItems })
+        })
+      })
+    })
+  };
+
+  const extracted = await parser.extractTextFromFile({ name: 'gagana_real.pdf', arrayBuffer: async () => new ArrayBuffer(8) });
+  const parsed = parser.parseText(extracted);
+
+  assert.strictEqual(parsed.name, 'GAGANA MATTAD S');
+  assert.ok(parsed.targetTitle.includes('Linux Admin'), `Expected Linux Admin headline, got: ${parsed.targetTitle}`);
+  assert.strictEqual(parsed.phone, '+91 9148202275');
+  assert.strictEqual(parsed.email, 'gaganasm192001@gmail.com');
+  assert.strictEqual(parsed.location, 'Bangalore, Karnataka');
+  assert.ok(parsed.summary.includes('Enthusiastic and motivated tech fresher'));
+
+  // Experience: 1 role with all 5 distinct bullets and zero KEY SKILLS leakage
+  assert.strictEqual(parsed.experience.length, 1);
+  assert.strictEqual(parsed.experience[0].title, 'Junior Process Engineer');
+  assert.strictEqual(parsed.experience[0].company, 'Radial1');
+  assert.strictEqual(parsed.experience[0].period, 'NOV 2024 - JUL 2025');
+  assert.strictEqual(parsed.experience[0].bullets.length, 5, `Expected 5 bullets, got ${parsed.experience[0].bullets.length}`);
+
+  // Education: 3 distinct entries (B.E./JNNCE/CGPA 7.98, PUC/AKSHARA/84.92, KIRANA KENDRA HIGH SCHOOL/76.3)
+  assert.strictEqual(parsed.education.length, 3, `Expected 3 education entries, got ${parsed.education.length}: ${JSON.stringify(parsed.education)}`);
+  assert.ok(parsed.education[0].degree.includes('CGPA 7.98'));
+  assert.strictEqual(parsed.education[0].institution, 'JNNCE');
+  assert.ok(parsed.education[1].degree.includes('PUC') && parsed.education[1].degree.includes('84.92'));
+  assert.strictEqual(parsed.education[1].institution, 'AKSHARA PU COLLEGE');
+  assert.ok(parsed.education[2].degree.includes('KIRANA KENDRA HIGH SCHOOL') && parsed.education[2].degree.includes('76.3'));
+  assert.strictEqual(parsed.education[2].year, '2017-2018');
+
+  // Certifications: 1 cohesive multi-line wrapped entry (not shattered into 3 fragments)
+  assert.strictEqual(parsed.certifications.length, 1, `Expected 1 wrapped cert entry, got ${parsed.certifications.length}: ${JSON.stringify(parsed.certifications)}`);
+  assert.ok(parsed.certifications[0].includes('Besant Technology') && parsed.certifications[0].includes('TCS ION'));
+
+  // Languages & Skills
+  assert.deepStrictEqual(parsed.skills['Languages'], ['ENGLISH', 'HINDI', 'KANNADA']);
+  assert.ok(parsed.skills['LINUX'] && parsed.skills['DevOps'], 'KEY SKILLS section items must route to skills');
+
+  // Projects: all 3 named projects with (APR-2025), (May-2025), (JUN-2025) and 1 description bullet each
+  assert.strictEqual(parsed.projects.length, 3, `Expected 3 named projects, got ${parsed.projects.length}: ${JSON.stringify(parsed.projects)}`);
+  assert.strictEqual(parsed.projects[0].name, 'Deploying a Static Website on AWS S3 with CloudFront');
+  assert.strictEqual(parsed.projects[0].role, 'APR-2025');
+  assert.strictEqual(parsed.projects[0].bullets.length, 1);
+  assert.strictEqual(parsed.projects[1].name, 'Launching a Scalable Web Server on AWS EC2 with Auto Scaling and Load Balancer');
+  assert.strictEqual(parsed.projects[1].role, 'May-2025');
+  assert.strictEqual(parsed.projects[2].name, 'CI/CD Pipeline Setup Using GitHub Actions and AWS EC2');
+  assert.strictEqual(parsed.projects[2].role, 'JUN-2025');
+});
+
 runAll();
