@@ -797,4 +797,86 @@ test('Handles wide whitespace spans across column gutters, U+FFFD ligatures, and
   assert.strictEqual(parsed.projects[1].role, 'May-2025');
 });
 
+// 20. Single-Column Word-Tokenized PDF Must Never False-Split Into 2 Columns (Arlin Regression Guard)
+test('Word-tokenized 1-column PDF with small inter-word gaps stays single-column without splitting titles or education', async () => {
+  const oneColWordRuns = [
+    { str: 'Arlin Joshua', transform: [1, 0, 0, 18, 265, 741], width: 81 },
+    { str: 'arlinjosh1402@gmail.com | +91 6364541431 | Bengaluru, Karnataka', transform: [1, 0, 0, 10, 170, 726], width: 270 },
+    { str: 'PROFILE SUMMARY', transform: [1, 0, 0, 11, 36, 690], width: 97 },
+    { str: 'Self-motivated', transform: [1, 0, 0, 10, 43, 675], width: 65 },
+    { str: 'data', transform: [1, 0, 0, 10, 111, 675], width: 22 },
+    { str: 'analyst', transform: [1, 0, 0, 10, 136, 675], width: 34 },
+    { str: 'with', transform: [1, 0, 0, 10, 173, 675], width: 22 },
+    { str: 'hands-on', transform: [1, 0, 0, 10, 198, 675], width: 45 },
+    { str: 'training in Python and SQL', transform: [1, 0, 0, 10, 246, 675], width: 120 },
+    { str: 'across', transform: [1, 0, 0, 10, 369, 675], width: 32 },
+    { str: 'business datasets.', transform: [1, 0, 0, 10, 404, 675], width: 130 },
+    { str: 'I N T E R N S H I P S', transform: [1, 0, 0, 11, 36, 635], width: 100 },
+    { str: 'Professional', transform: [1, 0, 0, 10, 40, 615], width: 60 },
+    { str: 'Training', transform: [1, 0, 0, 10, 103, 615], width: 40 },
+    { str: '–', transform: [1, 0, 0, 10, 146, 615], width: 6 },
+    { str: 'Data', transform: [1, 0, 0, 10, 155, 615], width: 23 },
+    { str: 'Analytics', transform: [1, 0, 0, 10, 181, 615], width: 44 },
+    { str: 'Data', transform: [1, 0, 0, 10, 43, 597], width: 21 },
+    { str: 'Analytics', transform: [1, 0, 0, 10, 68, 597], width: 40 },
+    { str: 'Trainee', transform: [1, 0, 0, 10, 111, 597], width: 34 },
+    { str: 'at', transform: [1, 0, 0, 10, 148, 597], width: 9 },
+    { str: 'JSpiders', transform: [1, 0, 0, 10, 161, 597], width: 36 },
+    { str: '11/2025 – 10/2026', transform: [1, 0, 0, 10, 486, 597], width: 86 },
+    { str: '•', transform: [1, 0, 0, 10, 50, 582], width: 4 },
+    { str: 'Completed', transform: [1, 0, 0, 10, 68, 582], width: 50 },
+    { str: 'training in Python, NumPy, Pandas, SQL, Power BI and Excel.', transform: [1, 0, 0, 10, 122, 582], width: 320 },
+    { str: 'EDUCATION', transform: [1, 0, 0, 11, 36, 550], width: 60 },
+    { str: 'Bangalore North University', transform: [1, 0, 0, 10, 43, 532], width: 120 },
+    { str: 'KGF, Karnataka', transform: [1, 0, 0, 10, 506, 532], width: 69 },
+    { str: 'Bachelor', transform: [1, 0, 0, 10, 43, 518], width: 39 },
+    { str: 'Of', transform: [1, 0, 0, 10, 84, 518], width: 11 },
+    { str: 'Computer', transform: [1, 0, 0, 10, 97, 518], width: 44 },
+    { str: 'Applications CGPA: 8.52 (A+)', transform: [1, 0, 0, 10, 144, 518], width: 130 },
+    { str: 'Graduated: 2025', transform: [1, 0, 0, 10, 501, 518], width: 72 }
+  ];
+
+  ctx.window.pdfjsLib = {
+    GlobalWorkerOptions: {},
+    getDocument: () => ({
+      promise: Promise.resolve({
+        numPages: 1,
+        getPage: async () => ({
+          getTextContent: async () => ({ items: oneColWordRuns })
+        })
+      })
+    })
+  };
+
+  const extracted = await parser.extractTextFromFile({ name: 'arlin_words.pdf', arrayBuffer: async () => new ArrayBuffer(8) });
+  assert.ok(extracted.includes('Bachelor Of Computer Applications CGPA: 8.52 (A+)'), '1-col PDF must not split Bachelor Of Computer across columns');
+  const parsed = parser.parseText(extracted);
+  assert.strictEqual(parsed.name, 'Arlin Joshua');
+  assert.ok(parsed.targetTitle.includes('Data Analytics') && !parsed.targetTitle.endsWith('– Data'), `Title must not be column-chopped: ${parsed.targetTitle}`);
+  assert.strictEqual(parsed.experience.length, 1);
+  assert.ok(parsed.experience[0].title.includes('Data Analytics Trainee'));
+  assert.strictEqual(parsed.experience[0].company, 'JSpiders');
+  assert.ok(parsed.education.length >= 1 && parsed.education[0].degree.includes('Bachelor Of Computer Applications'), `Expected intact degree, got: ${JSON.stringify(parsed.education)}`);
+  assert.strictEqual(parsed.education[0].year, '2025');
+});
+
+// 21. Unbulleted Project Action Sentences Attach Cleanly Under Parent Project
+test('Unbulleted project bullets starting with Completed/Applied attach to parent project instead of creating fake projects', () => {
+  const projText = `DINESHKUMAR R
+dineshkumardkd26@gmail.com | +91 8072093965
+
+PROJECTS & VIRTUAL EXPERIENCE
+Deloitte Australia – Data Analytics Job Simulation (Forage)
+April 2026
+Completed a Deloitte simulation focused on data analytics and forensic technology use cases
+Built an interactive Tableau dashboard to visualize insights and support business decision-making
+Applied structured problem-solving and communicated insights in a stakeholder-friendly format`;
+
+  const parsed = parser.parseText(projText);
+  assert.strictEqual(parsed.projects.length, 1, `Expected 1 project, got ${parsed.projects.length}: ${JSON.stringify(parsed.projects)}`);
+  assert.ok(parsed.projects[0].name.includes('Deloitte Australia'));
+  assert.strictEqual(parsed.projects[0].bullets.length, 3, `Expected 3 bullets, got ${parsed.projects[0].bullets.length}`);
+  assert.ok(parsed.projects[0].bullets[0].startsWith('Completed a Deloitte simulation'));
+});
+
 runAll();

@@ -154,26 +154,29 @@ exports.handler = async function(event, context) {
       }
     }
 
-    // Fast Flash models first (skip upfront ListModels latency; disable Gemini 2.5 thinking latency for fast <2.5s extraction)
+    // Fast Flash models first (Gemini 3.5 / 3 use thinkingLevel; Gemini 2.5 uses thinkingBudget: 0)
     const candidateEndpoints = [
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingZero: true },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', thinkingZero: true },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', thinkingZero: false },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent', thinkingZero: false }
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'minimal' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent', thinkingMode: 'minimal' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget0' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', thinkingMode: 'budget0' }
     ];
 
     let response = null;
     let lastErrMsg = '';
-    let usedModel = 'gemini-2.5-flash';
+    let usedModel = 'gemini-3.5-flash-lite';
 
-    const tryEndpoint = async (endpointObj) => {
-      const geminiUrl = `${endpointObj.url}?key=${encodeURIComponent(apiKey.trim())}`;
+    const postToGemini = async (url, thinkingMode) => {
+      const geminiUrl = `${url}?key=${encodeURIComponent(apiKey.trim())}`;
       const genConfig = {
         temperature: 0.1,
         maxOutputTokens: 8192,
         responseMimeType: 'application/json'
       };
-      if (endpointObj.thinkingZero) {
+      if (thinkingMode === 'minimal') {
+        genConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
+      } else if (thinkingMode === 'budget0') {
         genConfig.thinkingConfig = { thinkingBudget: 0 };
       }
       const fetchOpts = {
@@ -185,41 +188,52 @@ exports.handler = async function(event, context) {
         })
       };
       if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-        fetchOpts.signal = AbortSignal.timeout(7500);
+        fetchOpts.signal = AbortSignal.timeout(6500);
       }
       return fetch(geminiUrl, fetchOpts);
     };
 
+    const tryEndpoint = async (endpointObj) => {
+      const mode = endpointObj.thinkingMode || 'none';
+      let res = await postToGemini(endpointObj.url, mode);
+      if (res.ok) return { ok: true, res };
+      let errText = await res.text();
+      if (res.status === 400 && mode !== 'none' && /thinking/i.test(errText)) {
+        res = await postToGemini(endpointObj.url, 'none');
+        if (res.ok) return { ok: true, res };
+        errText = await res.text();
+      }
+      let errMsg = `HTTP ${res.status}`;
+      try {
+        const parsedErr = JSON.parse(errText);
+        if (parsedErr.error && parsedErr.error.message) {
+          errMsg = parsedErr.error.message;
+        }
+      } catch (e) {}
+      return { ok: false, status: res.status, errMsg };
+    };
+
     for (const endpointObj of candidateEndpoints) {
       try {
-        const res = await tryEndpoint(endpointObj);
-        if (res.ok) {
-          response = res;
+        const result = await tryEndpoint(endpointObj);
+        if (result.ok) {
+          response = result.res;
           const match = endpointObj.url.match(/models\/([^:]+)/);
           if (match) usedModel = match[1];
           break;
         }
 
-        const errText = await res.text();
-        let errMsg = `HTTP ${res.status}`;
-        try {
-          const parsedErr = JSON.parse(errText);
-          if (parsedErr.error && parsedErr.error.message) {
-            errMsg = parsedErr.error.message;
-          }
-        } catch (e) {}
-
-        lastErrMsg = errMsg;
+        lastErrMsg = result.errMsg;
 
         // If invalid key / unauthorized / rate limit, return immediately without retrying remaining models
-        if (res.status === 401 || res.status === 403 || res.status === 429) {
+        if (result.status === 401 || result.status === 403 || result.status === 429) {
           return {
-            statusCode: res.status,
+            statusCode: result.status,
             headers: CORS_HEADERS,
             body: JSON.stringify({
               success: false,
               error: 'GEMINI_API_ERROR',
-              message: errMsg
+              message: result.errMsg
             })
           };
         }
@@ -234,6 +248,12 @@ exports.handler = async function(event, context) {
         const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`);
         if (listRes.ok) {
           const listData = await listRes.json();
+          const scoreModel = (m) => {
+            const name = (m.name || '').toLowerCase();
+            const verMatch = name.match(/gemini-(\d+(?:\.\d+)?)/);
+            const ver = verMatch ? parseFloat(verMatch[1]) : 1.0;
+            return ver * 100 + (name.includes('flash') ? 50 : 0) + (name.includes('lite') ? 5 : 0) - (/(exp|preview)/.test(name) ? 10 : 0);
+          };
           const dynModels = (listData.models || [])
             .filter(m => {
               const name = (m.name || '').toLowerCase();
@@ -244,15 +264,21 @@ exports.handler = async function(event, context) {
                 !name.includes('embedding') &&
                 !name.includes('aqa');
             })
-            .slice(0, 2)
-            .map(m => ({ url: `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent`, thinkingZero: m.name.includes('2.5') }));
+            .sort((a, b) => scoreModel(b) - scoreModel(a))
+            .slice(0, 4)
+            .map(m => {
+              const name = (m.name || '').toLowerCase();
+              const thinkingMode = /gemini-3/.test(name) ? 'minimal' : (name.includes('2.5') ? 'budget0' : 'none');
+              return { url: `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent`, thinkingMode };
+            });
           for (const dynObj of dynModels) {
-            const res = await tryEndpoint(dynObj);
-            if (res.ok) {
-              response = res;
+            const result = await tryEndpoint(dynObj);
+            if (result.ok) {
+              response = result.res;
               usedModel = dynObj.url.match(/models\/([^:]+)/)?.[1] || usedModel;
               break;
             }
+            if (result.errMsg) lastErrMsg = result.errMsg;
           }
         }
       } catch (e) {}

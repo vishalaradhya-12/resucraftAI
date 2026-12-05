@@ -173,6 +173,13 @@ class ResumeParser {
         const scanItems = bodyZoneItems.length >= 8 ? bodyZoneItems : nonHeaderItems;
 
         if (spanX > 220) {
+          const scanRows = [];
+          for (const it of [...scanItems].sort((a, b) => b.y - a.y || a.x - b.x)) {
+            const cur = scanRows[scanRows.length - 1];
+            if (!cur || Math.abs(it.y - cur.y) > Math.max(3.5, it.h * 0.45)) scanRows.push({ y: it.y, items: [it] });
+            else cur.items.push(it);
+          }
+
           let bestGutterX = null;
           let bestScore = 0;
           // Scan candidate vertical gutters finely (every ~2% of page width across 24%..60%)
@@ -180,6 +187,34 @@ class ResumeParser {
             const gx = minX + spanX * frac;
             const crosses = scanItems.filter(it => it.x < gx - 3 && effEndX(it) > gx + 3).length;
             if (crosses / scanItems.length > 0.16) continue;
+
+            // Reject 1-column word-tokenized PDFs where lines span gx separated only by normal word spaces (<12pt)
+            let spanningRows = 0;
+            let bridgedRows = 0;
+            const rowGaps = [];
+            for (const row of scanRows) {
+              const rowCross = row.items.some(it => it.x < gx - 2 && effEndX(it) > gx + 2);
+              const left = row.items.filter(it => effEndX(it) <= gx + 2);
+              const right = row.items.filter(it => it.x >= gx - 2);
+              if (rowCross || (left.length > 0 && right.length > 0)) {
+                spanningRows++;
+                if (rowCross) {
+                  bridgedRows++;
+                  rowGaps.push(0);
+                } else {
+                  const maxL = Math.max(...left.map(effEndX));
+                  const minR = Math.min(...right.map(it => it.x));
+                  const gap = minR - maxL;
+                  rowGaps.push(gap);
+                  if (gap < 12) bridgedRows++;
+                }
+              }
+            }
+            if (spanningRows > 0) {
+              rowGaps.sort((a, b) => a - b);
+              const medGap = rowGaps[Math.floor(rowGaps.length / 2)];
+              if (bridgedRows / spanningRows > 0.25 || medGap < 12) continue;
+            }
 
             const leftItems = scanItems.filter(it => effEndX(it) <= gx + 4);
             const rightItems = scanItems.filter(it => it.x >= gx - 4);
@@ -1182,7 +1217,7 @@ class ResumeParser {
     const projDateOnlyRe = /^(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s.,-]+\d{4}|\d{1,2}\/\d{4})(?:\s*[-–—to\s]+\s*(?:Present|Current|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s.,-]+\d{4}|\d{1,2}\/\d{4}))?$/i;
     const trailingDateRe = /\s*(?:\(((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s.,-]+\d{4}|\d{1,2}\/\d{4})\)|((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s.,-]+\d{4}|\d{1,2}\/\d{4}))$/i;
     // Capitalized action verbs that begin project bullets
-    const actionVerbStart = /^(?:Architected|Engineered|Built|Designed|Developed|Implemented|Created|Optimized|Trained|Scaled|Resolved|Identified|Spearheaded|Automated|Integrated|Deployed|Formulated|Constructed|Performed|Cleaned|Processed|Used|Analyzed|Visualized|Managed|Conducted|The\s+project|This\s+project)\b/;
+    const actionVerbStart = /^(?:Architected|Engineered|Built|Designed|Developed|Implemented|Created|Optimized|Trained|Scaled|Resolved|Identified|Spearheaded|Automated|Integrated|Deployed|Formulated|Constructed|Performed|Cleaned|Processed|Used|Analyzed|Visualized|Managed|Conducted|Completed|Applied|Enabled|Executed|Leveraged|Utilized|Generated|Evaluated|Extracted|Streamlined|Tracked|Documented|Led|The\s+project|This\s+project)\b/;
 
     // Pre-process unwrapping for projects
     const lines = [];
@@ -1575,10 +1610,11 @@ class ResumeParser {
 
   async parseDirectWithGemini(rawText, apiKey, images = []) {
     const modelUrls = [
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingZero: true },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', thinkingZero: true },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', thinkingZero: false },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent', thinkingZero: false }
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'minimal' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent', thinkingMode: 'minimal' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget0' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', thinkingMode: 'budget0' }
     ];
 
     const systemPrompt = `You are an expert ATS Resume Parsing Engine. Extract all information from the provided raw resume into a strictly structured JSON object.
@@ -1609,22 +1645,35 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       }
     }
 
-    let resp = null;
-    let lastErrMsg = '';
-    for (const modelObj of modelUrls) {
+    const postDirect = async (url, thinkingMode) => {
       const genConfig = { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 8192 };
-      if (modelObj.thinkingZero) genConfig.thinkingConfig = { thinkingBudget: 0 };
-      const r = await fetch(`${modelObj.url}?key=${encodeURIComponent(apiKey)}`, {
+      if (thinkingMode === 'minimal') genConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
+      else if (thinkingMode === 'budget0') genConfig.thinkingConfig = { thinkingBudget: 0 };
+      return fetch(`${url}?key=${encodeURIComponent(apiKey)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: genConfig })
       });
+    };
+
+    let resp = null;
+    let lastErrMsg = '';
+    for (const modelObj of modelUrls) {
+      const mode = modelObj.thinkingMode || 'none';
+      let r = await postDirect(modelObj.url, mode);
+      if (!r.ok && r.status === 400 && mode !== 'none') {
+        const errBody = await r.json().catch(() => ({}));
+        lastErrMsg = errBody?.error?.message || `HTTP ${r.status}`;
+        if (/thinking/i.test(lastErrMsg)) {
+          r = await postDirect(modelObj.url, 'none');
+        }
+      }
       if (r.ok) {
         resp = r;
         break;
       }
       const errBody = await r.json().catch(() => ({}));
-      lastErrMsg = errBody?.error?.message || `HTTP ${r.status}`;
+      lastErrMsg = errBody?.error?.message || lastErrMsg || `HTTP ${r.status}`;
       if (r.status === 401 || r.status === 403 || r.status === 429) break;
     }
 
@@ -1634,6 +1683,12 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
         const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
         if (listRes.ok) {
           const listData = await listRes.json();
+          const scoreModel = (m) => {
+            const name = (m.name || '').toLowerCase();
+            const verMatch = name.match(/gemini-(\d+(?:\.\d+)?)/);
+            const ver = verMatch ? parseFloat(verMatch[1]) : 1.0;
+            return ver * 100 + (name.includes('flash') ? 50 : 0) + (name.includes('lite') ? 5 : 0) - (/(exp|preview)/.test(name) ? 10 : 0);
+          };
           const avail = (listData.models || []).filter(m => {
             const name = (m.name || '').toLowerCase();
             const methods = m.supportedGenerationMethods || [];
@@ -1642,17 +1697,18 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
               !/-(tts|image|audio|robotics|computer-use|live)/.test(name) &&
               !name.includes('embedding') &&
               !name.includes('aqa');
-          });
-          avail.sort((a, b) => (b.name.includes('flash') ? 1 : 0) - (a.name.includes('flash') ? 1 : 0));
-          for (const m of avail.slice(0, 3)) {
-            const dynUrl = `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const genConfig = { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 8192 };
-            if (m.name.includes('2.5')) genConfig.thinkingConfig = { thinkingBudget: 0 };
-            const r = await fetch(dynUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: genConfig })
-            });
+          }).sort((a, b) => scoreModel(b) - scoreModel(a));
+          for (const m of avail.slice(0, 4)) {
+            const name = (m.name || '').toLowerCase();
+            const thinkingMode = /gemini-3/.test(name) ? 'minimal' : (name.includes('2.5') ? 'budget0' : 'none');
+            const dynUrl = `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent`;
+            let r = await postDirect(dynUrl, thinkingMode);
+            if (!r.ok && r.status === 400 && thinkingMode !== 'none') {
+              const errBody = await r.json().catch(() => ({}));
+              if (/thinking/i.test(errBody?.error?.message || '')) {
+                r = await postDirect(dynUrl, 'none');
+              }
+            }
             if (r.ok) {
               resp = r;
               break;
