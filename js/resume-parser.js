@@ -151,14 +151,7 @@ class ResumeParser {
             lineStr += it.str;
             prevEnd = effEndX(it);
           }
-          let cleanedLine = this.stripInlineDividers(lineStr).trim();
-          // Collapse tracked-out banner typography when double-space word gaps exist (e.g. "G A G A N A  M A T T A D  S" -> "GAGANA MATTAD S")
-          if (cleanedLine.includes('  ') && /^(?:[A-Z0-9,&.-]\s+){3,}/.test(cleanedLine)) {
-            const collapsed = cleanedLine.split(/\s{2,}/).map(chunk =>
-              /^(?:[A-Z0-9,&.-]\s+)*[A-Z0-9,&.-]$/.test(chunk.trim()) ? chunk.trim().replace(/\s+/g, '') : chunk.trim()
-            ).join(' ').replace(/\s+([,.:])/g, '$1').trim();
-            if (collapsed.length >= 4) cleanedLine = collapsed;
-          }
+          const cleanedLine = this.collapseTrackedCaps(this.stripInlineDividers(lineStr).trim());
           if (cleanedLine) out.push({ y: line.y, text: cleanedLine });
         }
         return out;
@@ -269,6 +262,18 @@ class ResumeParser {
   }
 
   /**
+   * Collapses letter-spaced uppercase lines when double spaces separate words
+   * (e.g. "G A G A N A  M A T T A D  S" -> "GAGANA MATTAD S")
+   */
+  collapseTrackedCaps(line) {
+    if (!line || !line.includes('  ') || !/^(?:[A-Z0-9,&.-]\s+){3,}/.test(line)) return line;
+    const collapsed = line.split(/\s{2,}/).map(chunk =>
+      /^(?:[A-Z0-9,&.-]\s+)*[A-Z0-9,&.-]$/.test(chunk.trim()) ? chunk.trim().replace(/\s+/g, '') : chunk.trim()
+    ).join(' ').replace(/\s+([,.:])/g, '$1').trim();
+    return collapsed.length >= 4 ? collapsed : line;
+  }
+
+  /**
    * Strips visual horizontal rule lines and inline divider sequences (----, ____, ====, ────)
    */
   stripInlineDividers(text) {
@@ -312,6 +317,9 @@ class ResumeParser {
     if (!text) return '';
     return text
       .replace(/[\u00a0\u200b\u200e\u200f]/g, ' ')
+      .split('\n')
+      .map(l => this.collapseTrackedCaps(l))
+      .join('\n')
       // Strip pure visual divider lines (----, ____, ====, ────, - - - -, • • • •) anywhere in input
       .replace(/^[ \t]*(?:[-_=─━—–~*•·.|\\/+][ \t]*){3,}$/gm, '')
       // Strip inline rule runs (4+ repeated rule chars) without touching normal dashes/date ranges

@@ -728,6 +728,11 @@ test('Full Gagana Mattad Canva 2-col resume parses top banner, all 3 education d
   assert.strictEqual(parsed.projects[1].role, 'May-2025');
   assert.strictEqual(parsed.projects[2].name, 'CI/CD Pipeline Setup Using GitHub Actions and AWS EC2');
   assert.strictEqual(parsed.projects[2].role, 'JUN-2025');
+
+  // Verify tracked-caps collapse works identically on pasted plain text
+  const pasteTest = parser.parseText(`G A G A N A  M A T T A D  S\nL I N U X  A D M I N ,  C L O U D  I N F R A ,  D E V O P S\nC O N T A C T\ngaganasm192001@gmail.com`);
+  assert.strictEqual(pasteTest.name, 'GAGANA MATTAD S');
+  assert.strictEqual(pasteTest.targetTitle, 'Linux Admin, Cloud Infra, DevOps');
 });
 
 runAll();
