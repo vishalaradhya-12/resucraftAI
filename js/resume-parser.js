@@ -127,24 +127,21 @@ class ResumeParser {
         }
 
         const out = [];
+        const trackedChunkEndRe = /(?:^|\s)(?:[A-Z0-9,&.-]\s+){2,}[A-Z0-9,&.-]$/;
         for (const line of grouped) {
           line.items.sort((a, b) => a.x - b.x);
-          const singleCaps = line.items.filter(it => /^[A-Z0-9,&]$/.test(it.str.trim())).length;
-          const isTrackedRow = singleCaps >= 4 && singleCaps / Math.max(line.items.length, 1) >= 0.45;
+          const visibleItems = line.items.filter(it => it.str && it.str.trim().length > 0);
+          const singleCaps = visibleItems.filter(it => /^[A-Z0-9,&]$/.test(it.str.trim())).length;
+          const isTrackedRow = singleCaps >= 4 && singleCaps / Math.max(visibleItems.length, 1) >= 0.45;
           let lineStr = '';
           let prevEnd = null;
-          for (const it of line.items) {
-            if (!it.str) continue;
-            if (/^\s+$/.test(it.str)) {
-              if (lineStr && !lineStr.endsWith(' ')) lineStr += ' ';
-              prevEnd = Math.max(prevEnd || it.x, effEndX(it));
-              continue;
-            }
+          for (const it of visibleItems) {
             if (prevEnd !== null) {
               const gap = it.x - prevEnd;
               const spaceThreshold = Math.max(1.2, it.h * 0.16);
               if (gap > spaceThreshold && !lineStr.endsWith(' ') && !it.str.startsWith(' ')) {
-                const wordBoundaryGap = isTrackedRow ? it.h * 0.62 : it.h * 2.2;
+                const prevTrackedChunk = isTrackedRow || trackedChunkEndRe.test(lineStr);
+                const wordBoundaryGap = prevTrackedChunk ? it.h * 0.28 : it.h * 2.2;
                 lineStr += (gap > wordBoundaryGap) ? '  ' : ' ';
               }
             }
@@ -200,14 +197,27 @@ class ResumeParser {
           }
 
           if (bestGutterX !== null) {
-            const topFullHeader = items.filter(it => it.x < bestGutterX - 4 && effEndX(it) > bestGutterX + 4 && (it.h >= 11 || it.str.includes('@')));
-            const leftColNonHeader = nonHeaderItems.filter(it => effEndX(it) <= bestGutterX + 4);
-            const maxLeftY = leftColNonHeader.length > 0 ? Math.max(...leftColNonHeader.map(i => i.y)) : 0;
-            const largeBannerTop = items.filter(it => it.h >= 17 && it.y >= maxLeftY - 6);
-            const cutCandidates = [...topFullHeader, ...largeBannerTop];
-            const headerBottomY = cutCandidates.length > 0 ? Math.min(...cutCandidates.map(i => i.y)) - 4 : Infinity;
-            const headerItems = items.filter(it => it.y >= headerBottomY);
-            const bodyItems = items.filter(it => it.y < headerBottomY);
+            const visibleItems = items.filter(it => it.str && it.str.trim().length > 0 && !/^(?:[-_=─━—–~*•·.|\\/\s\u23af\u2015\u2500-\u257f]){3,}$/.test(it.str.trim()));
+            // Group visible items by visual row to locate where true side-by-side columns start (below any centered banner/subtitle)
+            const yRows = [];
+            for (const it of [...visibleItems].sort((a, b) => b.y - a.y || a.x - b.x)) {
+              const cur = yRows[yRows.length - 1];
+              if (!cur || Math.abs(it.y - cur.y) > Math.max(3.5, it.h * 0.45)) yRows.push({ y: it.y, items: [it] });
+              else cur.items.push(it);
+            }
+            const firstSplitRow = yRows.find(row => {
+              const sortedRow = [...row.items].sort((a, b) => a.x - b.x);
+              const leftEnd = sortedRow.filter(i => effEndX(i) <= bestGutterX + 4).reduce((m, i) => Math.max(m, effEndX(i)), -Infinity);
+              const rightStart = sortedRow.filter(i => i.x >= bestGutterX - 4).reduce((m, i) => Math.min(m, i.x), Infinity);
+              const hasBothCols = leftEnd !== -Infinity && rightStart !== Infinity;
+              const bridgesClosely = hasBothCols && (rightStart - leftEnd) < 28;
+              const itemCrosses = sortedRow.some(i => i.x < bestGutterX - 4 && effEndX(i) > bestGutterX + 4);
+              const isBigBanner = sortedRow.some(i => i.h >= 17);
+              return hasBothCols && !bridgesClosely && !itemCrosses && !isBigBanner;
+            });
+            const headerBottomY = firstSplitRow ? (firstSplitRow.y + 4) : Infinity;
+            const headerItems = headerBottomY < Infinity ? visibleItems.filter(it => it.y >= headerBottomY) : [];
+            const bodyItems = headerBottomY < Infinity ? visibleItems.filter(it => it.y < headerBottomY) : visibleItems;
             const leftBody = bodyItems.filter(it => effEndX(it) <= bestGutterX + 4);
             const rightBody = bodyItems.filter(it => it.x >= bestGutterX - 4);
 
@@ -317,6 +327,8 @@ class ResumeParser {
     if (!text) return '';
     return text
       .replace(/[\u00a0\u200b\u200e\u200f]/g, ' ')
+      .replace(/([a-zA-Z0-9])\ufffd([a-zA-Z0-9])/g, '$1-$2')
+      .replace(/\ufffd+/g, ' ')
       .split('\n')
       .map(l => this.collapseTrackedCaps(l))
       .join('\n')
@@ -713,7 +725,7 @@ class ResumeParser {
         const contactParts = line.split(/[|•]/).map(p => p.trim()).filter(Boolean);
         for (const cp of contactParts) {
           if (!emailRe.test(cp) && !phoneRe.test(cp) && !linkedinRe.test(cp) && !githubRe.test(cp) && !linkedinLabelRe.test(cp)) {
-            if (/^[A-Za-z\s.]{2,28},\s*[A-Za-z\s.]{2,28}$/.test(cp)) {
+            if (/^[A-Za-z\s.]{2,28},\s*[A-Za-z\s.]{2,28}$/.test(cp) && !headlineKeywordRe.test(cp)) {
               result.location = this.cleanText(cp.replace(/\.$/, ''));
               break;
             }
@@ -793,7 +805,7 @@ class ResumeParser {
       if (line === result.name || extracted.name === result.name) continue;
       if (/^(?:contact|profile)/i.test(line.replace(/\s+/g, ''))) continue;
       if (emailRe.test(line) || phoneRe.test(line) || linkedinRe.test(line) || linkedinLabelRe.test(line) || githubRe.test(line) || portfolioLabelRe.test(line)) continue;
-      if (cityCountryRe.test(line)) {
+      if (cityCountryRe.test(line) && !headlineKeywordRe.test(line)) {
         if (!result.location) result.location = this.cleanText(line);
         continue;
       }
@@ -1196,19 +1208,24 @@ class ResumeParser {
       }
 
       const nextRaw = (i + 1 < rawLines.length) ? rawLines[i + 1].trim() : '';
+      const prevRaw = lines.length > 0 ? lines[lines.length - 1] : '';
+      const prevIsPartialTitle = Boolean(prevRaw) && !bulletPrefixRe.test(prevRaw) && !urlRe.test(prevRaw) &&
+        !trailingDateRe.test(prevRaw) && !projDateOnlyRe.test(prevRaw) && !prevRaw.endsWith('.') && !prevRaw.includes('•') && !prevRaw.includes(' | ');
+      if (prevIsPartialTitle && !bulletPrefixRe.test(line) && !isStandaloneUrl && !projDateOnlyRe.test(line) && !actionVerbStart.test(line) &&
+        line.length < 48 && !line.endsWith('.') && (trailingDateRe.test(line) || line.length < 25)) {
+        lines[lines.length - 1] = prevRaw + ' ' + line;
+        continue;
+      }
+
+      const nextIsWrappedTitleEnd = nextRaw.length > 0 && nextRaw.length < 48 && !nextRaw.endsWith('.') &&
+        (trailingDateRe.test(nextRaw) || projDateOnlyRe.test(nextRaw));
       const looksLikeNewProject = !bulletPrefixRe.test(line) && /^[A-Z]/.test(line) && !line.endsWith('.') && line.length < 95 &&
-        (projDateOnlyRe.test(nextRaw) || bulletPrefixRe.test(nextRaw) || projDateOnlyRe.test(line) || trailingDateRe.test(line));
+        (projDateOnlyRe.test(nextRaw) || bulletPrefixRe.test(nextRaw) || projDateOnlyRe.test(line) || trailingDateRe.test(line) || nextIsWrappedTitleEnd);
 
       if (lines.length > 0 && !looksLikeNewProject) {
         const prev = lines[lines.length - 1];
         if (prev.endsWith('-') && !line.includes(' ') && line.length < 30) {
           lines[lines.length - 1] = prev + line;
-          continue;
-        }
-        if (!bulletPrefixRe.test(prev) && !urlRe.test(prev) && !prev.includes('•') && !prev.includes(' | ') &&
-          !trailingDateRe.test(prev) && !bulletPrefixRe.test(line) && !isStandaloneUrl && !line.includes('•') && !line.includes(' | ') &&
-          !projDateOnlyRe.test(line) && line.length < 25 && !line.endsWith('.')) {
-          lines[lines.length - 1] = prev + ' ' + line;
           continue;
         }
         if (bulletPrefixRe.test(prev) && !bulletPrefixRe.test(line) && !isStandaloneUrl && !line.includes('•') && !line.includes(' | ')) {
@@ -1530,26 +1547,53 @@ class ResumeParser {
    * Direct Client-Side Gemini Fallback (0 Netlify Function Credits Used)
    * Connects directly from the browser to Google Gemini API
    */
+  /**
+   * Renders up to maxPages pages of a PDF to compact JPEG base64 images for scanned/image PDF Vision AI fallback
+   */
+  async renderPDFPageImages(file, maxPages = 2) {
+    if (!window.pdfjsLib || !file || !file.name.toLowerCase().endsWith('.pdf')) return [];
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const images = [];
+      const count = Math.min(pdf.numPages, maxPages);
+      for (let p = 1; p <= count; p++) {
+        const page = await pdf.getPage(p);
+        const viewport = page.getViewport({ scale: 1.25 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext('2d');
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        images.push({ mimeType: 'image/jpeg', data: canvas.toDataURL('image/jpeg', 0.82) });
+      }
+      return images;
+    } catch (e) {
+      return [];
+    }
+  }
+
   async parseDirectWithGemini(rawText, apiKey, images = []) {
     const modelUrls = [
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent'
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingZero: true },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', thinkingZero: true },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', thinkingZero: false },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent', thinkingZero: false }
     ];
 
     const systemPrompt = `You are an expert ATS Resume Parsing Engine. Extract all information from the provided raw resume into a strictly structured JSON object.
 Rules:
-1. Fix OCR and kerning errors.
-2. Extract all experiences with exact job title, company name, location, and dates.
-3. Every bullet must be a clean, complete individual statement.
-4. Categorize skills into technical, domain, tools, soft.
-5. Extract projects, education, and certifications.
-Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object with technical, domain, tools, soft arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, tech, bullets), education (array with degree, school, location, year), certifications (array with name, issuer, year).`;
+1. Fix OCR, kerning, and line-wrapping errors.
+2. STRICT GROUNDING: Extract ONLY facts, metrics, job titles, companies, skills, projects, certifications, and education explicitly stated in the resume. NEVER invent or hallucinate information.
+3. Extract all experiences with exact job title, company name, location, and dates.
+4. Every bullet must be a clean, complete individual statement.
+5. Group explicitly stated skills into clean domain-accurate category arrays without inventing tools.
+6. Extract projects, education (including degrees, PUC/12th, high school, CGPA/percentage), and certifications.
+Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object of category arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, tech, bullets), education (array with degree, institution, location, year), certifications (array of strings or {name, issuer, year}).`;
 
     const parts = [
       { text: systemPrompt },
-      { text: `Resume content to parse:\n\n${rawText}` }
+      { text: `Resume content to parse:\n\n${rawText || ''}` }
     ];
 
     if (Array.isArray(images) && images.length > 0) {
@@ -1565,22 +1609,15 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       }
     }
 
-    const payload = {
-      contents: [{ role: 'user', parts: parts }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.1,
-        maxOutputTokens: 8192
-      }
-    };
-
     let resp = null;
     let lastErrMsg = '';
-    for (const baseUrl of modelUrls) {
-      const r = await fetch(`${baseUrl}?key=${encodeURIComponent(apiKey)}`, {
+    for (const modelObj of modelUrls) {
+      const genConfig = { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 8192 };
+      if (modelObj.thinkingZero) genConfig.thinkingConfig = { thinkingBudget: 0 };
+      const r = await fetch(`${modelObj.url}?key=${encodeURIComponent(apiKey)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: genConfig })
       });
       if (r.ok) {
         resp = r;
@@ -1588,7 +1625,7 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       }
       const errBody = await r.json().catch(() => ({}));
       lastErrMsg = errBody?.error?.message || `HTTP ${r.status}`;
-      if (r.status !== 404 && r.status !== 400) break;
+      if (r.status === 401 || r.status === 403 || r.status === 429) break;
     }
 
     // Dynamic ListModels fallback if hardcoded model names rotate
@@ -1609,10 +1646,12 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
           avail.sort((a, b) => (b.name.includes('flash') ? 1 : 0) - (a.name.includes('flash') ? 1 : 0));
           for (const m of avail.slice(0, 3)) {
             const dynUrl = `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const genConfig = { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 8192 };
+            if (m.name.includes('2.5')) genConfig.thinkingConfig = { thinkingBudget: 0 };
             const r = await fetch(dynUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
+              body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: genConfig })
             });
             if (r.ok) {
               resp = r;
@@ -1633,7 +1672,6 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     try {
       parsedObj = JSON.parse(textOutput);
     } catch (e) {
-      // Strip markdown code fences if any
       const cleaned = textOutput.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
       parsedObj = JSON.parse(cleaned);
     }
@@ -1646,7 +1684,8 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
    * Automatically prioritizes direct browser call when API key is present to save Netlify credits!
    */
   async parseWithGemini(rawText, options = {}) {
-    if (!rawText || rawText.trim().length < 15) {
+    const hasImages = Array.isArray(options.images) && options.images.length > 0;
+    if ((!rawText || rawText.trim().length < 15) && !hasImages) {
       throw new Error('Resume content is too short for AI parsing.');
     }
 

@@ -735,4 +735,66 @@ test('Full Gagana Mattad Canva 2-col resume parses top banner, all 3 education d
   assert.strictEqual(pasteTest.targetTitle, 'Linux Admin, Cloud Infra, DevOps');
 });
 
+// 19. Exact Binary PDF Edge Geometry: Wide Whitespace Gutter-Spanning Tokens, U+FFFD Ligature Hyphens, & Wrapped 2-Line Project Titles
+test('Handles wide whitespace spans across column gutters, U+FFFD ligatures, and 2-line wrapped project titles', async () => {
+  const realGeometryItems = [
+    // Banner split into separate tracked chunks separated by wide space items
+    { str: 'G A G A N A', transform: [1, 0, 0, 30, 117.6, 816.6], width: 153.8 },
+    { str: ' ', transform: [1, 0, 0, 30, 271.4, 816.6], width: 26.1 },
+    { str: 'M A T T A D', transform: [1, 0, 0, 30, 291.0, 816.6], width: 150.9 },
+    { str: ' ', transform: [1, 0, 0, 30, 441.8, 816.6], width: 26.1 },
+    { str: 'S', transform: [1, 0, 0, 30, 461.4, 816.6], width: 16.5 },
+    { str: 'L I N U X', transform: [1, 0, 0, 12, 179.0, 796.8], width: 43.2 },
+    { str: ' ', transform: [1, 0, 0, 12, 222.2, 796.8], width: 10.4 },
+    { str: 'A D M I N ,', transform: [1, 0, 0, 12, 230.0, 796.8], width: 52.4 },
+    { str: ' ', transform: [1, 0, 0, 12, 282.3, 796.8], width: 10.4 },
+    { str: 'D E V O P S', transform: [1, 0, 0, 12, 401.5, 796.8], width: 57.3 },
+    // Left column CONTACT + giant w=147.4 whitespace item before right column PROFILE at similar Y
+    { str: 'C O N T A C T', transform: [1, 0, 0, 12, 50.4, 768.4], width: 70.4 },
+    { str: ' ', transform: [1, 0, 0, 12, 120.8, 768.4], width: 147.4 },
+    { str: 'P R O F I L E', transform: [1, 0, 0, 12, 231.3, 765.4], width: 61.7 },
+    { str: '+91 9148202275', transform: [1, 0, 0, 8, 72.4, 744.4], width: 60.4 },
+    { str: 'gaganasm192001@gmail.com', transform: [1, 0, 0, 8, 72.4, 722.5], width: 109.4 },
+    { str: 'linkedin.com/in/gagana-mattad-s-50891b25b', transform: [1, 0, 0, 7, 72.4, 701.6], width: 141.2 },
+    { str: 'S K I L L S', transform: [1, 0, 0, 12, 50.4, 648.7], width: 49.8 },
+    { str: 'Tools: Git\ufffdGitHub, Docker', transform: [1, 0, 0, 8, 60.2, 625.0], width: 120.0 },
+    // Right column content
+    { str: 'Enthusiastic and motivated tech fresher with strong willingness to learn.', transform: [1, 0, 0, 8, 231.3, 746.6], width: 320.0 },
+    { str: 'E X P E R I E N C E', transform: [1, 0, 0, 12, 234.2, 696.7], width: 93.0 },
+    { str: 'Junior Process Engineer', transform: [1, 0, 0, 11, 234.2, 679.5], width: 121.0 },
+    { str: 'Radiall', transform: [1, 0, 0, 8, 234.2, 666.7], width: 24.0 },
+    { str: ' ', transform: [1, 0, 0, 8, 258.2, 666.7], width: 317.6 },
+    { str: 'NOV 2024 - JUL 2025', transform: [1, 0, 0, 8, 470.0, 668.7], width: 76.3 },
+    { str: 'Led standardization across assembly lines.', transform: [1, 0, 0, 8.5, 239.1, 650.0], width: 280.0 },
+    { str: 'P R O J E C T S', transform: [1, 0, 0, 11, 234.2, 610.0], width: 85.0 },
+    { str: 'Deploying a Static Website on AWS S3 with CloudFront (APR-2025)', transform: [1, 0, 0, 9, 234.2, 595.0], width: 310.0 },
+    { str: 'managing permissions using IAM roles and policies.', transform: [1, 0, 0, 8.5, 239.1, 580.0], width: 280.0 },
+    { str: 'Launching a Scalable Web Server on AWS EC2 with Auto Scaling and Load', transform: [1, 0, 0, 9, 234.2, 560.0], width: 315.0 },
+    { str: 'Balancer (May-2025)', transform: [1, 0, 0, 9, 234.2, 548.0], width: 110.0 },
+    { str: 'This project involved deploying a basic web app on Amazon EC2.', transform: [1, 0, 0, 8.5, 239.1, 534.0], width: 290.0 }
+  ];
+
+  ctx.window.pdfjsLib = {
+    GlobalWorkerOptions: {},
+    getDocument: () => ({
+      promise: Promise.resolve({
+        numPages: 1,
+        getPage: async () => ({
+          getTextContent: async () => ({ items: realGeometryItems })
+        })
+      })
+    })
+  };
+
+  const extracted = await parser.extractTextFromFile({ name: 'real_geometry.pdf', arrayBuffer: async () => new ArrayBuffer(8) });
+  assert.ok(!extracted.includes('C O N T A C T  P R O F I L E') && !extracted.includes('CONTACTPROFILE'), 'Giant whitespace item must never join left CONTACT and right PROFILE');
+  const parsed = parser.parseText(extracted);
+  assert.strictEqual(parsed.name, 'GAGANA MATTAD S');
+  assert.strictEqual(parsed.targetTitle, 'Linux Admin, DevOps');
+  assert.ok(parsed.skills['Tools'].includes('Git-GitHub'), 'U+FFFD ligature hyphen between letters should repair cleanly');
+  assert.strictEqual(parsed.projects.length, 2, `Expected 2 distinct projects, got ${parsed.projects.length}`);
+  assert.strictEqual(parsed.projects[1].name, 'Launching a Scalable Web Server on AWS EC2 with Auto Scaling and Load Balancer');
+  assert.strictEqual(parsed.projects[1].role, 'May-2025');
+});
+
 runAll();

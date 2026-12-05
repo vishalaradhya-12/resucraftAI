@@ -18,18 +18,15 @@ const CORS_HEADERS = {
 const SYSTEM_INSTRUCTION = `You are an expert ATS Resume Parsing Engine. Your job is to extract all information from the provided raw resume into a strictly structured, clean JSON object.
 
 Follow these critical extraction rules:
-1. Fix OCR, kerning, and line-wrapping errors (e.g. "Mar 202 3" -> "Mar 2023", "Pharmacolog y" -> "Pharmacology", "completenes s" -> "completeness").
-2. Experience: Extract every job with exact job title, company name, location, and dates (e.g. "Nov 2023 - Present").
-3. Bullets: Each bullet must be an individual, complete, clean accomplishment statement. Do NOT combine multiple bullets into one. Do NOT split a single sentence across bullets. Never include repeated job titles inside bullet text.
-4. Skills: Accurately categorize all skills into:
-   - technical: programming languages, algorithms, data engineering, libraries
-   - domain: business domains (e.g. Inventory Analytics, Pharmacovigilance, Supply Chain)
-   - tools: software, platforms, cloud tools (e.g. Power BI, Snowflake, Argus Safety)
-   - soft: leadership, collaboration, problem-solving
-5. Projects: Extract notable personal, academic, or key projects with name, role, tech stack, and accomplishment bullets.
-6. Education: Extract degrees, institutions, locations, and graduation years.
-7. Certifications: Extract certification names, issuing bodies, and dates.
-8. Output ONLY the JSON matching this exact schema:
+1. Fix OCR, kerning, and line-wrapping errors (e.g. "Mar 202 3" -> "Mar 2023", "Pharmacolog y" -> "Pharmacology", "completenes s" -> "completeness", "G A G A N A" -> "GAGANA").
+2. STRICT GROUNDING: Extract ONLY facts, job titles, employers, metrics, skills, projects, certifications, and education explicitly present in the resume. NEVER invent or infer missing employers, degrees, skills, or numbers.
+3. Experience: Extract every job with exact job title, company name, location, and dates (e.g. "Nov 2023 - Present").
+4. Bullets: Each bullet must be an individual, complete, clean accomplishment statement. Do NOT combine multiple bullets into one. Do NOT split a single sentence across bullets. Never include repeated job titles inside bullet text.
+5. Skills: Group explicitly stated skills accurately into clean category arrays (preserving domain categories like Clinical, Pharmacovigilance, Finance, Cloud, Linux, DevOps, Languages, Programming, Tools, Soft Skills — do NOT invent tech terms for non-tech resumes).
+6. Projects: Extract notable personal, academic, or key projects with exact project name, date/role, tech stack, and accomplishment bullets.
+7. Education: Extract degrees/certifications/schooling (including Engineering, PUC/12th, High School/10th, CGPA/percentage), institutions, locations, and graduation years.
+8. Certifications: Extract certification names, issuing bodies, courses, and training summaries without breaking multi-line sentences into fragments.
+9. Output ONLY the raw JSON object matching this exact schema:
 {
   "name": "Candidate Full Name",
   "targetTitle": "Current or Target Professional Title",
@@ -157,64 +154,48 @@ exports.handler = async function(event, context) {
       }
     }
 
-    // Candidate models to try in order of preference (v1 stable, v1beta aliases)
+    // Fast Flash models first (skip upfront ListModels latency; disable Gemini 2.5 thinking latency for fast <2.5s extraction)
     const candidateEndpoints = [
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent'
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingZero: true },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', thinkingZero: true },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', thinkingZero: false },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent', thinkingZero: false }
     ];
-
-    // Dynamically discover available models if needed
-    try {
-      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`);
-      if (listRes.ok) {
-        const listData = await listRes.json();
-        const dynModels = (listData.models || [])
-          .filter(m => {
-            const name = (m.name || '').toLowerCase();
-            const methods = m.supportedGenerationMethods || [];
-            return methods.includes('generateContent') &&
-              name.includes('gemini') &&
-              !/-(tts|image|audio|robotics|computer-use|live)/.test(name) &&
-              !name.includes('embedding') &&
-              !name.includes('aqa');
-          })
-          .sort((a, b) => (b.name.includes('flash') ? 1 : 0) - (a.name.includes('flash') ? 1 : 0))
-          .slice(0, 3)
-          .map(m => `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent`);
-        for (const u of dynModels) {
-          if (!candidateEndpoints.includes(u)) candidateEndpoints.push(u);
-        }
-      }
-    } catch (e) {}
 
     let response = null;
     let lastErrMsg = '';
-    let usedModel = 'gemini-1.5-flash';
+    let usedModel = 'gemini-2.5-flash';
 
-    for (const endpoint of candidateEndpoints) {
-      const geminiUrl = `${endpoint}?key=${encodeURIComponent(apiKey.trim())}`;
+    const tryEndpoint = async (endpointObj) => {
+      const geminiUrl = `${endpointObj.url}?key=${encodeURIComponent(apiKey.trim())}`;
+      const genConfig = {
+        temperature: 0.1,
+        maxOutputTokens: 8192,
+        responseMimeType: 'application/json'
+      };
+      if (endpointObj.thinkingZero) {
+        genConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+      const fetchOpts = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: genConfig
+        })
+      };
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        fetchOpts.signal = AbortSignal.timeout(7500);
+      }
+      return fetch(geminiUrl, fetchOpts);
+    };
+
+    for (const endpointObj of candidateEndpoints) {
       try {
-        const res = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            contents: [
-              { parts }
-            ],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json'
-            }
-          })
-        });
-
+        const res = await tryEndpoint(endpointObj);
         if (res.ok) {
           response = res;
-          const match = endpoint.match(/models\/([^:]+)/);
+          const match = endpointObj.url.match(/models\/([^:]+)/);
           if (match) usedModel = match[1];
           break;
         }
@@ -230,8 +211,8 @@ exports.handler = async function(event, context) {
 
         lastErrMsg = errMsg;
 
-        // If it's not a 404/not found error (e.g. invalid key 400/403 or quota 429), don't keep trying models
-        if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 429) {
+        // If invalid key / unauthorized / rate limit, return immediately without retrying remaining models
+        if (res.status === 401 || res.status === 403 || res.status === 429) {
           return {
             statusCode: res.status,
             headers: CORS_HEADERS,
@@ -245,6 +226,36 @@ exports.handler = async function(event, context) {
       } catch (networkErr) {
         lastErrMsg = networkErr.message;
       }
+    }
+
+    // Dynamic ListModels fallback ONLY if all hardcoded candidate models failed
+    if (!response) {
+      try {
+        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`);
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const dynModels = (listData.models || [])
+            .filter(m => {
+              const name = (m.name || '').toLowerCase();
+              const methods = m.supportedGenerationMethods || [];
+              return methods.includes('generateContent') &&
+                name.includes('gemini') &&
+                !/-(tts|image|audio|robotics|computer-use|live)/.test(name) &&
+                !name.includes('embedding') &&
+                !name.includes('aqa');
+            })
+            .slice(0, 2)
+            .map(m => ({ url: `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent`, thinkingZero: m.name.includes('2.5') }));
+          for (const dynObj of dynModels) {
+            const res = await tryEndpoint(dynObj);
+            if (res.ok) {
+              response = res;
+              usedModel = dynObj.url.match(/models\/([^:]+)/)?.[1] || usedModel;
+              break;
+            }
+          }
+        }
+      } catch (e) {}
     }
 
     if (!response || !response.ok) {
@@ -279,16 +290,21 @@ exports.handler = async function(event, context) {
     try {
       parsedResume = JSON.parse(outputText);
     } catch (parseErr) {
-      return {
-        statusCode: 500,
-        headers: CORS_HEADERS,
-        body: JSON.stringify({
-          success: false,
-          error: 'JSON_PARSE_ERROR',
-          message: 'Failed to parse Gemini output as structured JSON.',
-          raw: outputText
-        })
-      };
+      try {
+        const cleanedJson = outputText.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+        parsedResume = JSON.parse(cleanedJson);
+      } catch (e2) {
+        return {
+          statusCode: 500,
+          headers: CORS_HEADERS,
+          body: JSON.stringify({
+            success: false,
+            error: 'JSON_PARSE_ERROR',
+            message: 'Failed to parse Gemini output as structured JSON.',
+            raw: outputText
+          })
+        };
+      }
     }
 
     // Return successfully extracted structured resume

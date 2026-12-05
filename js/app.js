@@ -556,8 +556,44 @@ class ResuCraftApp {
       this.renderResumePreview();
     };
 
+    const tryAutoAiRefine = async (rawText, localParsed, file = null, seq = 0) => {
+      if (!window.resumeParser || typeof window.resumeParser.parseWithGemini !== 'function') return;
+      try {
+        let images = [];
+        if (file && file.name && file.name.toLowerCase().endsWith('.pdf') && (!rawText || rawText.trim().length < 220)) {
+          images = await window.resumeParser.renderPDFPageImages(file, 2);
+        }
+        const aiParsed = await window.resumeParser.parseWithGemini(rawText || '', { images });
+        if (!aiParsed || seq !== this._scannerParseSeq || this._userEditedResume || !this.hasUserLoadedResume) return;
+
+        // Guard & preserve verified contact links / non-empty local sections so AI never drops PDF annotations or URLs
+        const merged = { ...aiParsed };
+        for (const k of ['email', 'phone', 'linkedin', 'github', 'portfolio', 'location', 'summary']) {
+          if (!merged[k] && localParsed[k]) merged[k] = localParsed[k];
+        }
+        if ((!merged.experience || merged.experience.length === 0) && localParsed.experience?.length) merged.experience = localParsed.experience;
+        if ((!merged.education || merged.education.length === 0) && localParsed.education?.length) merged.education = localParsed.education;
+        if ((!merged.projects || merged.projects.length === 0) && localParsed.projects?.length) merged.projects = localParsed.projects;
+        if ((!merged.certifications || merged.certifications.length === 0) && localParsed.certifications?.length) merged.certifications = localParsed.certifications;
+        const aiSkillCount = merged.skills ? Object.values(merged.skills).reduce((s, l) => s + (Array.isArray(l) ? l.length : 0), 0) : 0;
+        if (aiSkillCount === 0 && localParsed.skills) merged.skills = localParsed.skills;
+
+        const aiHasBody = (merged.experience?.length || 0) > 0 || (merged.education?.length || 0) > 0 || aiSkillCount > 0;
+        if (aiHasBody && merged.name && merged.name !== 'Candidate') {
+          applyParsedToScanner(merged, 'Gemini AI Verified');
+        }
+      } catch (e) {
+        // Silent graceful fallback: local geometric parse is already active and accurate
+        const srlBadge = document.getElementById('srl-pill-ai-badge');
+        if (srlBadge && seq === this._scannerParseSeq) srlBadge.innerText = 'Ready to Match';
+      }
+    };
+
     const handleScannerFile = async (file) => {
       if (!file) return;
+      const seq = (this._scannerParseSeq = (this._scannerParseSeq || 0) + 1);
+      this._userEditedResume = false;
+      this._lastUploadedFile = file;
       if (scannerDropStatus) {
         scannerDropStatus.style.display = 'block';
         scannerDropStatus.innerText = `Reading ${file.name}...`;
@@ -566,9 +602,11 @@ class ResuCraftApp {
         const rawText = await window.resumeParser.extractTextFromFile(file);
         this._lastExtractedRawText = rawText;
         const parsed = window.resumeParser.parseText(rawText);
-        applyParsedToScanner(parsed, 'Ready to Match');
+        applyParsedToScanner(parsed, 'Instant Scan');
         if (scannerDropStatus) scannerDropStatus.innerText = '';
         this.showToast(`Loaded ${parsed.name || file.name}. Click "Evaluate & Tailor Resume" to continue.`, 'success');
+        // Upgrade asynchronously with Gemini Flash semantic parser when available (handles arbitrary visual layouts)
+        tryAutoAiRefine(rawText, parsed, file, seq);
       } catch (err) {
         if (scannerDropStatus) scannerDropStatus.innerText = err.message || 'Could not read file.';
         this.showToast(err.message || 'Failed to parse file', 'error');
@@ -607,19 +645,24 @@ class ResuCraftApp {
       scannerParsePasteBtn.addEventListener('click', () => {
         const txt = scannerPasteTextarea.value.trim();
         if (txt.length < 20) {
-          this.showToast('Please paste your resume text first.', 'error');
+          this.showToast('Please paste your resume text first (minimum 20 characters).', 'error');
           return;
         }
+        const seq = (this._scannerParseSeq = (this._scannerParseSeq || 0) + 1);
+        this._userEditedResume = false;
+        this._lastUploadedFile = null;
         this._lastExtractedRawText = txt;
         const parsed = window.resumeParser.parseText(txt);
-        applyParsedToScanner(parsed, 'Parsed Text');
+        applyParsedToScanner(parsed, 'Instant Scan');
         this.showToast(`Loaded ${parsed.name || 'your resume'}.`, 'success');
+        tryAutoAiRefine(txt, parsed, null, seq);
       });
     }
 
     // Replace Resume in Box 1
     if (replaceResumeBtn && dropzoneBox && loadedBox) {
       replaceResumeBtn.addEventListener('click', () => {
+        this._scannerParseSeq = (this._scannerParseSeq || 0) + 1;
         loadedBox.style.display = 'none';
         dropzoneBox.style.display = 'flex';
         this.hasUserLoadedResume = false;
@@ -1608,8 +1651,13 @@ class ResuCraftApp {
       }
 
       try {
+        let images = [];
+        if (this._lastUploadedFile && this._lastUploadedFile.name && this._lastUploadedFile.name.toLowerCase().endsWith('.pdf') && (!textToParse || textToParse.trim().length < 220)) {
+          images = await window.resumeParser.renderPDFPageImages(this._lastUploadedFile, 2);
+        }
         const geminiParsed = await window.resumeParser.parseWithGemini(textToParse, {
-          apiKey: customKey || (userKeyInput ? userKeyInput.value.trim() : '')
+          apiKey: customKey || (userKeyInput ? userKeyInput.value.trim() : ''),
+          images
         });
 
         if (aiKeyBox) aiKeyBox.style.display = 'none';
@@ -1696,21 +1744,7 @@ class ResuCraftApp {
       });
     }
 
-    // Parse button for pasted text in Box 1
-    const parsePastedBtn = document.getElementById('btn-parse-pasted-resume');
-    if (parsePastedBtn) {
-      parsePastedBtn.addEventListener('click', () => {
-        const text = pasteTextarea ? pasteTextarea.value.trim() : '';
-        if (!text || text.length < 20) {
-          alert('Please paste your resume text first (minimum 20 characters).');
-          return;
-        }
-        lastExtractedRawText = text;
-        const parsed = window.resumeParser.parseText(text);
-        showParsedPreview(parsed);
-        runAiDeepParse();
-      });
-    }
+    // Scanner paste extraction is unified in the Box 1 controller above (no duplicate modal textarea listener)
 
     // File Dropzone Handling
     if (browseBtn && fileInput) {
