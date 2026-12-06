@@ -929,4 +929,89 @@ test('Normalizes Gemini skill labels, dedupes education locations, compacts long
   assert.ok(html.includes('<strong class="phrase-bold">20% improvement in communication efficiency</strong> over the FedAvg baseline'), 'Outcome bolding must stop before trailing clause prepositions');
 });
 
+// 23. Recursive X-Y Cut Handles Hybrid Top/2-Col/Bottom Band & Inline Project Link Annotations
+test('Recursive X-Y Cut segments hybrid top banner + 2-col body + full-width bottom band and recovers project links', async () => {
+  const hybridItems = [
+    // Top full-width banner
+    { str: 'PRIYA NAIR', transform: [1, 0, 0, 18, 220, 770], width: 120 },
+    { str: 'priya@eng.io | +91 9876543210', transform: [1, 0, 0, 10, 180, 754], width: 200 },
+    // Left column (x: 40..175, y: 500..700)
+    { str: 'SKILLS', transform: [1, 0, 0, 11, 40, 700], width: 55 },
+    { str: 'Core: Rust, Go, C++', transform: [1, 0, 0, 10, 40, 682], width: 110 },
+    { str: 'Systems: Linux, eBPF', transform: [1, 0, 0, 10, 40, 666], width: 115 },
+    { str: 'Cloud: AWS, Docker', transform: [1, 0, 0, 10, 40, 650], width: 110 },
+    // Right column (x: 230..550, y: 650..700)
+    { str: 'EXPERIENCE', transform: [1, 0, 0, 11, 230, 700], width: 85 },
+    { str: 'Systems Engineer', transform: [1, 0, 0, 10, 230, 682], width: 120 },
+    { str: 'CloudScale Systems', transform: [1, 0, 0, 10, 230, 666], width: 130 },
+    { str: '• Built zero-copy packet forwarder reducing tail latency by 35%.', transform: [1, 0, 0, 10, 230, 650], width: 300 },
+    // Full-width bottom band spanning across gutter gx (~200)
+    { str: 'PROJECTS', transform: [1, 0, 0, 11, 40, 580], width: 80 },
+    { str: '• Distributed Telemetry Engine — Designed high-throughput Rust collector across multi-node clusters.', transform: [1, 0, 0, 10, 40, 560], width: 490 }
+  ];
+  const hybridAnnots = [
+    { subtype: 'Link', url: 'https://github.com/priyanair/telemetry-engine', rect: [40, 555, 220, 568] }
+  ];
+
+  ctx.window.pdfjsLib = {
+    GlobalWorkerOptions: {},
+    getDocument: () => ({
+      promise: Promise.resolve({
+        numPages: 1,
+        getPage: async () => ({
+          getViewport: () => ({ height: 792 }),
+          getTextContent: async () => ({ items: hybridItems }),
+          getAnnotations: async () => hybridAnnots
+        })
+      })
+    })
+  };
+
+  const extracted = await parser.extractTextFromFile({ name: 'hybrid.pdf', arrayBuffer: async () => new ArrayBuffer(8) });
+  assert.ok(extracted.indexOf('SKILLS') < extracted.indexOf('EXPERIENCE'), 'Left column precedes right column');
+  assert.ok(extracted.indexOf('EXPERIENCE') < extracted.indexOf('PROJECTS'), 'Full-width bottom PROJECTS renders after 2-column middle body');
+  assert.ok(extracted.includes('https://github.com/priyanair/telemetry-engine'), 'Inline project PDF annotation URL must be recovered');
+});
+
+// 24. Unconditional Domain-Agnostic JD Extractor & Non-Biased Tailoring (Mechanical CAD & Pharma)
+test('Domain-agnostic JD engine extracts non-analytics skills even alongside SQL/Git and tailors neutrally', () => {
+  const mechJd = `Requirements:
+  - Hands-on experience with SOLIDWORKS, AutoCAD, GD&T, and Finite Element Analysis (FEA).
+  - Familiarity with ISO 9001 quality standards, SQL, Git, and Agile workflows.`;
+  const kwResult = engine.extractJDKeywords(mechJd);
+  const termsLower = kwResult.keywords.map(k => k.term.toLowerCase());
+  assert.ok(termsLower.some(t => t.includes('solidworks')), `Expected SOLIDWORKS extracted dynamically: ${JSON.stringify(termsLower)}`);
+  assert.ok(termsLower.some(t => t.includes('autocad')), `Expected AutoCAD extracted dynamically: ${JSON.stringify(termsLower)}`);
+  assert.ok(termsLower.some(t => t.includes('gd&t') || t.includes('iso 9001') || t.includes('finite element')), 'Mechanical engineering terms must be captured even when SQL/Git match ontology');
+
+  const mechResume = {
+    name: 'ROHAN KULKARNI',
+    skills: { 'CAD & Simulation': ['AutoCAD'] },
+    experience: [{ title: 'Mechanical Design Engineer', company: 'Tata Motors', bullets: ['Designed chassis brackets with 15% weight reduction.'] }]
+  };
+  const evalRes = engine.evaluateATS(mechResume, mechJd);
+  engine.autoTailorResume(mechResume, evalRes.missingKeywords, mechJd);
+  assert.ok(!mechResume.skills['Data Governance & Quality'], 'Must never invent Data Governance & Quality category on Mechanical resume');
+
+  const pharmaJd = 'Requirements: Experience in Pharmaceutical Manufacturing, GMP Compliance, Clinical Trials, and Regulatory Affairs.';
+  const pharmaKw = engine.extractJDKeywords(pharmaJd).keywords.map(k => k.term.toLowerCase());
+  assert.ok(pharmaKw.some(t => t.includes('pharmaceutical') || t.includes('clinical trials') || t.includes('gmp')), `Real industry domain terms must never be blacklisted: ${JSON.stringify(pharmaKw)}`);
+});
+
+// 25. Cloud Neutrality & Reconcile Fallback Link Preservation
+test('AWS keyword neutrality never injects Redshift and reconcileWithFallback preserves project URLs', () => {
+  const cloudJd = 'Required: AWS, Amazon S3, Docker, Kubernetes, Terraform.';
+  const kwTerms = engine.extractJDKeywords(cloudJd).keywords.map(k => k.term);
+  assert.ok(kwTerms.includes('AWS'), `Expected clean "AWS" label, got: ${JSON.stringify(kwTerms)}`);
+  assert.ok(!kwTerms.some(t => /Redshift/i.test(t)), 'AWS + S3 JD must never inject unmentioned Redshift');
+
+  const merged = parser.reconcileWithFallback(
+    { name: 'Sid', email: '', projects: [{ name: 'Telco Customer Churn Analysis', link: '', tech: 'Python', bullets: ['Built model.'] }], skills: { 'Technical Skills': ['Python'] } },
+    { name: 'Sid', email: 'sid@example.com', linkedin: 'linkedin.com/in/sid', projects: [{ name: 'Telco Customer Churn Analysis', link: 'https://github.com/sid/churn', bullets: [] }], education: [{ degree: 'B.Tech', institution: 'NIT Raipur', year: '2024' }] }
+  );
+  assert.strictEqual(merged.email, 'sid@example.com');
+  assert.strictEqual(merged.projects[0].link, 'https://github.com/sid/churn', 'Missing AI project URL must be recovered from local parse');
+  assert.strictEqual(merged.education.length, 1, 'Missing AI education section must fall back cleanly');
+});
+
 runAll();

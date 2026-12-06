@@ -558,33 +558,27 @@ class ResuCraftApp {
 
     const tryAutoAiRefine = async (rawText, localParsed, file = null, seq = 0) => {
       if (!window.resumeParser || typeof window.resumeParser.parseWithGemini !== 'function') return;
+      const srlBadge = document.getElementById('srl-pill-ai-badge');
+      if (srlBadge && seq === this._scannerParseSeq) srlBadge.innerText = 'AI Verifying Layout...';
       try {
-        let images = [];
-        if (file && file.name && file.name.toLowerCase().endsWith('.pdf') && (!rawText || rawText.trim().length < 220)) {
-          images = await window.resumeParser.renderPDFPageImages(file, 2);
-        }
+        const images = (file && typeof window.resumeParser.extractVisualParts === 'function')
+          ? await window.resumeParser.extractVisualParts(file)
+          : [];
+        if ((!rawText || rawText.trim().length < 20) && images.length === 0) return;
+
         const aiParsed = await window.resumeParser.parseWithGemini(rawText || '', { images });
         if (!aiParsed || seq !== this._scannerParseSeq || this._userEditedResume || !this.hasUserLoadedResume) return;
 
-        // Guard & preserve verified contact links / non-empty local sections so AI never drops PDF annotations or URLs
-        const merged = { ...aiParsed };
-        for (const k of ['email', 'phone', 'linkedin', 'github', 'portfolio', 'location', 'summary']) {
-          if (!merged[k] && localParsed[k]) merged[k] = localParsed[k];
-        }
-        if ((!merged.experience || merged.experience.length === 0) && localParsed.experience?.length) merged.experience = localParsed.experience;
-        if ((!merged.education || merged.education.length === 0) && localParsed.education?.length) merged.education = localParsed.education;
-        if ((!merged.projects || merged.projects.length === 0) && localParsed.projects?.length) merged.projects = localParsed.projects;
-        if ((!merged.certifications || merged.certifications.length === 0) && localParsed.certifications?.length) merged.certifications = localParsed.certifications;
+        const merged = typeof window.resumeParser.reconcileWithFallback === 'function'
+          ? window.resumeParser.reconcileWithFallback(aiParsed, localParsed)
+          : aiParsed;
         const aiSkillCount = merged.skills ? Object.values(merged.skills).reduce((s, l) => s + (Array.isArray(l) ? l.length : 0), 0) : 0;
-        if (aiSkillCount === 0 && localParsed.skills) merged.skills = localParsed.skills;
-
         const aiHasBody = (merged.experience?.length || 0) > 0 || (merged.education?.length || 0) > 0 || aiSkillCount > 0;
         if (aiHasBody && merged.name && merged.name !== 'Candidate') {
           applyParsedToScanner(merged, 'Gemini AI Verified');
         }
       } catch (e) {
-        // Silent graceful fallback: local geometric parse is already active and accurate
-        const srlBadge = document.getElementById('srl-pill-ai-badge');
+        // Graceful fallback: recursive X-Y cut local parse remains active
         if (srlBadge && seq === this._scannerParseSeq) srlBadge.innerText = 'Ready to Match';
       }
     };
@@ -594,18 +588,28 @@ class ResuCraftApp {
       const seq = (this._scannerParseSeq = (this._scannerParseSeq || 0) + 1);
       this._userEditedResume = false;
       this._lastUploadedFile = file;
+      const isImageResume = /\.(?:png|jpe?g|webp)$/i.test(file.name || '');
       if (scannerDropStatus) {
         scannerDropStatus.style.display = 'block';
-        scannerDropStatus.innerText = `Reading ${file.name}...`;
+        scannerDropStatus.innerText = isImageResume ? `Reading image ${file.name} with Gemini Vision...` : `Reading ${file.name}...`;
       }
       try {
         const rawText = await window.resumeParser.extractTextFromFile(file);
         this._lastExtractedRawText = rawText;
+        if (isImageResume) {
+          const images = await window.resumeParser.extractVisualParts(file);
+          const aiParsed = await window.resumeParser.parseWithGemini('', { images });
+          if (seq !== this._scannerParseSeq) return;
+          applyParsedToScanner(aiParsed, 'Gemini Vision Verified');
+          if (scannerDropStatus) scannerDropStatus.innerText = '';
+          this.showToast(`Loaded ${aiParsed.name || file.name}. Click "Evaluate & Tailor Resume" to continue.`, 'success');
+          return;
+        }
         const parsed = window.resumeParser.parseText(rawText);
         applyParsedToScanner(parsed, 'Instant Scan');
         if (scannerDropStatus) scannerDropStatus.innerText = '';
         this.showToast(`Loaded ${parsed.name || file.name}. Click "Evaluate & Tailor Resume" to continue.`, 'success');
-        // Upgrade asynchronously with Gemini Flash semantic parser when available (handles arbitrary visual layouts)
+        // Upgrade asynchronously with Multimodal Gemini Flash (vision + X-Y cut text + PDF links)
         tryAutoAiRefine(rawText, parsed, file, seq);
       } catch (err) {
         if (scannerDropStatus) scannerDropStatus.innerText = err.message || 'Could not read file.';
@@ -1616,7 +1620,8 @@ class ResuCraftApp {
 
     const runAiDeepParse = async (customKey = '') => {
       const textToParse = lastExtractedRawText || this._lastExtractedRawText || (pasteTextarea ? pasteTextarea.value.trim() : '');
-      if (!textToParse || textToParse.length < 20) {
+      const hasVisualFile = Boolean(this._lastUploadedFile && this._lastUploadedFile.name && /\.(?:pdf|png|jpe?g|webp)$/i.test(this._lastUploadedFile.name));
+      if ((!textToParse || textToParse.length < 20) && !hasVisualFile) {
         const msg = 'Please upload a resume file or paste resume text first.';
         if (aiStatus) {
           aiStatus.style.display = 'block';
@@ -1651,14 +1656,17 @@ class ResuCraftApp {
       }
 
       try {
-        let images = [];
-        if (this._lastUploadedFile && this._lastUploadedFile.name && this._lastUploadedFile.name.toLowerCase().endsWith('.pdf') && (!textToParse || textToParse.trim().length < 220)) {
-          images = await window.resumeParser.renderPDFPageImages(this._lastUploadedFile, 2);
-        }
-        const geminiParsed = await window.resumeParser.parseWithGemini(textToParse, {
+        const images = (hasVisualFile && typeof window.resumeParser.extractVisualParts === 'function')
+          ? await window.resumeParser.extractVisualParts(this._lastUploadedFile)
+          : [];
+        const rawGeminiParsed = await window.resumeParser.parseWithGemini(textToParse || '', {
           apiKey: customKey || (userKeyInput ? userKeyInput.value.trim() : ''),
           images
         });
+        const localFallback = textToParse && textToParse.length >= 20 ? window.resumeParser.parseText(textToParse) : null;
+        const geminiParsed = (localFallback && typeof window.resumeParser.reconcileWithFallback === 'function')
+          ? window.resumeParser.reconcileWithFallback(rawGeminiParsed, localFallback)
+          : rawGeminiParsed;
 
         if (aiKeyBox) aiKeyBox.style.display = 'none';
         showParsedPreview(geminiParsed, true);

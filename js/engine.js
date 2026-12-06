@@ -157,29 +157,45 @@ const CANONICAL_SKILL_ONTOLOGY = [
   },
   {
     id: "excel_advanced",
-    canonical: "Advanced Excel (Pivot Tables)",
-    category: "Data Visualization Tools",
+    canonical: "Excel",
+    category: "Tools & Platforms",
     skillType: "tool",
-    aliases: ["excel", "advanced excel", "pivot tables", "vlookup", "xlookup", "index match"],
-    experienceTemplate: "Built robust financial and inventory models in Advanced Excel using dynamic pivot tables and statistical functions, accelerating operational review turnarounds."
+    aliases: ["excel", "ms excel", "microsoft excel", "advanced excel", "pivot tables", "vlookup", "xlookup", "index match"],
+    experienceTemplate: "Built dynamic analytical models and automated reporting workflows in Excel, accelerating operational review turnarounds."
   },
 
-  // --- Cloud & Data Warehouses ---
+  // --- Cloud & Infrastructure ---
   {
     id: "aws_cloud",
-    canonical: "AWS (Redshift, S3)",
+    canonical: "AWS",
+    category: "Cloud & Infrastructure",
+    skillType: "platform",
+    aliases: ["aws", "amazon web services"],
+    experienceTemplate: "Managed cloud workloads and scalable data infrastructure on AWS, optimizing execution speed and storage efficiency."
+  },
+  {
+    id: "amazon_s3",
+    canonical: "Amazon S3",
+    category: "Cloud & Infrastructure",
+    skillType: "platform",
+    aliases: ["s3", "amazon s3", "aws s3"],
+    experienceTemplate: "Configured Amazon S3 storage buckets, lifecycle policies, and secure IAM permissions across cloud workloads."
+  },
+  {
+    id: "amazon_redshift",
+    canonical: "Amazon Redshift",
     category: "Data Infrastructure and Engineering",
     skillType: "platform",
-    aliases: ["aws", "amazon web services", "redshift", "aws redshift", "s3", "amazon s3"],
-    experienceTemplate: "Managed analytical data pipelines on AWS (Redshift and S3), optimizing query execution speed and reducing cloud data storage costs."
+    aliases: ["redshift", "aws redshift", "amazon redshift"],
+    experienceTemplate: "Optimized analytical schemas and query workloads in Amazon Redshift, reducing reporting latency across datasets."
   },
   {
     id: "azure_data",
-    canonical: "Azure Data Platforms",
-    category: "Data Infrastructure and Engineering",
+    canonical: "Microsoft Azure",
+    category: "Cloud & Infrastructure",
     skillType: "platform",
-    aliases: ["azure", "azure data lake", "azure sql", "adls", "synapse"],
-    experienceTemplate: "Integrated transactional data lakes on Microsoft Azure, orchestrating reliable data flow into executive reporting systems."
+    aliases: ["azure", "microsoft azure", "azure data lake", "azure sql", "adls", "synapse"],
+    experienceTemplate: "Integrated cloud data pipelines and services on Microsoft Azure, orchestrating reliable reporting workflows."
   },
   {
     id: "snowflake_bigquery",
@@ -190,14 +206,54 @@ const CANONICAL_SKILL_ONTOLOGY = [
     experienceTemplate: "Structured high-performance analytical data marts in cloud data warehouses, reducing analytics query latency by 45%."
   },
 
-  // --- Machine Learning & Advanced Analytics ---
+  // --- Machine Learning & Data Science ---
   {
     id: "predictive_modeling",
-    canonical: "Predictive Modeling & ML",
+    canonical: "Predictive Modeling",
     category: "Analytics & ML Skills",
     skillType: "methodology",
-    aliases: ["predictive modeling", "scikit-learn", "xgboost", "machine learning", "statistical modeling", "ml models"],
-    experienceTemplate: "Trained predictive machine learning models in scikit-learn and XGBoost to forecast demand trends and route disruptions, boosting forecast precision by 15%."
+    aliases: ["predictive modeling", "statistical modeling", "ml models"],
+    experienceTemplate: "Built predictive and statistical models to forecast operational trends and key drivers, boosting forecast precision by 15%."
+  },
+  {
+    id: "machine_learning",
+    canonical: "Machine Learning",
+    category: "Technical Skills",
+    skillType: "methodology",
+    aliases: ["machine learning"],
+    experienceTemplate: "Applied supervised and unsupervised Machine Learning algorithms across real-world datasets with rigorous cross-validation."
+  },
+  {
+    id: "scikit_learn",
+    canonical: "Scikit-learn",
+    category: "Technical Skills",
+    skillType: "tool",
+    aliases: ["scikit-learn", "sklearn", "scikit learn"],
+    experienceTemplate: "Developed end-to-end classification and regression pipelines in Scikit-learn with feature engineering and ROC-AUC evaluation."
+  },
+  {
+    id: "xgboost",
+    canonical: "XGBoost",
+    category: "Technical Skills",
+    skillType: "tool",
+    aliases: ["xgboost"],
+    experienceTemplate: "Trained gradient-boosted XGBoost models with hyperparameter tuning and feature selection for high-accuracy prediction."
+  },
+  {
+    id: "pytorch_tensorflow",
+    canonical: "PyTorch",
+    category: "Technical Skills",
+    skillType: "tool",
+    aliases: ["pytorch"],
+    experienceTemplate: "Engineered deep learning architectures in PyTorch with reproducible training and validation pipelines."
+  },
+  {
+    id: "tensorflow",
+    canonical: "TensorFlow",
+    category: "Technical Skills",
+    skillType: "tool",
+    aliases: ["tensorflow", "keras"],
+    experienceTemplate: "Built and tuned neural network models in TensorFlow/Keras with early stopping and hyperparameter optimization."
   },
   {
     id: "nlp_sentiment",
@@ -288,33 +344,31 @@ const CANONICAL_SKILL_ONTOLOGY = [
     aliases: ["microservices", "distributed systems", "event-driven", "system design", "restful apis"]
   },
   {
-    id: "typescript_javascript",
-    canonical: "TypeScript / JavaScript",
-    category: "Programming & Querying",
+    id: "typescript",
+    canonical: "TypeScript",
+    category: "Technical Skills",
     skillType: "language",
-    aliases: ["typescript", "javascript", "node.js", "react", "next.js"]
+    aliases: ["typescript"]
+  },
+  {
+    id: "javascript",
+    canonical: "JavaScript",
+    category: "Technical Skills",
+    skillType: "language",
+    aliases: ["javascript", "ecmascript", "es6"]
   }
 ];
 
-// Strict Blacklist: Terms and boilerplate that must NEVER be treated as candidate skills or keywords
+// Universal non-skill hiring/logistics boilerplate (never block real domain fields like pharma, healthcare, finance, HR, or engineering)
 const NOISE_BLACKLIST = new Set([
-  // Employment parameters & shifts
-  "full time", "part time", "direct payroll", "payroll", "compensation", "salary", "benefits",
+  "full time", "full-time", "part time", "part-time", "direct payroll", "payroll", "compensation", "salary", "benefits",
   "general shift", "day shift", "night shift", "working hours", "8:00 am to 5:00 pm", "8:00 am", "5:00 pm",
-  "bangalore", "bengaluru", "hybrid", "remote", "office", "mandate", "first six months", "6 months",
-  "virtual", "interview mode", "permanent", "temporary", "contract", "notice period", "work arrangement",
-  // Boilerplate JD headings & fluff
-  "job description", "position overview", "who you are", "your role", "what you bring", "about the role",
-  "responsibilities", "qualifications", "preferred skills", "mandatory skills", "key skills",
-  "education", "bachelors degree", "master degree", "degree in human resources", "computer science",
-  "equivalent combination", "years of experience", "2 to 4 years", "3+ years", "5+ years",
-  // Generic conversational filler
-  "downstream data", "downstream applications", "downstream systems", "downstream consumers", "downstream",
-  "connected downstream", "hands-on exposure", "solid understanding", "strong grasp", "clear written",
-  "verbal communication", "attention to detail", "problem-solving", "mindset", "guardian of that data",
-  "people decision", "pharmaceutical", "manufacturing domain", "pharmaceutical manufacturing", "life sciences",
-  "human resources", "hr practitioners", "diverse stakeholders", "talent acquisition", "what you do",
-  "analytical thinking", "collaboration", "influence and adaptability"
+  "hybrid", "remote", "on-site", "onsite", "interview mode", "permanent", "temporary", "contract", "notice period", "work arrangement",
+  "job description", "position overview", "who you are", "your role", "what you bring", "about the role", "about us", "what you do",
+  "responsibilities", "qualifications", "preferred skills", "preferred qualifications", "mandatory skills", "key skills", "key responsibilities",
+  "required skills", "requirements", "must have", "nice to have", "equal opportunity", "equal opportunity employer",
+  "bachelors degree", "bachelor's degree", "master degree", "master's degree", "equivalent combination", "years of experience",
+  "strong understanding", "solid understanding", "hands-on exposure", "attention to detail", "verbal communication", "clear written"
 ]);
 
 class ResumeEngine {
@@ -398,47 +452,108 @@ class ResumeEngine {
       }
     });
 
-    // 2b. Domain-Agnostic Fallback: If the JD is non-tech (e.g. Pharmacy, Finance, Healthcare, HR, Legal),
-    // extract real domain terms, acronyms, and capitalized phrases directly from the JD text.
-    if (scoredEntities.size < 4) {
-      const stopPhrases = new Set([
-        'role overview', 'key responsibilities', 'requirements', 'qualifications', 'about us',
-        'who you are', 'what you bring', 'must have', 'nice to have', 'preferred qualifications',
-        'job description', 'equal opportunity', 'full time', 'part time', 'hybrid', 'remote'
-      ]);
-      const addDynamicTerm = (rawTerm, scoreBoost = 1.2) => {
-        const clean = rawTerm.trim().replace(/^[,.;:()]+|[,.;:()]+$/g, '');
-        const lower = clean.toLowerCase();
-        if (clean.length < 3 || clean.length > 42) return;
-        if (stopPhrases.has(lower) || NOISE_BLACKLIST.has(lower)) return;
-        if (/^(seeking|looking|experienced|required|skills|ability|strong|excellent|minimum|years?)$/i.test(lower)) return;
-        if (scoredEntities.has(lower)) return;
-        // Avoid duplicates if already covered by an ontology alias
-        for (const existing of scoredEntities.values()) {
-          if (existing.aliases.some(a => a === lower) || existing.term.toLowerCase() === lower) return;
-        }
-        scoredEntities.set(lower, {
-          id: 'dyn-' + lower.replace(/[^a-z0-9]+/g, '-'),
-          term: clean,
-          category: 'Core Domain Competencies',
-          skillType: 'domain',
-          aliases: [lower],
-          frequency: 1,
-          weight: scoreBoost
-        });
-      };
+    // 2b. Unconditional Domain-Agnostic Statistical & Syntactic JD Extractor
+    // Extracts real tools, delimited list competencies, domain phrases, and acronyms for ANY profession
+    const genericStopWords = new Set([
+      'role', 'hiring', 'seeking', 'looking', 'experienced', 'experience', 'required', 'requirements',
+      'skills', 'ability', 'strong', 'excellent', 'minimum', 'year', 'years', 'team', 'work', 'working',
+      'candidate', 'including', 'using', 'based', 'knowledge', 'understanding', 'good', 'great', 'plus',
+      'preferred', 'qualifications', 'responsibilities', 'company', 'organization', 'across', 'within',
+      'various', 'multiple', 'complex', 'solutions', 'projects', 'support', 'proven', 'track', 'record',
+      'and', 'the', 'for', 'with', 'you', 'are', 'our', 'who', 'all', 'any', 'not', 'can', 'may', 'etc'
+    ]);
+    const stopPhrases = new Set([
+      'role overview', 'key responsibilities', 'requirements', 'qualifications', 'about us',
+      'who you are', 'what you bring', 'must have', 'nice to have', 'preferred qualifications',
+      'job description', 'equal opportunity', 'full time', 'part time', 'hybrid', 'remote',
+      'problem-solving skills', 'communication skills', 'interpersonal skills'
+    ]);
+    const coveredAliases = new Set();
+    for (const existing of scoredEntities.values()) {
+      coveredAliases.add(existing.term.toLowerCase());
+      (existing.aliases || []).forEach(a => coveredAliases.add(a.toLowerCase().trim()));
+    }
 
-      // Extract capitalized multi-word domain phrases (e.g., "Oracle Argus Safety", "MedDRA Coding", "Regulatory Compliance")
-      const phraseMatches = textRaw.match(/\b([A-Z][a-zA-Z0-9\/&-]+(?:\s+[A-Z0-9][a-zA-Z0-9\/&-]+){1,3})\b/g) || [];
-      phraseMatches.forEach(p => addDynamicTerm(p, 2.4));
+    const addDynamicTerm = (rawTerm, sectionWeight = 1.2) => {
+      let clean = String(rawTerm || '').trim()
+        .replace(/^(?:[-•*]\s*)?(?:(?:hands[- ]on|proven|strong|solid|working|extensive|deep)\s+)?(?:role|position|title|skills?|tools?|requirements?|qualifications?|must have|familiarity|experience|exposure|knowledge|proficiency|background|expertise)\s*(?:[:\-–]|(?:in|with|of|on|using)\b)?\s*/i, '')
+        .replace(/^[,.;:()\[\]•\-–—]+|[,.;:[\]•\-–—]+$/g, '')
+        .trim();
+      // Repair unmatched trailing/leading parentheses (e.g. "Finite Element Analysis (FEA" -> "Finite Element Analysis")
+      if ((clean.match(/\(/g) || []).length > (clean.match(/\)/g) || []).length) {
+        clean = clean.replace(/\([^)]*$/, '').trim();
+      }
+      clean = clean.replace(/^[^a-zA-Z0-9.+]+|[,.;:\s]+$/g, '').trim();
+      const lower = clean.toLowerCase();
+      if (clean.length < 2 || clean.length > 42) return;
+      if (/^\d+$/.test(clean) || /^https?:\/\//i.test(clean)) return;
+      if (genericStopWords.has(lower) || stopPhrases.has(lower) || NOISE_BLACKLIST.has(lower)) return;
+      if (coveredAliases.has(lower)) return;
 
-      // Extract uppercase domain acronyms (e.g., "ICSR", "PSUR", "APQR", "GAAP", "HIPAA", "SOP")
-      const acronymMatches = textRaw.match(/\b([A-Z]{2,8}(?:-[A-Z0-9]{2,})?)\b/g) || [];
-      acronymMatches.forEach(a => {
-        if (!['AND', 'THE', 'FOR', 'WITH', 'YOU', 'ARE', 'OUR', 'WHO', 'ALL', 'ANY', 'NOT'].includes(a)) {
-          addDynamicTerm(a, 2.0);
-        }
+      const key = 'dyn:' + lower;
+      const existing = scoredEntities.get(key);
+      if (existing) {
+        existing.frequency += 1;
+        existing.weight = Math.round((existing.weight + sectionWeight * 0.6) * 10) / 10;
+        return;
+      }
+      scoredEntities.set(key, {
+        id: 'dyn-' + lower.replace(/[^a-z0-9]+/g, '-'),
+        term: clean,
+        category: 'Core Competencies',
+        skillType: 'domain',
+        aliases: [lower, lower.replace(/-/g, ' ')].filter((v, i, a) => a.indexOf(v) === i),
+        frequency: 1,
+        weight: Math.round(sectionWeight * 10) / 10
       });
+    };
+
+    for (const sec of sections) {
+      const secText = sec.rawContent || sec.content;
+      const w = sec.weight || 1.0;
+
+      // (i) Delimited list items (e.g. "Python, C++, AutoCAD, SOLIDWORKS" or "Scikit-learn / Pandas / NumPy")
+      const chunks = secText.split(/[\n•;|]+|,\s*(?:and\s+)?|\band\b/i);
+      if (chunks.length >= 2) {
+        for (const rawChunk of chunks) {
+          const chunk = rawChunk.trim();
+          const wc = chunk.split(/\s+/).filter(Boolean).length;
+          if (wc >= 1 && wc <= 7 && !/[!?]/.test(chunk)) {
+            if (wc === 1 && /^[a-z]+$/.test(chunk) && chunk.length <= 5 && !['java', 'rust', 'ruby', 'perl', 'bash', 'dart', 'html', 'sass', 'less', 'node', 'jira', 'figma', 'gaap', 'ifrs', 'sap', 'erp'].includes(chunk)) {
+              continue; // skip ordinary uncapitalized short prose words unless known tech/domain token
+            }
+            addDynamicTerm(chunk, w * 1.45);
+          }
+        }
+      }
+
+      // (ii) Capitalized multi-word domain phrases (e.g. "Oracle Argus Safety", "Financial Modeling", "Finite Element Analysis")
+      const phraseMatches = secText.match(/\b([A-Z][a-zA-Z0-9/+&-]+(?:\s+(?:&|of|in|for|[A-Z0-9][a-zA-Z0-9/+&-]*)){1,3})\b/g) || [];
+      phraseMatches.forEach(p => {
+        if (/^(?:The|An|A|Our|With|For|This|That|We|You)\s+/i.test(p)) return;
+        addDynamicTerm(p, w * 1.65);
+      });
+
+      // (iii) Special symbol technical tokens & uppercase tools/acronyms (e.g. C++, SOLIDWORKS, GD&T, CI/CD, ISO 9001, HIPAA, GAAP)
+      const techTokenMatches = secText.match(/(?:(?<![A-Za-z0-9&/+])[A-Za-z][A-Za-z0-9]*(?:\+\+|#|\.js|\.py|[&/][A-Za-z0-9]+)|\.[A-Za-z]{2,5}|(?<![A-Za-z0-9&/+])[A-Z]{2,18}(?:-[A-Z0-9]{2,})?(?![A-Za-z0-9&/+]))/g) || [];
+      techTokenMatches.forEach(t => addDynamicTerm(t, w * 1.55));
+    }
+
+    // Prune generic single words subsumed by longer multi-word extracted phrases (e.g. drop bare "Modeling" if "Financial Modeling" exists)
+    const allEntries = Array.from(scoredEntities.entries());
+    for (const [k, ent] of allEntries) {
+      if (!k.startsWith('dyn:')) continue;
+      const tLow = ent.term.toLowerCase();
+      if (!tLow.includes(' ') && /^[a-z]+$/i.test(tLow)) {
+        const coveredByLonger = allEntries.some(([ok, oEnt]) => {
+          if (ok === k) return false;
+          const oLow = oEnt.term.toLowerCase();
+          return oLow.includes(' ') && new RegExp(`\\b${tLow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(oLow);
+        });
+        if (coveredByLonger && ent.frequency === 1) {
+          scoredEntities.delete(k);
+        }
+      }
     }
 
     // 3. Sort entities by calculated recruiter priority score
@@ -493,19 +608,22 @@ class ResumeEngine {
       const trimmed = line.trim();
       if (reqPattern.test(trimmed)) {
         if (currentBuffer.length > 0) {
-          sections.push({ weight: currentWeight, content: currentBuffer.join('\n').toLowerCase() });
+          const joined = currentBuffer.join('\n');
+          sections.push({ weight: currentWeight, rawContent: joined, content: joined.toLowerCase() });
           currentBuffer = [];
         }
         currentWeight = 3.0; // Knockout / Mandatory weight
       } else if (respPattern.test(trimmed)) {
         if (currentBuffer.length > 0) {
-          sections.push({ weight: currentWeight, content: currentBuffer.join('\n').toLowerCase() });
+          const joined = currentBuffer.join('\n');
+          sections.push({ weight: currentWeight, rawContent: joined, content: joined.toLowerCase() });
           currentBuffer = [];
         }
         currentWeight = 1.8; // Responsibilities weight
       } else if (overviewPattern.test(trimmed)) {
         if (currentBuffer.length > 0) {
-          sections.push({ weight: currentWeight, content: currentBuffer.join('\n').toLowerCase() });
+          const joined = currentBuffer.join('\n');
+          sections.push({ weight: currentWeight, rawContent: joined, content: joined.toLowerCase() });
           currentBuffer = [];
         }
         currentWeight = 0.6; // Administrative / Company intro weight
@@ -514,7 +632,8 @@ class ResumeEngine {
     });
 
     if (currentBuffer.length > 0) {
-      sections.push({ weight: currentWeight, content: currentBuffer.join('\n').toLowerCase() });
+      const joined = currentBuffer.join('\n');
+      sections.push({ weight: currentWeight, rawContent: joined, content: joined.toLowerCase() });
     }
 
     return sections;
@@ -830,12 +949,29 @@ class ResumeEngine {
       return !NOISE_BLACKLIST.has(term) && term.length >= 3;
     }).slice(0, 4);
 
-    // 1. Intelligently map canonical skills to appropriate matrix category
+    // 1. Intelligently map canonical or domain skills into existing resume categories or a clean neutral bucket
+    const existingCats = Object.keys(resumeData.skills || {});
+    const resolveTargetCategory = (entity, kwObj) => {
+      const preferred = entity ? entity.category : (kwObj.category || '');
+      if (preferred && existingCats.includes(preferred)) return preferred;
+      if (entity && (entity.skillType === 'tool' || entity.skillType === 'platform')) {
+        const toolsKey = existingCats.find(c => /tool|platform|tech|infra|cloud/i.test(c));
+        if (toolsKey) return toolsKey;
+      }
+      if (entity && entity.skillType === 'language') {
+        const progKey = existingCats.find(c => /program|tech|language|script/i.test(c));
+        if (progKey) return progKey;
+      }
+      const genericKey = existingCats.find(c => /core|competenc|domain|technical/i.test(c));
+      if (genericKey) return genericKey;
+      return preferred || 'Core Competencies';
+    };
+
     validMissing.forEach(k => {
       const rawTerm = k.term || k;
       const entity = this.ontology.find(e => e.canonical.toLowerCase() === rawTerm.toLowerCase() || e.id === rawTerm.toLowerCase() || (e.aliases && e.aliases.includes(rawTerm.toLowerCase())));
       const canonicalTerm = entity ? entity.canonical : (k.term || k);
-      const targetCat = entity ? entity.category : (k.category || "Data Governance & Quality");
+      const targetCat = resolveTargetCategory(entity, k);
 
       if (!resumeData.skills[targetCat]) {
         resumeData.skills[targetCat] = [];

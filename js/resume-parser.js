@@ -22,10 +22,27 @@ class ResumeParser {
       return await this.extractFromPDF(file);
     } else if (fileName.endsWith('.docx')) {
       return await this.extractFromDOCX(file);
+    } else if (/\.(?:png|jpe?g|webp)$/i.test(fileName)) {
+      return '';
     } else {
       // Plain text, markdown, rtf
       return await this.readTextFile(file);
     }
+  }
+
+  readImageFileAsPart(file) {
+    return new Promise((resolve) => {
+      if (!file) return resolve(null);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target && e.target.result ? String(e.target.result) : '';
+        if (!dataUrl) return resolve(null);
+        const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+        resolve({ mimeType: mimeMatch ? mimeMatch[1] : (file.type || 'image/jpeg'), data: dataUrl });
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
   }
 
   async extractFileText(file) {
@@ -154,136 +171,188 @@ class ResumeParser {
         return out;
       };
 
-      // Detect true 2-column layouts (sidebar + main body) without disturbing 1-col right-aligned dates
-      const allLines = renderItemsToLines(items);
-      let pageLines = allLines.map(l => l.text);
+      // Recursive X-Y Cut Layout Segmentation: handles 1-col, 2-col, 3-col, top/bottom banners, and nested boxes
+      const isDividerText = (s) => /^(?:[-_=─━—–~*•·.|\\/\s\u23af\u2015\u2500-\u257f]){3,}$/.test(s);
+      const groupYRows = (subsetItems) => {
+        const rows = [];
+        for (const it of [...subsetItems].sort((a, b) => b.y - a.y || a.x - b.x)) {
+          const cur = rows[rows.length - 1];
+          const tol = Math.max(3.5, it.h * 0.45);
+          if (!cur || Math.abs(it.y - cur.y) > tol) rows.push({ y: it.y, items: [it] });
+          else cur.items.push(it);
+        }
+        return rows;
+      };
 
-      const nonHeaderItems = items.filter(it => it.h <= 16 && it.str.trim().length > 0 && !/^(?:[-_=─━—–~*•·.|\\/\s]){3,}$/.test(it.str.trim()));
-      if (nonHeaderItems.length >= 10) {
-        const minX = Math.min(...nonHeaderItems.map(i => i.x));
-        const maxX = Math.max(...nonHeaderItems.map(effEndX));
+      const segmentRegionXY = (regionItems, depth = 0) => {
+        const cleanRegion = regionItems.filter(it => it.str && it.str.trim().length > 0 && !isDividerText(it.str.trim()));
+        if (cleanRegion.length < 8 || depth >= 4) {
+          return renderItemsToLines(cleanRegion);
+        }
+
+        const nonHdr = cleanRegion.filter(it => it.h <= 16);
+        const metricPool = nonHdr.length >= 8 ? nonHdr : cleanRegion;
+        const minX = Math.min(...metricPool.map(i => i.x));
+        const maxX = Math.max(...metricPool.map(effEndX));
         const spanX = maxX - minX;
+        const minY = Math.min(...metricPool.map(i => i.y));
+        const maxY = Math.max(...metricPool.map(i => i.y));
+        if (spanX <= 210 || (maxY - minY) <= 40) {
+          return renderItemsToLines(cleanRegion);
+        }
 
-        // Ignore a top 15% full-width name/contact banner when scoring column gutters below
-        const minY = Math.min(...nonHeaderItems.map(i => i.y));
-        const maxY = Math.max(...nonHeaderItems.map(i => i.y));
-        const bodyZoneItems = (maxY - minY > 120)
-          ? nonHeaderItems.filter(i => i.y <= maxY - (maxY - minY) * 0.14)
-          : nonHeaderItems;
-        const scanItems = bodyZoneItems.length >= 8 ? bodyZoneItems : nonHeaderItems;
+        const allRows = groupYRows(cleanRegion);
+        if (allRows.length < 4) return renderItemsToLines(cleanRegion);
 
-        if (spanX > 220) {
-          const scanRows = [];
-          for (const it of [...scanItems].sort((a, b) => b.y - a.y || a.x - b.x)) {
-            const cur = scanRows[scanRows.length - 1];
-            if (!cur || Math.abs(it.y - cur.y) > Math.max(3.5, it.h * 0.45)) scanRows.push({ y: it.y, items: [it] });
-            else cur.items.push(it);
+        // Scan candidate X-cuts across [22%, 68%] of region width
+        let bestCut = null;
+        for (let frac = 0.22; frac <= 0.68; frac += 0.02) {
+          const gx = minX + spanX * frac;
+
+          const rowHasSplit = (r) => {
+            if (r.items.some(i => i.h >= 17)) return false;
+            if (r.items.some(i => i.x < gx - 4 && effEndX(i) > gx + 4)) return false;
+            const left = r.items.filter(i => effEndX(i) <= gx + 4);
+            const right = r.items.filter(i => i.x >= gx - 4);
+            if (left.length === 0 || right.length === 0) return false;
+            const gap = Math.min(...right.map(i => i.x)) - Math.max(...left.map(effEndX));
+            return gap >= 22;
+          };
+
+          const firstSplitIdx = allRows.findIndex(rowHasSplit);
+          if (firstSplitIdx === -1) continue;
+
+          let lastSplitIdx = firstSplitIdx;
+          for (let ri = allRows.length - 1; ri >= firstSplitIdx; ri--) {
+            if (rowHasSplit(allRows[ri])) { lastSplitIdx = ri; break; }
           }
 
-          let bestGutterX = null;
-          let bestScore = 0;
-          // Scan candidate vertical gutters finely (every ~2% of page width across 24%..60%)
-          for (let frac = 0.24; frac <= 0.60; frac += 0.02) {
-            const gx = minX + spanX * frac;
-            const crosses = scanItems.filter(it => it.x < gx - 3 && effEndX(it) > gx + 3).length;
-            if (crosses / scanItems.length > 0.16) continue;
-
-            // Reject 1-column word-tokenized PDFs where lines span gx separated only by normal word spaces (<12pt)
-            let spanningRows = 0;
-            let bridgedRows = 0;
-            const rowGaps = [];
-            for (const row of scanRows) {
-              const rowCross = row.items.some(it => it.x < gx - 2 && effEndX(it) > gx + 2);
-              const left = row.items.filter(it => effEndX(it) <= gx + 2);
-              const right = row.items.filter(it => it.x >= gx - 2);
-              if (rowCross || (left.length > 0 && right.length > 0)) {
-                spanningRows++;
-                if (rowCross) {
-                  bridgedRows++;
-                  rowGaps.push(0);
+          // Trailing bottom band only starts if full-width spanning lines resume BELOW lastSplitIdx
+          let footerStartIdx = allRows.length;
+          for (let ri = lastSplitIdx + 1; ri < allRows.length; ri++) {
+            const rItems = allRows[ri].items;
+            const spansGx = rItems.some(i => i.x < gx - 4 && effEndX(i) > gx + 4);
+            const l = rItems.filter(i => effEndX(i) <= gx + 2);
+            const rr = rItems.filter(i => i.x >= gx - 2);
+            const closelyBridged = l.length > 0 && rr.length > 0 && (Math.min(...rr.map(i => i.x)) - Math.max(...l.map(effEndX))) < 14;
+            if (spansGx || closelyBridged) {
+              footerStartIdx = ri;
+              // Include short section header row immediately introducing the full-width footer band (e.g. "PROJECTS")
+              while (footerStartIdx - 1 > lastSplitIdx) {
+                const prevRow = allRows[footerStartIdx - 1];
+                const prevText = renderItemsToLines(prevRow.items).map(l2 => l2.text).join(' ').trim();
+                const isShortHeading = prevText.length > 0 && prevText.length <= 36 && prevRow.items.every(i => effEndX(i) <= gx + 4);
+                const gapBelowPrev = prevRow.y - allRows[footerStartIdx].y;
+                const gapAbovePrev = allRows[footerStartIdx - 2].y - prevRow.y;
+                if (isShortHeading && (gapAbovePrev >= gapBelowPrev * 1.1 || prevRow.items[0].h >= 10.5)) {
+                  footerStartIdx--;
                 } else {
-                  const maxL = Math.max(...left.map(effEndX));
-                  const minR = Math.min(...right.map(it => it.x));
-                  const gap = minR - maxL;
-                  rowGaps.push(gap);
-                  if (gap < 12) bridgedRows++;
+                  break;
                 }
               }
+              break;
             }
-            if (spanningRows > 0) {
-              rowGaps.sort((a, b) => a - b);
-              const medGap = rowGaps[Math.floor(rowGaps.length / 2)];
-              if (bridgedRows / spanningRows > 0.25 || medGap < 12) continue;
-            }
+          }
 
-            const leftItems = scanItems.filter(it => effEndX(it) <= gx + 4);
-            const rightItems = scanItems.filter(it => it.x >= gx - 4);
-            const leftLines = renderItemsToLines(leftItems);
-            const rightLines = renderItemsToLines(rightItems);
+          const bodyRows = allRows.slice(firstSplitIdx, footerStartIdx);
+          const bodyItems = bodyRows.flatMap(r => r.items).filter(i => i.h <= 16);
+          if (bodyItems.length < 8) continue;
 
-            const nonDateRight = rightLines.filter(l => l.text.length > 18 || /^[A-Z\s]{4,}$/.test(l.text)).length;
-            if (leftLines.length >= 4 && rightLines.length >= 4 && nonDateRight >= 2) {
-              const score = Math.min(leftLines.length, rightLines.length) * 2 - crosses;
-              if (score > bestScore) {
-                bestScore = score;
-                bestGutterX = gx;
+          const crosses = bodyItems.filter(it => it.x < gx - 3 && effEndX(it) > gx + 3).length;
+          if (crosses / bodyItems.length > 0.14) continue;
+
+          let spanningRows = 0;
+          let bridgedRows = 0;
+          const rowGaps = [];
+          for (const row of bodyRows) {
+            const rowCross = row.items.some(it => it.x < gx - 2 && effEndX(it) > gx + 2);
+            const left = row.items.filter(it => effEndX(it) <= gx + 2);
+            const right = row.items.filter(it => it.x >= gx - 2);
+            if (rowCross || (left.length > 0 && right.length > 0)) {
+              spanningRows++;
+              if (rowCross) {
+                bridgedRows++;
+                rowGaps.push(0);
+              } else {
+                const gap = Math.min(...right.map(it => it.x)) - Math.max(...left.map(effEndX));
+                rowGaps.push(gap);
+                if (gap < 12) bridgedRows++;
               }
             }
           }
+          if (spanningRows === 0) continue;
+          rowGaps.sort((a, b) => a - b);
+          const medGap = rowGaps[Math.floor(rowGaps.length / 2)];
+          if (bridgedRows / spanningRows > 0.22 || medGap < 12) continue;
 
-          if (bestGutterX !== null) {
-            const visibleItems = items.filter(it => it.str && it.str.trim().length > 0 && !/^(?:[-_=─━—–~*•·.|\\/\s\u23af\u2015\u2500-\u257f]){3,}$/.test(it.str.trim()));
-            // Group visible items by visual row to locate where true side-by-side columns start (below any centered banner/subtitle)
-            const yRows = [];
-            for (const it of [...visibleItems].sort((a, b) => b.y - a.y || a.x - b.x)) {
-              const cur = yRows[yRows.length - 1];
-              if (!cur || Math.abs(it.y - cur.y) > Math.max(3.5, it.h * 0.45)) yRows.push({ y: it.y, items: [it] });
-              else cur.items.push(it);
+          const bodyAll = bodyRows.flatMap(r => r.items);
+          const leftItems = bodyAll.filter(it => effEndX(it) <= gx + 4);
+          const rightItems = bodyAll.filter(it => it.x >= gx - 4);
+          const leftLines = renderItemsToLines(leftItems);
+          const rightLines = renderItemsToLines(rightItems);
+          const nonDateRight = rightLines.filter(l => l.text.length > 18 || /^[A-Z\s]{4,}$/.test(l.text)).length;
+
+          if (leftLines.length >= 3 && rightLines.length >= 3 && nonDateRight >= 2) {
+            const score = Math.min(leftLines.length, rightLines.length) * 2 - crosses - bridgedRows * 3;
+            if (!bestCut || score > bestCut.score) {
+              bestCut = { gx, score, firstSplitIdx, footerStartIdx };
             }
-            const firstSplitRow = yRows.find(row => {
-              const sortedRow = [...row.items].sort((a, b) => a.x - b.x);
-              const leftEnd = sortedRow.filter(i => effEndX(i) <= bestGutterX + 4).reduce((m, i) => Math.max(m, effEndX(i)), -Infinity);
-              const rightStart = sortedRow.filter(i => i.x >= bestGutterX - 4).reduce((m, i) => Math.min(m, i.x), Infinity);
-              const hasBothCols = leftEnd !== -Infinity && rightStart !== Infinity;
-              const bridgesClosely = hasBothCols && (rightStart - leftEnd) < 28;
-              const itemCrosses = sortedRow.some(i => i.x < bestGutterX - 4 && effEndX(i) > bestGutterX + 4);
-              const isBigBanner = sortedRow.some(i => i.h >= 17);
-              return hasBothCols && !bridgesClosely && !itemCrosses && !isBigBanner;
-            });
-            const headerBottomY = firstSplitRow ? (firstSplitRow.y + 4) : Infinity;
-            const headerItems = headerBottomY < Infinity ? visibleItems.filter(it => it.y >= headerBottomY) : [];
-            const bodyItems = headerBottomY < Infinity ? visibleItems.filter(it => it.y < headerBottomY) : visibleItems;
-            const leftBody = bodyItems.filter(it => effEndX(it) <= bestGutterX + 4);
-            const rightBody = bodyItems.filter(it => it.x >= bestGutterX - 4);
-
-            pageLines = [
-              ...renderItemsToLines(headerItems).map(l => l.text),
-              ...renderItemsToLines(leftBody).map(l => l.text),
-              ...renderItemsToLines(rightBody).map(l => l.text)
-            ];
           }
         }
-      }
 
-      // Extract clickable PDF hyperlink annotations (e.g. LinkedIn / GitHub / Portfolio badges with text "Linkedin" / "Portfolio")
+        if (!bestCut) return renderItemsToLines(cleanRegion);
+
+        const topItems = allRows.slice(0, bestCut.firstSplitIdx).flatMap(r => r.items);
+        const bodyItemsAll = allRows.slice(bestCut.firstSplitIdx, bestCut.footerStartIdx).flatMap(r => r.items);
+        const footerItems = allRows.slice(bestCut.footerStartIdx).flatMap(r => r.items);
+
+        const leftBody = bodyItemsAll.filter(it => effEndX(it) <= bestCut.gx + 4);
+        const rightBody = bodyItemsAll.filter(it => it.x >= bestCut.gx - 4);
+
+        return [
+          ...renderItemsToLines(topItems),
+          ...segmentRegionXY(leftBody, depth + 1),
+          ...segmentRegionXY(rightBody, depth + 1),
+          ...segmentRegionXY(footerItems, depth + 1)
+        ];
+      };
+
+      const lineObjs = segmentRegionXY(items, 0);
+      let pageLines = lineObjs.map(l => l.text);
+
+      // Extract clickable PDF hyperlink annotations across ALL sections (contact badges + inline project/repo links)
       const annots = (typeof page.getAnnotations === 'function') ? await page.getAnnotations().catch(() => []) : [];
       if (Array.isArray(annots) && annots.length > 0) {
         const joinedText = pageLines.join('\n').toLowerCase();
         const headerHint = pageLines.slice(0, 6).join(' ').toLowerCase();
         const viewportH = (typeof page.getViewport === 'function') ? (page.getViewport({ scale: 1.0 }).height || 792) : 792;
         const annotLines = [];
+        const handledBareUrls = new Set();
         for (const a of annots) {
           if (!a || a.subtype !== 'Link' || typeof a.url !== 'string') continue;
           const url = a.url.trim();
           if (!/^https?:\/\//i.test(url)) continue;
           const bareUrl = url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '').toLowerCase();
-          if (joinedText.includes(bareUrl)) continue;
+          if (joinedText.includes(bareUrl) || handledBareUrls.has(bareUrl)) continue;
+          handledBareUrls.add(bareUrl);
           if (/linkedin\.com\/in\//i.test(url)) {
             annotLines.push('LinkedIn: ' + url);
-          } else if (/github\.com\//i.test(url)) {
+          } else if (/github\.com\//i.test(url) && (!a.rect || a.rect[1] > viewportH * 0.65 || a.url.split('/').filter(Boolean).length <= 3)) {
             annotLines.push('GitHub: ' + url);
           } else if (!a.rect || a.rect[1] > viewportH * 0.65 || /portfolio|website/i.test(headerHint)) {
             annotLines.push('Portfolio: ' + url);
+          } else if (a.rect && Array.isArray(a.rect) && a.rect.length >= 4) {
+            // Associate mid-page hyperlinks (e.g. Project GitHub repos behind "(link)" / project title) with nearest visual line
+            const midY = (a.rect[1] + a.rect[3]) / 2;
+            let bestIdx = -1;
+            let bestDist = 12;
+            for (let li = 0; li < lineObjs.length; li++) {
+              const d = Math.abs((lineObjs[li].y || 0) - midY);
+              if (d < bestDist) { bestDist = d; bestIdx = li; }
+            }
+            if (bestIdx >= 0 && pageLines[bestIdx] && !pageLines[bestIdx].toLowerCase().includes(bareUrl)) {
+              pageLines[bestIdx] = `${pageLines[bestIdx]} ${url}`;
+            }
           }
         }
         if (annotLines.length > 0) {
@@ -1585,7 +1654,7 @@ class ResumeParser {
   /**
    * Renders up to maxPages pages of a PDF to compact JPEG base64 images for scanned/image PDF Vision AI fallback
    */
-  async renderPDFPageImages(file, maxPages = 2) {
+  async renderPDFPageImages(file, maxPages = 2, scale = 0.95, quality = 0.72) {
     if (!window.pdfjsLib || !file || !file.name.toLowerCase().endsWith('.pdf')) return [];
     try {
       const arrayBuffer = await file.arrayBuffer();
@@ -1594,18 +1663,34 @@ class ResumeParser {
       const count = Math.min(pdf.numPages, maxPages);
       for (let p = 1; p <= count; p++) {
         const page = await pdf.getPage(p);
-        const viewport = page.getViewport({ scale: 1.25 });
+        const viewport = page.getViewport({ scale });
         const canvas = document.createElement('canvas');
         canvas.width = viewport.width;
         canvas.height = viewport.height;
         const ctx = canvas.getContext('2d');
         await page.render({ canvasContext: ctx, viewport }).promise;
-        images.push({ mimeType: 'image/jpeg', data: canvas.toDataURL('image/jpeg', 0.82) });
+        images.push({ mimeType: 'image/jpeg', data: canvas.toDataURL('image/jpeg', quality) });
       }
       return images;
     } catch (e) {
       return [];
     }
+  }
+
+  /**
+   * Returns compact visual image parts for any PDF or image resume so multimodal AI sees exact layout.
+   */
+  async extractVisualParts(file) {
+    if (!file || !file.name) return [];
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith('.pdf')) {
+      return this.renderPDFPageImages(file, 2, 0.95, 0.72);
+    }
+    if (/\.(?:png|jpe?g|webp)$/i.test(lower)) {
+      const part = await this.readImageFileAsPart(file);
+      return part ? [part] : [];
+    }
+    return [];
   }
 
   async parseDirectWithGemini(rawText, apiKey, images = []) {
@@ -1947,6 +2032,43 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
         return '';
       }).filter(Boolean) : []
     };
+  }
+
+  /**
+   * Reconciles multimodal AI output with deterministic local extraction so neither drops
+   * PDF hyperlink annotations, summary paragraphs, or whole multi-page sections.
+   */
+  reconcileWithFallback(aiParsed, localParsed) {
+    if (!aiParsed) return localParsed;
+    if (!localParsed) return aiParsed;
+    const merged = { ...aiParsed };
+    for (const k of ['email', 'phone', 'linkedin', 'github', 'portfolio', 'location', 'summary']) {
+      if (!merged[k] && localParsed[k]) merged[k] = localParsed[k];
+    }
+    if ((!merged.targetTitle || merged.targetTitle === 'Professional') && localParsed.targetTitle && localParsed.targetTitle !== 'Professional') {
+      merged.targetTitle = localParsed.targetTitle;
+    }
+    if ((!merged.experience || merged.experience.length === 0) && localParsed.experience?.length) {
+      merged.experience = localParsed.experience;
+    }
+    if ((!merged.education || merged.education.length === 0) && localParsed.education?.length) {
+      merged.education = localParsed.education;
+    }
+    if ((!merged.projects || merged.projects.length === 0) && localParsed.projects?.length) {
+      merged.projects = localParsed.projects;
+    } else if (Array.isArray(merged.projects) && Array.isArray(localParsed.projects)) {
+      merged.projects = merged.projects.map(p => {
+        if (p.link) return p;
+        const matchLocal = localParsed.projects.find(lp => lp.link && lp.name && p.name && lp.name.toLowerCase().slice(0, 14) === p.name.toLowerCase().slice(0, 14));
+        return matchLocal ? { ...p, link: matchLocal.link } : p;
+      });
+    }
+    if ((!merged.certifications || merged.certifications.length === 0) && localParsed.certifications?.length) {
+      merged.certifications = localParsed.certifications;
+    }
+    const aiSkillCount = merged.skills ? Object.values(merged.skills).reduce((s, l) => s + (Array.isArray(l) ? l.length : 0), 0) : 0;
+    if (aiSkillCount === 0 && localParsed.skills) merged.skills = localParsed.skills;
+    return merged;
   }
 }
 
