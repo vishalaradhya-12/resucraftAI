@@ -1076,8 +1076,14 @@ CERTIFICATIONS & ACHIEVEMENTS
 
   const reconciled = parser.reconcileWithFallback(partialAiParsed, localParsed);
   assert.ok(reconciled.summary.includes('deliver impactful data-driven solutions'), 'Must restore full summary when AI condensed it');
+  assert.strictEqual(reconciled.experience.length, 1, 'Must NOT duplicate matched role when local title fallback differed');
   assert.strictEqual(reconciled.experience[0].bullets.length, 4, 'Must recover all 4 experience bullets without trimming');
-  assert.strictEqual(reconciled.projects.length, 2, 'Must recover 2nd omitted project');
+  assert.strictEqual(reconciled.projects.length, 2, 'Must recover 2nd omitted project without duplicating');
+
+  // Comma-separated tech stack line under project title attaches to project.tech without creating fake project
+  const techProjLocal = parser.parseText(`CANDIDATE NAME\ncand@test.io\nPROJECTS\nAI Based Proctoring System for Online Test\nPython, OpenCV, TensorFlow\n• Built real-time AI proctoring system.`);
+  assert.strictEqual(techProjLocal.projects.length, 1, 'Comma tech stack line below project name must attach as proj.tech');
+  assert.strictEqual(techProjLocal.projects[0].tech, 'Python, OpenCV, TensorFlow');
   assert.strictEqual(reconciled.education.length, 2, 'Must recover omitted 12th education entry');
   assert.strictEqual(reconciled.education[0].year, '2018 - 2022', 'Must restore full 2018 - 2022 date range');
   assert.strictEqual(reconciled.certifications.length, 2, 'Must recover 2nd omitted certification');

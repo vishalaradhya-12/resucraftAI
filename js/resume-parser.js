@@ -1427,6 +1427,15 @@ class ResumeParser {
         continue;
       }
 
+      // Comma-separated tech stack line immediately below a project title (e.g. "Python, OpenCV, TensorFlow")
+      const commaTechItems = line.includes(',') && !line.endsWith('.') ? line.split(',').map(p => p.trim()).filter(Boolean) : [];
+      if (currentProj && currentProj.name && currentProj.name !== 'Key Project' && !currentProj.tech && currentProj.bullets.length === 0 &&
+          commaTechItems.length >= 2 && commaTechItems.length <= 7 && line.length < 75 &&
+          commaTechItems.every(it => it.length >= 1 && it.length <= 24 && it.split(/\s+/).length <= 3)) {
+        currentProj.tech = this.cleanText(line);
+        continue;
+      }
+
       if (projDateOnlyRe.test(line)) {
         if (currentProj && !currentProj.role) {
           currentProj.role = line;
@@ -2071,7 +2080,8 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       for (const lExp of localParsed.experience) {
         const matchAi = merged.experience.find(ae =>
           overlapRatio(`${ae.title} ${ae.company}`, `${lExp.title} ${lExp.company}`) >= 0.5 ||
-          (ae.company && lExp.company && overlapRatio(ae.company, lExp.company) >= 0.6)
+          (ae.company && lExp.company && overlapRatio(ae.company, lExp.company) >= 0.6) ||
+          (Array.isArray(lExp.bullets) && Array.isArray(ae.bullets) && lExp.bullets.some(lb => ae.bullets.some(ab => overlapRatio(ab, lb) >= 0.55)))
         );
         if (!matchAi) {
           merged.experience.push(lExp);
@@ -2097,7 +2107,9 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       for (const lProj of localParsed.projects) {
         const matchAi = merged.projects.find(ap =>
           (ap.name && lProj.name && overlapRatio(ap.name, lProj.name) >= 0.45) ||
-          (ap.link && lProj.link && ap.link === lProj.link)
+          (ap.tech && lProj.name && overlapRatio(ap.tech, lProj.name) >= 0.5) ||
+          (ap.link && lProj.link && ap.link === lProj.link) ||
+          (Array.isArray(lProj.bullets) && Array.isArray(ap.bullets) && lProj.bullets.some(lb => ap.bullets.some(ab => overlapRatio(ab, lb) >= 0.55)))
         );
         if (!matchAi) {
           merged.projects.push(lProj);
