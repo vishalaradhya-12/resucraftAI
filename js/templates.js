@@ -110,8 +110,8 @@ class ResumeTemplates {
       const finMatch = escapedText.match(/(?:₹|\$|€|£)\s?[\d.,]+\s?(?:Cr|Crore|Lakh|k|M|B)?\s+(?:of|in)\s+[^,;.\n]+?(?:opportunities|savings|revenue|sales|pipeline|cost reduction|working capital[a-zA-Z\s]*?)(?=\s+(?:through|across|by|using|in order to|helping)\b|[,.]|$)/i);
       if (finMatch) candidates.push(finMatch[0]);
 
-      // Rule 3: Outcome percentage clauses (e.g. "15% improvement in operational efficiency", "15% increase in customer satisfaction scores")
-      const pctOutcome = escapedText.match(/\b\d+(?:\.\d+)?%\s+(?:improvement|increase|reduction|growth|efficiency|boost|surge|gain)\s+(?:in|of)\s+[^,;.\n]+?(?=[,.]|$)/i);
+      // Rule 3: Outcome percentage clauses (e.g. "15% improvement in operational efficiency", "20% improvement in communication efficiency")
+      const pctOutcome = escapedText.match(/\b\d+(?:\.\d+)?%\s+(?:improvement|increase|reduction|growth|efficiency|boost|surge|gain)\s+(?:in|of)\s+[^,;.\n]+?(?=\s+(?:over|under|against|than|through|by|via|using|with|during|among|across)\b|[,.]|$)/i);
       if (pctOutcome) candidates.push(pctOutcome[0]);
 
       // Rule 4: Active outcome verb + metric (e.g. "improving data accuracy, consistency and reporting reliability by 25%", "lift top-design availability by 10%", "helping reduce negative feedback by 10%")
@@ -209,6 +209,34 @@ class ResumeTemplates {
       .replace(/'/g, '&#039;');
   }
 
+  formatSkillLabel(category) {
+    if (typeof window !== 'undefined' && window.resumeParser && typeof window.resumeParser.formatSkillCategoryName === 'function') {
+      return window.resumeParser.formatSkillCategoryName(category);
+    }
+    return String(category || '').trim();
+  }
+
+  formatCleanLocation(entity, rawLocation) {
+    if (typeof window !== 'undefined' && window.resumeParser && typeof window.resumeParser.dedupeLocationAgainstEntity === 'function') {
+      return window.resumeParser.dedupeLocationAgainstEntity(entity, rawLocation);
+    }
+    return String(rawLocation || '').trim();
+  }
+
+  formatProjectLink(rawLink) {
+    const raw = String(rawLink || '').trim();
+    if (!raw || !/\.[a-z]{2,}/i.test(raw)) return null;
+    const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const compact = raw.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/+$/, '');
+    if (compact.length <= 36) return { href, label: compact };
+    if (/github\.com/i.test(compact)) return { href, label: 'GitHub Repo ↗' };
+    if (/gitlab\.com/i.test(compact)) return { href, label: 'GitLab Repo ↗' };
+    if (/colab\.research/i.test(compact)) return { href, label: 'Colab Notebook ↗' };
+    const hostMatch = compact.match(/^([^/]+)/);
+    const host = hostMatch ? hostMatch[1] : '';
+    return { href, label: (host && host.length <= 28) ? `${host} ↗` : 'Project Link ↗' };
+  }
+
   render(resumeData, matchedKeywords = []) {
     switch (this.currentTemplate) {
       case 'classic-ats':
@@ -248,7 +276,7 @@ class ResumeTemplates {
             ${data.linkedin ? `
               <span class="classic-contact-item">
                 <svg class="classic-icon" viewBox="0 0 24 24" width="13" height="13" fill="#0077b5"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.25c-.9 0-1.63.73-1.63 1.63s.73 1.63 1.63 1.63 1.63-.73 1.63-1.63-.73-1.63-1.63-1.63z"/></svg>
-                <a href="https://${this.escapeHtml(data.linkedin.replace(/^https?:\/\//, ''))}" target="_blank">${this.escapeHtml(data.linkedin.replace(/^https?:\/\/(www\.)?linkedin\.com\/in\//, ''))}</a>
+                <a href="https://${this.escapeHtml(data.linkedin.replace(/^https?:\/\//, '').replace(/\/+$/, ''))}" target="_blank">${this.escapeHtml(data.linkedin.replace(/^https?:\/\/(www\.)?linkedin\.com\/in\//, '').replace(/\/+$/, ''))}</a>
               </span>
             ` : ''}
             ${data.github ? `
@@ -301,7 +329,7 @@ class ResumeTemplates {
         if (!Array.isArray(list) || list.length === 0) return '';
         return `
           <div class="classic-skill-row">
-            <strong class="classic-cat-name">${this.escapeHtml(category)}:</strong>
+            <strong class="classic-cat-name">${this.escapeHtml(this.formatSkillLabel(category))}:</strong>
             <span class="classic-cat-vals">${list.map(s => this.processText(s, matchedKeywords, false)).join(', ')}</span>
           </div>
         `;
@@ -328,7 +356,12 @@ class ResumeTemplates {
               <strong class="classic-exp-title">${this.escapeHtml(exp.title || '')}</strong>
             </div>
             <div class="classic-exp-company-row">
-              <span class="classic-exp-company">${this.escapeHtml(exp.company || '')}${exp.location && !(exp.company || '').includes(exp.location) ? (exp.company ? `, ${this.escapeHtml(exp.location)}` : this.escapeHtml(exp.location)) : ''}</span>
+              ${(() => {
+                const cleanLoc = this.formatCleanLocation(exp.company, exp.location);
+                const co = exp.company ? this.escapeHtml(exp.company) : '';
+                const loc = cleanLoc ? (co ? `, ${this.escapeHtml(cleanLoc)}` : this.escapeHtml(cleanLoc)) : '';
+                return `<span class="classic-exp-company">${co}${loc}</span>`;
+              })()}
               <span class="classic-exp-period">${this.escapeHtml(exp.period || '')}</span>
             </div>
             ${exp.bullets && Array.isArray(exp.bullets) ? `
@@ -351,13 +384,12 @@ class ResumeTemplates {
       <section class="classic-section">
         <h2 class="classic-section-title">KEY PROJECTS</h2>
         ${projects.map(proj => {
-          const hasUrl = proj.link && /\.[a-z]{2,}/i.test(proj.link);
-          const safeLink = hasUrl && !proj.link.match(/^https?:\/\//) ? 'https://' + proj.link : (hasUrl ? proj.link : '');
+          const linkMeta = this.formatProjectLink(proj.link);
           return `
           <div class="classic-exp-item">
             <div class="classic-exp-title-row">
               <strong class="classic-exp-title">${this.escapeHtml(proj.name || '')}</strong>
-              ${safeLink ? `<span class="classic-exp-period"><a href="${this.escapeHtml(safeLink)}" target="_blank">${this.escapeHtml(proj.link)}</a></span>` : ''}
+              ${linkMeta ? `<span class="classic-exp-period classic-proj-link"><a href="${this.escapeHtml(linkMeta.href)}" title="${this.escapeHtml(linkMeta.href)}" target="_blank">${this.escapeHtml(linkMeta.label)}</a></span>` : ''}
             </div>
             ${(proj.role || proj.tech) ? `
             <div class="classic-exp-company-row">
@@ -382,9 +414,12 @@ class ResumeTemplates {
     return `
       <section class="classic-section">
         <h2 class="classic-section-title">CERTIFICATIONS</h2>
-        <p class="classic-cert-row">
-          ${certifications.map(cert => this.escapeHtml(cert)).join(' &bull; ')}
-        </p>
+        ${certifications.length === 1
+          ? `<p class="classic-cert-row">${this.escapeHtml(certifications[0])}</p>`
+          : `<ul class="classic-bullets">
+              ${certifications.map(cert => `<li class="classic-bullet-point">${this.escapeHtml(cert)}</li>`).join('')}
+            </ul>`
+        }
       </section>
     `;
   }
@@ -396,11 +431,13 @@ class ResumeTemplates {
       <section class="classic-section">
         <h2 class="classic-section-title">EDUCATION</h2>
         <div class="classic-edu-container">
-          ${education.map(edu => `
+          ${education.map(edu => {
+            const cleanLoc = this.formatCleanLocation(edu.institution, edu.location);
+            return `
             <div class="classic-edu-row">
-              <strong>${this.escapeHtml(edu.degree || '')}</strong>${edu.institution ? ` &ndash; ${this.escapeHtml(edu.institution)}` : ''}${edu.location ? ` &bull; ${this.escapeHtml(edu.location)}` : ''}${edu.year ? ` &bull; ${this.escapeHtml(edu.year)}` : ''}
-            </div>
-          `).join('')}
+              <strong>${this.escapeHtml(edu.degree || '')}</strong>${edu.institution ? ` &ndash; ${this.escapeHtml(edu.institution)}` : ''}${cleanLoc ? ` &bull; ${this.escapeHtml(cleanLoc)}` : ''}${edu.year ? ` &bull; ${this.escapeHtml(edu.year)}` : ''}
+            </div>`;
+          }).join('')}
         </div>
       </section>
     `;
@@ -561,7 +598,7 @@ class ResumeTemplates {
         if (!Array.isArray(list) || list.length === 0) return '';
         return `
           <div class="skill-category-row">
-            <strong class="category-name">${this.escapeHtml(category)}:</strong>
+            <strong class="category-name">${this.escapeHtml(this.formatSkillLabel(category))}:</strong>
             <span class="category-skills">${list.map(s => this.processText(s, matchedKeywords, false)).join(', ')}</span>
           </div>
         `;
@@ -612,7 +649,10 @@ class ResumeTemplates {
               </div>
               <div class="exp-meta">
                 <span class="exp-period">${this.escapeHtml(exp.period || "")}</span>
-                ${exp.location ? `<span class="exp-location"> &bull; ${this.escapeHtml(exp.location)}</span>` : ''}
+                ${(() => {
+                  const cleanLoc = this.formatCleanLocation(exp.company, exp.location);
+                  return cleanLoc ? `<span class="exp-location"> &bull; ${this.escapeHtml(cleanLoc)}</span>` : '';
+                })()}
               </div>
             </div>
             ${exp.bullets && Array.isArray(exp.bullets) ? `
@@ -635,8 +675,7 @@ class ResumeTemplates {
       <section class="resume-section section-projects">
         <h2 class="section-title">${title}</h2>
         ${projects.map(proj => {
-          const hasUrl = proj.link && /\.[a-z]{2,}/i.test(proj.link);
-          const safeLink = hasUrl && !proj.link.match(/^https?:\/\//) ? 'https://' + proj.link : (hasUrl ? proj.link : '');
+          const linkMeta = this.formatProjectLink(proj.link);
           return `
           <div class="proj-item">
             <div class="proj-header">
@@ -644,9 +683,9 @@ class ResumeTemplates {
                 <strong class="proj-name">${this.escapeHtml(proj.name || "")}</strong>
                 ${proj.role ? `<span class="proj-role"> &bull; <em>${this.escapeHtml(proj.role)}</em></span>` : ''}
               </div>
-              ${safeLink ? `
+              ${linkMeta ? `
                 <div class="proj-meta">
-                  <a href="${this.escapeHtml(safeLink)}" target="_blank" class="proj-link">${this.escapeHtml(proj.link)}</a>
+                  <a href="${this.escapeHtml(linkMeta.href)}" title="${this.escapeHtml(linkMeta.href)}" target="_blank" class="proj-link">${this.escapeHtml(linkMeta.label)}</a>
                 </div>
               ` : ''}
             </div>
@@ -675,16 +714,18 @@ class ResumeTemplates {
     return `
       <section class="resume-section section-education ${isSidebar ? 'sidebar-block' : ''}">
         <${isSidebar ? 'h3 class="sidebar-heading"' : 'h2 class="section-title"'}>${title}</${isSidebar ? 'h3' : 'h2'}>
-        ${education.map(edu => `
+        ${education.map(edu => {
+          const cleanLoc = this.formatCleanLocation(edu.institution, edu.location);
+          return `
           <div class="edu-item">
             <div class="edu-header">
               <strong class="edu-degree">${this.escapeHtml(edu.degree || "")}</strong>
               ${edu.year ? `<span class="edu-year">${this.escapeHtml(edu.year)}</span>` : ''}
             </div>
-            <div class="edu-inst">${this.escapeHtml(edu.institution || "")}</div>
+            <div class="edu-inst">${this.escapeHtml(edu.institution || "")}${cleanLoc ? ` &bull; ${this.escapeHtml(cleanLoc)}` : ''}</div>
             ${edu.details ? `<div class="edu-details">${this.escapeHtml(edu.details)}</div>` : ''}
-          </div>
-        `).join('')}
+          </div>`;
+        }).join('')}
       </section>
     `;
   }

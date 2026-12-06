@@ -1623,9 +1623,9 @@ Rules:
 2. STRICT GROUNDING: Extract ONLY facts, metrics, job titles, companies, skills, projects, certifications, and education explicitly stated in the resume. NEVER invent or hallucinate information.
 3. Extract all experiences with exact job title, company name, location, and dates.
 4. Every bullet must be a clean, complete individual statement.
-5. Group explicitly stated skills into clean domain-accurate category arrays without inventing tools.
-6. Extract projects, education (including degrees, PUC/12th, high school, CGPA/percentage), and certifications.
-Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object of category arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, tech, bullets), education (array with degree, institution, location, year), certifications (array of strings or {name, issuer, year}).`;
+5. Group explicitly stated skills into clean Title Case category arrays (e.g., "Technical Skills", "Tools & Platforms", "Soft Skills", "Languages", never raw lowercase keys like "technical") without inventing tools.
+6. Extract projects (name, role/date, link, tech, bullets), education (including degrees, PUC/12th, high school, CGPA/percentage; omit location if already present inside institution), and certifications.
+Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object of Title Case category arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, link, tech, bullets), education (array with degree, institution, location, year), certifications (array of strings or {name, issuer, year}).`;
 
     const parts = [
       { text: systemPrompt },
@@ -1832,38 +1832,94 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     return this.normalizeGeminiOutput(data);
   }
 
+  formatSkillCategoryName(rawKey) {
+    const k = String(rawKey || '').trim();
+    if (!k) return 'Technical Skills';
+    const low = k.toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+    const map = {
+      'technical': 'Technical Skills',
+      'technical skills': 'Technical Skills',
+      'tech': 'Technical Skills',
+      'tools': 'Tools & Platforms',
+      'tools & platforms': 'Tools & Platforms',
+      'tools and platforms': 'Tools & Platforms',
+      'soft': 'Soft Skills',
+      'soft skills': 'Soft Skills',
+      'domain': 'Domain Expertise',
+      'domain expertise': 'Domain Expertise',
+      'domain knowledge': 'Domain Knowledge',
+      'languages': 'Languages',
+      'programming': 'Programming Languages',
+      'programming languages': 'Programming Languages',
+      'frameworks': 'Frameworks & Libraries',
+      'frameworks & libraries': 'Frameworks & Libraries',
+      'libraries': 'Frameworks & Libraries',
+      'databases': 'Databases',
+      'cloud': 'Cloud & DevOps',
+      'devops': 'DevOps',
+      'methodologies': 'Methodologies'
+    };
+    if (map[low]) return map[low];
+    if (/[A-Z]/.test(k) && !/^[a-z]/.test(k)) return k;
+    const ACRONYMS = new Set(['ai', 'ml', 'dl', 'nlp', 'sql', 'bi', 'ui', 'ux', 'api', 'aws', 'gcp', 'os', 'ci', 'cd', 'etl', 'it']);
+    return k.replace(/[_-]+/g, ' ').split(/\s+/).map(w => ACRONYMS.has(w.toLowerCase()) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+
+  dedupeLocationAgainstEntity(entity, rawLocation) {
+    const ent = String(entity || '').trim();
+    const loc = String(rawLocation || '').trim();
+    if (!loc) return '';
+    if (!ent) return loc;
+    const entLow = ent.toLowerCase();
+    const parts = loc.split(',').map(p => p.trim()).filter(Boolean);
+    const remaining = parts.filter(part => {
+      const pLow = part.toLowerCase();
+      if (!pLow || entLow === pLow) return false;
+      const esc = pLow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return !(new RegExp(`(?:^|[^a-z0-9])${esc}(?:$|[^a-z0-9])`, 'i')).test(entLow);
+    });
+    return remaining.join(', ');
+  }
+
   normalizeGeminiOutput(d) {
     const rawSkills = d.skills || {};
     const skills = {};
     if (Array.isArray(rawSkills)) {
       const cleaned = rawSkills.map(s => this.cleanText(String(s))).filter(s => s && /[a-zA-Z0-9]/.test(s));
-      if (cleaned.length > 0) skills['Technical Skills'] = cleaned;
+      if (cleaned.length > 0) skills['Technical Skills'] = Array.from(new Set(cleaned));
     } else if (rawSkills && typeof rawSkills === 'object') {
       for (const [k, v] of Object.entries(rawSkills)) {
         if (!Array.isArray(v)) continue;
         const cleaned = v.map(s => this.cleanText(String(s))).filter(s => s && /[a-zA-Z0-9]/.test(s));
-        if (cleaned.length > 0) skills[k] = Array.from(new Set(cleaned));
+        if (cleaned.length > 0) {
+          const label = this.formatSkillCategoryName(k);
+          skills[label] = Array.from(new Set([...(skills[label] || []), ...cleaned]));
+        }
       }
     }
+    const cleanSocialPath = (u) => (u || '').trim().replace(/\/+$/, '');
     return {
       name: (d.name || '').trim() || 'Candidate',
       targetTitle: (d.targetTitle || '').trim() || 'Professional',
       email: (d.email || '').trim(),
       phone: (d.phone || '').trim(),
       location: (d.location || '').trim(),
-      linkedin: (d.linkedin || '').trim(),
-      github: (d.github || '').trim(),
+      linkedin: cleanSocialPath(d.linkedin),
+      github: cleanSocialPath(d.github),
       portfolio: (d.portfolio || '').trim(),
       summary: (d.summary || '').trim(),
       skills,
-      experience: Array.isArray(d.experience) ? d.experience.map((exp, idx) => ({
-        id: 'exp-ai-' + Date.now() + '-' + idx,
-        title: (exp.title || '').trim(),
-        company: (exp.company || '').trim(),
-        location: (exp.location || '').trim(),
-        period: (exp.period || '').trim(),
-        bullets: Array.isArray(exp.bullets) ? exp.bullets.map(b => this.cleanText(String(b))).filter(b => b.length > 3) : []
-      })) : [],
+      experience: Array.isArray(d.experience) ? d.experience.map((exp, idx) => {
+        const company = (exp.company || '').trim();
+        return {
+          id: 'exp-ai-' + Date.now() + '-' + idx,
+          title: (exp.title || '').trim(),
+          company,
+          location: this.dedupeLocationAgainstEntity(company, exp.location),
+          period: (exp.period || '').trim(),
+          bullets: Array.isArray(exp.bullets) ? exp.bullets.map(b => this.cleanText(String(b))).filter(b => b.length > 3) : []
+        };
+      }) : [],
       projects: Array.isArray(d.projects) ? d.projects.map((proj, idx) => ({
         id: 'proj-ai-' + Date.now() + '-' + idx,
         name: (proj.name || '').trim(),
@@ -1873,13 +1929,16 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
         description: (proj.description || '').trim(),
         bullets: Array.isArray(proj.bullets) ? proj.bullets.map(b => this.cleanText(String(b))).filter(b => b.length > 3) : []
       })) : [],
-      education: Array.isArray(d.education) ? d.education.map((edu, idx) => ({
-        id: 'edu-ai-' + Date.now() + '-' + idx,
-        degree: (edu.degree || '').trim(),
-        institution: (edu.institution || edu.school || '').trim(),
-        location: (edu.location || '').trim(),
-        year: (edu.year || '').trim()
-      })) : [],
+      education: Array.isArray(d.education) ? d.education.map((edu, idx) => {
+        const institution = (edu.institution || edu.school || '').trim();
+        return {
+          id: 'edu-ai-' + Date.now() + '-' + idx,
+          degree: (edu.degree || '').trim(),
+          institution,
+          location: this.dedupeLocationAgainstEntity(institution, edu.location),
+          year: (edu.year || '').trim()
+        };
+      }) : [],
       certifications: Array.isArray(d.certifications) ? d.certifications.map(c => {
         if (typeof c === 'string') return this.cleanText(c);
         if (c && typeof c === 'object') {

@@ -22,9 +22,9 @@ Follow these critical extraction rules:
 2. STRICT GROUNDING: Extract ONLY facts, job titles, employers, metrics, skills, projects, certifications, and education explicitly present in the resume. NEVER invent or infer missing employers, degrees, skills, or numbers.
 3. Experience: Extract every job with exact job title, company name, location, and dates (e.g. "Nov 2023 - Present").
 4. Bullets: Each bullet must be an individual, complete, clean accomplishment statement. Do NOT combine multiple bullets into one. Do NOT split a single sentence across bullets. Never include repeated job titles inside bullet text.
-5. Skills: Group explicitly stated skills accurately into clean category arrays (preserving domain categories like Clinical, Pharmacovigilance, Finance, Cloud, Linux, DevOps, Languages, Programming, Tools, Soft Skills — do NOT invent tech terms for non-tech resumes).
-6. Projects: Extract notable personal, academic, or key projects with exact project name, date/role, tech stack, and accomplishment bullets.
-7. Education: Extract degrees/certifications/schooling (including Engineering, PUC/12th, High School/10th, CGPA/percentage), institutions, locations, and graduation years.
+5. Skills: Group explicitly stated skills into clean Title Case category labels such as "Technical Skills", "Tools & Platforms", "Domain Expertise", "Soft Skills", "Languages", or the exact capitalized category names from the resume (NEVER use raw lowercase JSON keys like "technical", "tools", or "soft"; do NOT invent tech terms for non-tech resumes).
+6. Projects: Extract notable personal, academic, or key projects with exact project name, date/role, URL, tech stack, and accomplishment bullets.
+7. Education: Extract degrees/certifications/schooling (including Engineering, PUC/12th, High School/10th, CGPA/percentage), institutions, locations, and graduation years. Only populate "location" if it is NOT already included inside "institution" (never duplicate the city/state).
 8. Certifications: Extract certification names, issuing bodies, courses, and training summaries without breaking multi-line sentences into fragments.
 9. Output ONLY the raw JSON object matching this exact schema:
 {
@@ -38,10 +38,10 @@ Follow these critical extraction rules:
   "portfolio": "Portfolio/Website URL",
   "summary": "Executive / Professional Summary paragraph",
   "skills": {
-    "technical": ["Skill 1", "Skill 2"],
-    "domain": ["Domain 1", "Domain 2"],
-    "tools": ["Tool 1", "Tool 2"],
-    "soft": ["Soft Skill 1"]
+    "Technical Skills": ["Skill 1", "Skill 2"],
+    "Domain Expertise": ["Domain 1", "Domain 2"],
+    "Tools & Platforms": ["Tool 1", "Tool 2"],
+    "Soft Skills": ["Soft Skill 1"]
   },
   "experience": [
     {

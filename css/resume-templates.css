@@ -270,6 +270,7 @@ mark.kw-matched {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: 12px;
   margin-bottom: 2px;
 }
 
@@ -292,6 +293,8 @@ mark.kw-matched {
 }
 
 .proj-title-role {
+  flex: 1;
+  min-width: 0;
   font-size: 1em;
   color: #0f172a;
 }
@@ -544,12 +547,22 @@ mark.kw-matched {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: 12px;
 }
 
 .classic-exp-title {
+  flex: 1;
+  min-width: 0;
   font-size: 12.2px;
   font-weight: 700;
   color: #111111;
+}
+
+.classic-proj-link {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 10.8px;
+  font-weight: 500;
 }
 
 .classic-exp-company-row {

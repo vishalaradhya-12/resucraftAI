@@ -464,7 +464,8 @@ test('normalizeGeminiOutput aligns project tech, education institution, and skil
     certifications: [{ name: 'PL-300', issuer: 'Microsoft', year: '2024' }]
   };
   const out = parser.normalizeGeminiOutput(aiRaw);
-  assert.deepStrictEqual(out.skills.technical, ['SQL', 'Python']);
+  assert.deepStrictEqual(out.skills['Technical Skills'], ['SQL', 'Python']);
+  assert.deepStrictEqual(out.skills['Tools & Platforms'], ['Power BI']);
   assert.strictEqual(out.projects[0].tech, 'Python, scikit-learn');
   assert.strictEqual(out.education[0].institution, 'NIT Trichy');
   assert.strictEqual(out.certifications[0], 'PL-300 - Microsoft - 2024');
@@ -877,6 +878,55 @@ Applied structured problem-solving and communicated insights in a stakeholder-fr
   assert.ok(parsed.projects[0].name.includes('Deloitte Australia'));
   assert.strictEqual(parsed.projects[0].bullets.length, 3, `Expected 3 bullets, got ${parsed.projects[0].bullets.length}`);
   assert.ok(parsed.projects[0].bullets[0].startsWith('Completed a Deloitte simulation'));
+});
+
+// 22. Normalizes Gemini Schema Labels, Deduplicates Education Locations, Compacts Long GitHub URLs, Bullets Multi-Certs & Bounds Bolding
+test('Normalizes Gemini skill labels, dedupes education locations, compacts long project URLs, lists certs, and bounds outcome bolding', () => {
+  const aiPayload = {
+    name: 'SIDDHANT PASTAPURE',
+    linkedin: 'https://linkedin.com/in/siddhant-pastapure-68a9b4322/',
+    skills: { technical: ['Python', 'PyTorch'], tools: ['Git'], soft: ['Leadership'] },
+    experience: [{
+      title: 'Machine Learning Research Intern',
+      company: 'Defence Institute of Advanced Technology (DIAT), DRDO, Pune, India',
+      location: 'Pune, India',
+      period: 'May 2026 - Present',
+      bullets: ['Achieved approximately 20% improvement in communication efficiency over the FedAvg baseline through experimental evaluation.']
+    }],
+    projects: [{
+      name: 'Market Sentiment & Trader Performance Analysis',
+      link: 'https://github.com/sid-42-d/Data-Science-Analytics-Intern-Round-0-Assignment-Trader-Performance-vs-Market-Sentiment-',
+      techStack: 'Python, XGBoost',
+      bullets: ['Achieved 76.58% accuracy.']
+    }],
+    education: [
+      { degree: 'B.Tech in Biomedical Engineering', institution: 'National Institute of Technology, Raipur', location: 'Raipur', year: '2024 - Present' },
+      { degree: 'Higher Secondary / 12th', institution: 'Shri Dawale Jr. College Akola', location: 'Akola, Maharashtra', year: '2023' },
+      { degree: 'Board of Secondary Education', institution: 'Maharashtra', location: 'Maharashtra', year: '' }
+    ],
+    certifications: [
+      'NTSE Scholar - National merit scholarship',
+      'Maharashtra State Scholar - State merit',
+      'Supervised ML | Neural Networks & DL - Andrew Ng (Coursera)'
+    ]
+  };
+
+  const norm = parser.normalizeGeminiOutput(aiPayload);
+  assert.ok(norm.skills['Technical Skills'] && !norm.skills.technical, 'Raw technical key must become Technical Skills');
+  assert.ok(norm.skills['Tools & Platforms'] && !norm.skills.tools, 'Raw tools key must become Tools & Platforms');
+  assert.ok(norm.skills['Soft Skills'] && !norm.skills.soft, 'Raw soft key must become Soft Skills');
+  assert.strictEqual(norm.education[0].location, '', 'Duplicate Raipur must be omitted');
+  assert.strictEqual(norm.education[1].location, 'Maharashtra', 'Duplicate Akola city prefix must strip cleanly');
+  assert.strictEqual(norm.education[2].location, '', 'Exact duplicate Maharashtra must be omitted');
+
+  templates.setTemplate('classic-ats');
+  const html = templates.render(norm, []);
+  assert.ok(!html.includes('>technical:<') && html.includes('Technical Skills:'), 'Rendered HTML must show Title Case skill headings');
+  assert.ok(!html.includes('Raipur &bull; Raipur') && !html.includes('Maharashtra &bull; Maharashtra'), 'Rendered HTML must never repeat education location');
+  assert.ok(html.includes('GitHub Repo ↗') && html.includes('Data-Science-Analytics-Intern-Round-0-Assignment'), 'Long GitHub URL renders compact label with full href intact');
+  assert.ok(html.includes('<ul class="classic-bullets">') && html.includes('NTSE Scholar'), 'Multi-certifications must render as crisp bullet list items');
+  assert.ok(!html.includes('siddhant-pastapure-68a9b4322/</a>'), 'Trailing slash on LinkedIn handle display must be stripped');
+  assert.ok(html.includes('<strong class="phrase-bold">20% improvement in communication efficiency</strong> over the FedAvg baseline'), 'Outcome bolding must stop before trailing clause prepositions');
 });
 
 runAll();
