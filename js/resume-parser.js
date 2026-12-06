@@ -742,9 +742,9 @@ class ResumeParser {
       { key: 'skills', regex: /^(?:technical\s+|core\s+|key\s+|functional\s+)?(?:skills|skill\s+set|technologies|tools|tech\s+stack|technical\s+stack|competencies|proficiencies|expertise|areas\s+of\s+expertise|skills\s+summary|summary\s+of\s+skills)(?:\s*(?:&|and|\/)\s*(?:tools|technologies|skills|competencies|expertise|abilities))?$/i },
       { key: 'languages', regex: /^(?:languages|languages\s+known|spoken\s+languages)$/i },
       { key: 'experience', regex: /^(?:work\s+|professional\s+|employment\s+|relevant\s+|industry\s+)?(?:experience|employment|employment\s+history|career\s+history|work\s+history|professional\s+background|internships?(?:\s*(?:&|and)\s*(?:training|experience))?|experience\s*(?:&|and)\s*internships?)$/i },
-      { key: 'projects', regex: /^(?:key\s+|selected\s+|technical\s+|featured\s+|personal\s+|academic\s+|major\s+|capstone\s+|independent\s+)?projects?(?:\s*(?:&|and|\/)\s*(?:virtual\s+experience|research|case\s+studies|publications|initiatives|experience))?(?:\s+work)?$/i },
-      { key: 'education', regex: /^(?:education|academic\s+background|academic\s+details|academics|educational\s+qualifications?|qualifications|education\s*(?:&|and)\s*training)$/i },
-      { key: 'certifications', regex: /^(?:certifications?|certificates?|courses?|training|licenses?|credentials|achievements?|accomplishments?|key\s+achievements?|honors?|awards?|honors?\s*(?:&|and)\s*(?:awards?|certifications?)|awards?\s*(?:&|and)\s*achievements?|certifications?\s*[\/&]\s*(?:short\s+courses|courses|training|licenses)|courses?\s*(?:&|and)\s*certifications?)$/i },
+      { key: 'projects', regex: /^(?:key\s+|selected\s+|technical\s+|featured\s+|personal\s+|academic\s+|major\s+|capstone\s+|independent\s+)?projects?(?:\s+undertaken)?(?:\s*(?:&|and|\/)\s*(?:virtual\s+experience|research|case\s+studies|publications|initiatives|experience))?(?:\s+work)?$/i },
+      { key: 'education', regex: /^(?:education|education\s+details|academic\s+(?:background|details|profile|credentials|qualifications?|history)|academics|educational\s+qualifications?|qualifications|scholastic\s+record|education\s*(?:&|and)\s*training)$/i },
+      { key: 'certifications', regex: /^(?:certifications?|certificates?|courses?|training|licen[cs]es?|credentials|achievements?|accomplishments?|key\s+achievements?|honors?|awards?|publications?)(?:\s*(?:&|and|\/)\s*(?:short\s+courses|courses|training|licen[cs]es?|awards?|certifications?|certificates?|achievements?|honors?|publications?))*$/i },
       { key: 'other', regex: /^(?:hobbies|interests|extracurricular(?:\s+activities)?|declaration|personal\s+details|personal\s+information|references|strengths|key\s+strengths|volunteering|volunteer\s+experience)$/i }
     ];
 
@@ -972,11 +972,10 @@ class ResumeParser {
         currentSec = 'summary';
       }
 
-      // Guard: Do not let an unrecognized ALL-CAPS standalone heading (e.g. PUBLICATIONS, DECLARATION) dump into Skills
+      // If an un-colonized ALL-CAPS subheading appears inside SKILLS (e.g. "TECHNICAL TOOLS"), keep inside skills as a labeled header rather than dropping lines
       const trimmedHead = line.trim();
       if (currentSec === 'skills' && /^[A-Z][A-Z\s&\/\-]{3,32}$/.test(trimmedHead) && !/[:.,•|]/.test(trimmedHead)) {
-        currentSec = null;
-        continue;
+        line = `${trimmedHead}:`;
       }
 
       if (isPureContactOrNameLine(line, result.name)) {
@@ -1678,13 +1677,13 @@ class ResumeParser {
   }
 
   /**
-   * Returns compact visual image parts for any PDF or image resume so multimodal AI sees exact layout.
+   * Returns compact visual image parts for any PDF (up to 4 pages) or image resume so multimodal AI sees exact layout.
    */
   async extractVisualParts(file) {
     if (!file || !file.name) return [];
     const lower = file.name.toLowerCase();
     if (lower.endsWith('.pdf')) {
-      return this.renderPDFPageImages(file, 2, 0.95, 0.72);
+      return this.renderPDFPageImages(file, 4, 0.90, 0.68);
     }
     if (/\.(?:png|jpe?g|webp)$/i.test(lower)) {
       const part = await this.readImageFileAsPart(file);
@@ -1702,14 +1701,15 @@ class ResumeParser {
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', thinkingMode: 'budget0' }
     ];
 
-    const systemPrompt = `You are an expert ATS Resume Parsing Engine. Extract all information from the provided raw resume into a strictly structured JSON object.
+    const systemPrompt = `You are an expert ATS Resume Parsing Engine. Extract 100% of information from the provided raw resume across ALL pages into a strictly structured JSON object.
 Rules:
+0. STRICT ZERO-TRIMMING: NEVER summarize, shorten, paraphrase, condense, or omit ANY bullet, job role, project, skill, certification, award, or education entry across any page. Copy every bullet and full date range (e.g. "2018 - 2022") verbatim.
 1. Fix OCR, kerning, and line-wrapping errors.
 2. STRICT GROUNDING: Extract ONLY facts, metrics, job titles, companies, skills, projects, certifications, and education explicitly stated in the resume. NEVER invent or hallucinate information.
 3. Extract all experiences with exact job title, company name, location, and dates.
-4. Every bullet must be a clean, complete individual statement.
-5. Group explicitly stated skills into clean Title Case category arrays (e.g., "Technical Skills", "Tools & Platforms", "Soft Skills", "Languages", never raw lowercase keys like "technical") without inventing tools.
-6. Extract projects (name, role/date, link, tech, bullets), education (including degrees, PUC/12th, high school, CGPA/percentage; omit location if already present inside institution), and certifications.
+4. Every bullet must be a clean, complete individual statement verbatim from the resume.
+5. Group explicitly stated skills into clean Title Case category arrays (e.g., "Technical Skills", "Tools & Platforms", "Soft Skills", "Languages", never raw lowercase keys like "technical") without inventing tools or dropping skills.
+6. Extract ALL projects (name, role/date, link, tech, all bullets), ALL education entries (degrees, PUC/12th, high school, CGPA/percentage, full year range; omit location if already inside institution), and ALL certifications/awards.
 Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object of Title Case category arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, link, tech, bullets), education (array with degree, institution, location, year), certifications (array of strings or {name, issuer, year}).`;
 
     const parts = [
@@ -1718,7 +1718,7 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     ];
 
     if (Array.isArray(images) && images.length > 0) {
-      for (const img of images.slice(0, 3)) {
+      for (const img of images.slice(0, 5)) {
         if (img && img.data && img.mimeType) {
           parts.push({
             inline_data: {
@@ -1731,7 +1731,7 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     }
 
     const postDirect = async (url, thinkingMode) => {
-      const genConfig = { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 8192 };
+      const genConfig = { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 16384 };
       if (thinkingMode === 'minimal') genConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
       else if (thinkingMode === 'budget0') genConfig.thinkingConfig = { thinkingBudget: 0 };
       return fetch(`${url}?key=${encodeURIComponent(apiKey)}`, {
@@ -2035,39 +2035,144 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
   }
 
   /**
-   * Reconciles multimodal AI output with deterministic local extraction so neither drops
-   * PDF hyperlink annotations, summary paragraphs, or whole multi-page sections.
+   * Anti-trimming lossless reconciliation: merges multimodal AI output with complete local X-Y Cut parse
+   * so partial AI truncation NEVER drops roles, bullets, projects, degrees, certifications, skills, or URLs.
    */
   reconcileWithFallback(aiParsed, localParsed) {
     if (!aiParsed) return localParsed;
     if (!localParsed) return aiParsed;
     const merged = { ...aiParsed };
-    for (const k of ['email', 'phone', 'linkedin', 'github', 'portfolio', 'location', 'summary']) {
+
+    const tokSet = (s) => new Set(String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 2));
+    const overlapRatio = (a, b) => {
+      const sa = tokSet(a);
+      const sb = tokSet(b);
+      if (sa.size === 0 || sb.size === 0) return 0;
+      let hit = 0;
+      for (const w of sa) if (sb.has(w)) hit++;
+      return hit / Math.min(sa.size, sb.size);
+    };
+
+    for (const k of ['email', 'phone', 'linkedin', 'github', 'portfolio', 'location']) {
       if (!merged[k] && localParsed[k]) merged[k] = localParsed[k];
+    }
+    if (!merged.summary || (localParsed.summary && localParsed.summary.length > merged.summary.length * 1.35 && overlapRatio(merged.summary, localParsed.summary) >= 0.45)) {
+      if (localParsed.summary) merged.summary = localParsed.summary;
     }
     if ((!merged.targetTitle || merged.targetTitle === 'Professional') && localParsed.targetTitle && localParsed.targetTitle !== 'Professional') {
       merged.targetTitle = localParsed.targetTitle;
     }
-    if ((!merged.experience || merged.experience.length === 0) && localParsed.experience?.length) {
-      merged.experience = localParsed.experience;
+
+    // Experience: rescue omitted roles, omitted full periods, and any bullets dropped by AI
+    if (!Array.isArray(merged.experience) || merged.experience.length === 0) {
+      if (localParsed.experience?.length) merged.experience = localParsed.experience;
+    } else if (Array.isArray(localParsed.experience)) {
+      merged.experience = merged.experience.map(e => ({ ...e, bullets: [...(e.bullets || [])] }));
+      for (const lExp of localParsed.experience) {
+        const matchAi = merged.experience.find(ae =>
+          overlapRatio(`${ae.title} ${ae.company}`, `${lExp.title} ${lExp.company}`) >= 0.5 ||
+          (ae.company && lExp.company && overlapRatio(ae.company, lExp.company) >= 0.6)
+        );
+        if (!matchAi) {
+          merged.experience.push(lExp);
+        } else {
+          if (lExp.period && (!matchAi.period || (lExp.period.includes(matchAi.period) && lExp.period.length > matchAi.period.length))) {
+            matchAi.period = lExp.period;
+          }
+          if (Array.isArray(lExp.bullets)) {
+            for (const lb of lExp.bullets) {
+              const covered = matchAi.bullets.some(ab => overlapRatio(ab, lb) >= 0.62);
+              if (!covered) matchAi.bullets.push(lb);
+            }
+          }
+        }
+      }
     }
-    if ((!merged.education || merged.education.length === 0) && localParsed.education?.length) {
-      merged.education = localParsed.education;
+
+    // Projects: rescue any omitted projects, project links, or dropped bullets
+    if (!Array.isArray(merged.projects) || merged.projects.length === 0) {
+      if (localParsed.projects?.length) merged.projects = localParsed.projects;
+    } else if (Array.isArray(localParsed.projects)) {
+      merged.projects = merged.projects.map(p => ({ ...p, bullets: [...(p.bullets || [])] }));
+      for (const lProj of localParsed.projects) {
+        const matchAi = merged.projects.find(ap =>
+          (ap.name && lProj.name && overlapRatio(ap.name, lProj.name) >= 0.45) ||
+          (ap.link && lProj.link && ap.link === lProj.link)
+        );
+        if (!matchAi) {
+          merged.projects.push(lProj);
+        } else {
+          if (!matchAi.link && lProj.link) matchAi.link = lProj.link;
+          if (!matchAi.role && lProj.role) matchAi.role = lProj.role;
+          if (Array.isArray(lProj.bullets)) {
+            for (const lb of lProj.bullets) {
+              const covered = matchAi.bullets.some(ab => overlapRatio(ab, lb) >= 0.6);
+              if (!covered) matchAi.bullets.push(lb);
+            }
+          }
+        }
+      }
     }
-    if ((!merged.projects || merged.projects.length === 0) && localParsed.projects?.length) {
-      merged.projects = localParsed.projects;
-    } else if (Array.isArray(merged.projects) && Array.isArray(localParsed.projects)) {
-      merged.projects = merged.projects.map(p => {
-        if (p.link) return p;
-        const matchLocal = localParsed.projects.find(lp => lp.link && lp.name && p.name && lp.name.toLowerCase().slice(0, 14) === p.name.toLowerCase().slice(0, 14));
-        return matchLocal ? { ...p, link: matchLocal.link } : p;
-      });
+
+    // Education: rescue omitted degrees/schooling (e.g. 12th/10th) and full year ranges (2018 - 2022 vs 2022)
+    if (!Array.isArray(merged.education) || merged.education.length === 0) {
+      if (localParsed.education?.length) merged.education = localParsed.education;
+    } else if (Array.isArray(localParsed.education)) {
+      merged.education = merged.education.map(ed => ({ ...ed }));
+      for (const lEdu of localParsed.education) {
+        const matchAi = merged.education.find(ae =>
+          overlapRatio(`${ae.degree} ${ae.institution}`, `${lEdu.degree} ${lEdu.institution}`) >= 0.45
+        );
+        if (!matchAi) {
+          merged.education.push(lEdu);
+        } else if (lEdu.year && (!matchAi.year || (lEdu.year.includes(matchAi.year) && lEdu.year.length > matchAi.year.length))) {
+          matchAi.year = lEdu.year;
+        }
+      }
     }
-    if ((!merged.certifications || merged.certifications.length === 0) && localParsed.certifications?.length) {
-      merged.certifications = localParsed.certifications;
+
+    // Certifications: append any missing certification/honor not covered in AI list
+    if (!Array.isArray(merged.certifications) || merged.certifications.length === 0) {
+      if (localParsed.certifications?.length) merged.certifications = localParsed.certifications;
+    } else if (Array.isArray(localParsed.certifications)) {
+      merged.certifications = [...merged.certifications];
+      for (const lc of localParsed.certifications) {
+        if (!merged.certifications.some(ac => overlapRatio(ac, lc) >= 0.5)) {
+          merged.certifications.push(lc);
+        }
+      }
     }
-    const aiSkillCount = merged.skills ? Object.values(merged.skills).reduce((s, l) => s + (Array.isArray(l) ? l.length : 0), 0) : 0;
-    if (aiSkillCount === 0 && localParsed.skills) merged.skills = localParsed.skills;
+
+    // Skills: rescue valid missing local skills if AI trimmed skill items
+    const aiSkillSet = new Set();
+    if (merged.skills && !Array.isArray(merged.skills)) {
+      for (const arr of Object.values(merged.skills)) {
+        if (Array.isArray(arr)) arr.forEach(s => aiSkillSet.add(String(s).toLowerCase().trim()));
+      }
+    }
+    const aiSkillCount = aiSkillSet.size;
+    if (aiSkillCount === 0 && localParsed.skills) {
+      merged.skills = localParsed.skills;
+    } else if (localParsed.skills && !Array.isArray(localParsed.skills) && merged.skills && !Array.isArray(merged.skills)) {
+      for (const [lCat, lArr] of Object.entries(localParsed.skills)) {
+        if (!Array.isArray(lArr)) continue;
+        const cleanMissing = lArr.filter(item => {
+          const t = String(item || '').trim();
+          const low = t.toLowerCase();
+          return t.length >= 2 && t.length <= 42 && t.split(/\s+/).length <= 5 && !aiSkillSet.has(low) &&
+            !Array.from(aiSkillSet).some(as => as.includes(low) || low.includes(as));
+        });
+        if (cleanMissing.length > 0) {
+          const normCat = this.formatSkillCategoryName(lCat);
+          const targetCat = Object.keys(merged.skills).find(c => c.toLowerCase() === normCat.toLowerCase()) || normCat;
+          if (!merged.skills[targetCat]) merged.skills[targetCat] = [];
+          cleanMissing.forEach(s => {
+            merged.skills[targetCat].push(s);
+            aiSkillSet.add(s.toLowerCase());
+          });
+        }
+      }
+    }
     return merged;
   }
 }

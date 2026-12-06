@@ -18,6 +18,7 @@ const CORS_HEADERS = {
 const SYSTEM_INSTRUCTION = `You are an expert ATS Resume Parsing Engine. Your job is to extract all information from the provided raw resume into a strictly structured, clean JSON object.
 
 Follow these critical extraction rules:
+0. STRICT ZERO-TRIMMING & VERBATIM COMPLETENESS: Extract 100% of the resume across ALL pages. NEVER summarize, condense, shorten, paraphrase, or omit ANY bullet point, job role, project, skill, certification, course, achievement, or education entry. Copy every bullet statement verbatim, preserve all full date ranges (e.g. "2018 - 2022", not just "2022"), preserve every listed skill individually, and include every section present in the input.
 1. Fix OCR, kerning, and line-wrapping errors (e.g. "Mar 202 3" -> "Mar 2023", "Pharmacolog y" -> "Pharmacology", "completenes s" -> "completeness", "G A G A N A" -> "GAGANA").
 2. STRICT GROUNDING: Extract ONLY facts, job titles, employers, metrics, skills, projects, certifications, and education explicitly present in the resume. NEVER invent or infer missing employers, degrees, skills, or numbers.
 3. Experience: Extract every job with exact job title, company name, location, and dates (e.g. "Nov 2023 - Present").
@@ -171,7 +172,7 @@ exports.handler = async function(event, context) {
       const geminiUrl = `${url}?key=${encodeURIComponent(apiKey.trim())}`;
       const genConfig = {
         temperature: 0.1,
-        maxOutputTokens: 8192,
+        maxOutputTokens: 16384,
         responseMimeType: 'application/json'
       };
       if (thinkingMode === 'minimal') {
@@ -188,7 +189,7 @@ exports.handler = async function(event, context) {
         })
       };
       if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-        fetchOpts.signal = AbortSignal.timeout(6500);
+        fetchOpts.signal = AbortSignal.timeout(8500);
       }
       return fetch(geminiUrl, fetchOpts);
     };
@@ -308,6 +309,18 @@ exports.handler = async function(event, context) {
           success: false,
           error: 'NO_RESPONSE',
           message: 'Gemini completed without returning extracted text.'
+        })
+      };
+    }
+
+    if (candidate && candidate.finishReason === 'MAX_TOKENS') {
+      return {
+        statusCode: 502,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          success: false,
+          error: 'MAX_TOKENS',
+          message: 'AI output reached token limit before finishing resume JSON.'
         })
       };
     }

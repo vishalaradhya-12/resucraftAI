@@ -489,7 +489,6 @@ mark.kw-matched {
 
 .classic-section {
   margin-bottom: 12px;
-  page-break-inside: avoid;
 }
 
 .classic-section:last-child {
@@ -977,7 +976,6 @@ mark.kw-matched {
 
   .classic-section {
     margin-bottom: 11px !important;
-    page-break-inside: avoid !important;
   }
 
   .classic-section:last-child {

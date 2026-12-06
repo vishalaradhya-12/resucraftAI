@@ -1014,4 +1014,75 @@ test('AWS keyword neutrality never injects Redshift and reconcileWithFallback pr
   assert.strictEqual(merged.education.length, 1, 'Missing AI education section must fall back cleanly');
 });
 
+// 26. Zero-Trimming Integrity Guard: Partial AI omissions never drop bullets, projects, degrees, full dates, skills, or certs
+test('Anti-trimming reconciliation preserves all bullets, projects, full year ranges, skills, certs, and un-colonized headings', () => {
+  const fullResumeText = `TAFEEM IMTIYAZ SHAIKH
+tafeemshaikh25@gmail.com | +91 9449422418
+SUMMARY
+Analytical and detail-oriented professional with 3+ years of experience seeking role as a data or business analyst. Skilled in leveraging data insights to improve operational efficiency and deliver impactful data-driven solutions.
+SKILLS
+TECHNICAL SKILLS
+SQL, Python, PowerBI, ETL, MS-Excel
+SOFT SKILLS
+Leadership, Team Management
+EXPERIENCE
+Data Analyst
+Oracle Cerner, Bengaluru, KA
+Feb 2023 - Present
+• Designed 50+ custom dashboards using SQL, CCL and Power BI.
+• Built Smart Templates improving provider workflow efficiency by 15%.
+• Developed reporting across Revenue Cycle and Pharmacy reducing manual reporting by 26%.
+• Conducted requirement gathering and root cause analysis using SQL and CCL.
+PROJECTS
+AI Based Proctoring System for Online Test
+• Built real-time AI proctoring system using Python, OpenCV, and TensorFlow.
+Customer Segmentation Dashboard
+• Segmented 50K+ customers using SQL and Power BI.
+EDUCATION DETAILS
+B.E. in Computer Science
+VTU Belagavi
+2018 - 2022
+Higher Secondary (12th)
+St. Paul PU College
+2016 - 2018
+CERTIFICATIONS & ACHIEVEMENTS
+• Microsoft Power BI Data Analyst (PL-300)
+• Google Data Analytics Certificate`;
+
+  const localParsed = parser.parseText(fullResumeText);
+  assert.ok(localParsed.skills['Technical Skills'] && localParsed.skills['SOFT SKILLS'], 'Un-colonized uppercase subheadings inside SKILLS must keep skills intact');
+  assert.ok(localParsed.skills['SOFT SKILLS'].includes('Leadership'), 'Items under un-colonized SOFT SKILLS heading must stay under SOFT SKILLS');
+  assert.strictEqual(localParsed.projects.length, 2, 'Local parse must preserve all 2 projects');
+  assert.strictEqual(localParsed.education.length, 2, 'EDUCATION DETAILS header must preserve all 2 education rows');
+  assert.strictEqual(localParsed.certifications.length, 2, 'CERTIFICATIONS & ACHIEVEMENTS header must preserve all 2 certs');
+
+  // Simulate an AI response that trimmed half the resume
+  const partialAiParsed = {
+    name: 'TAFEEM IMTIYAZ SHAIKH',
+    email: 'tafeemshaikh25@gmail.com',
+    summary: 'Analytical professional with 3+ years of experience.',
+    skills: { 'Technical Skills': ['SQL', 'Python'] },
+    experience: [{
+      title: 'Data Analyst',
+      company: 'Oracle Cerner',
+      location: 'Bengaluru, KA',
+      period: 'Feb 2023 - Present',
+      bullets: ['Designed 50+ custom dashboards using SQL, CCL and Power BI.', 'Built Smart Templates improving provider workflow efficiency by 15%.']
+    }],
+    projects: [{ name: 'AI Based Proctoring System for Online Test', link: '', tech: 'Python, OpenCV', bullets: ['Built real-time AI proctoring system using Python, OpenCV, and TensorFlow.'] }],
+    education: [{ degree: 'B.E. in Computer Science', institution: 'VTU Belagavi', location: '', year: '2022' }],
+    certifications: ['Microsoft Power BI Data Analyst (PL-300)']
+  };
+
+  const reconciled = parser.reconcileWithFallback(partialAiParsed, localParsed);
+  assert.ok(reconciled.summary.includes('deliver impactful data-driven solutions'), 'Must restore full summary when AI condensed it');
+  assert.strictEqual(reconciled.experience[0].bullets.length, 4, 'Must recover all 4 experience bullets without trimming');
+  assert.strictEqual(reconciled.projects.length, 2, 'Must recover 2nd omitted project');
+  assert.strictEqual(reconciled.education.length, 2, 'Must recover omitted 12th education entry');
+  assert.strictEqual(reconciled.education[0].year, '2018 - 2022', 'Must restore full 2018 - 2022 date range');
+  assert.strictEqual(reconciled.certifications.length, 2, 'Must recover 2nd omitted certification');
+  const allSkillsStr = JSON.stringify(reconciled.skills);
+  assert.ok(allSkillsStr.includes('PowerBI') && allSkillsStr.includes('MS-Excel') && allSkillsStr.includes('Leadership'), 'Must preserve skills omitted by AI');
+});
+
 runAll();

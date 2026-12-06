@@ -2304,15 +2304,29 @@ class ResuCraftApp {
       });
     }
 
-    if (this.resumeData.projects) {
+    if (this.resumeData.projects && this.resumeData.projects.length > 0) {
       plain += `PROJECTS\n`;
       this.resumeData.projects.forEach(p => {
-        plain += `${p.name} (${p.tech || ''})\n`;
+        plain += `${p.name}${p.tech ? ` (${p.tech})` : ''}${p.link ? ` - ${p.link}` : ''}\n`;
         if (p.bullets) {
           p.bullets.forEach(b => plain += `• ${b}\n`);
         }
         plain += '\n';
       });
+    }
+
+    if (this.resumeData.certifications && this.resumeData.certifications.length > 0) {
+      plain += `CERTIFICATIONS\n`;
+      this.resumeData.certifications.forEach(c => plain += `• ${c}\n`);
+      plain += '\n';
+    }
+
+    if (this.resumeData.education && this.resumeData.education.length > 0) {
+      plain += `EDUCATION\n`;
+      this.resumeData.education.forEach(edu => {
+        plain += `${edu.degree || ''}${edu.institution ? ` - ${edu.institution}` : ''}${edu.location ? ` (${edu.location})` : ''}${edu.year ? ` | ${edu.year}` : ''}\n`;
+      });
+      plain += '\n';
     }
 
     navigator.clipboard.writeText(plain).then(() => {
