@@ -596,14 +596,28 @@ class ResuCraftApp {
       try {
         const rawText = await window.resumeParser.extractTextFromFile(file);
         this._lastExtractedRawText = rawText;
-        if (isImageResume) {
+        const isScannedPdf = !isImageResume && file.name && file.name.toLowerCase().endsWith('.pdf') && (!rawText || rawText.trim().length < 60);
+        if (isImageResume || isScannedPdf) {
+          if (scannerDropStatus && isScannedPdf) {
+            scannerDropStatus.style.display = 'block';
+            scannerDropStatus.innerText = `Scanned PDF detected — running Gemini Vision on ${file.name}...`;
+          }
           const images = await window.resumeParser.extractVisualParts(file);
-          const aiParsed = await window.resumeParser.parseWithGemini('', { images });
-          if (seq !== this._scannerParseSeq) return;
-          applyParsedToScanner(aiParsed, 'Gemini Vision Verified');
-          if (scannerDropStatus) scannerDropStatus.innerText = '';
-          this.showToast(`Loaded ${aiParsed.name || file.name}. Click "Evaluate & Tailor Resume" to continue.`, 'success');
-          return;
+          try {
+            const aiParsed = await window.resumeParser.parseWithGemini(rawText || '', { images });
+            if (seq !== this._scannerParseSeq) return;
+            const localFallback = rawText && rawText.trim().length > 0 ? window.resumeParser.parseText(rawText) : null;
+            const finalParsed = (localFallback && typeof window.resumeParser.reconcileWithFallback === 'function')
+              ? window.resumeParser.reconcileWithFallback(aiParsed, localFallback)
+              : aiParsed;
+            applyParsedToScanner(finalParsed, 'Gemini Vision Verified');
+            if (scannerDropStatus) scannerDropStatus.innerText = '';
+            this.showToast(`Loaded ${finalParsed.name || file.name}. Click "Evaluate & Tailor Resume" to continue.`, 'success');
+            return;
+          } catch (visionErr) {
+            if (isImageResume) throw visionErr;
+            // Fallback cleanly to local parser only if offline/quota fails on a scanned PDF
+          }
         }
         const parsed = window.resumeParser.parseText(rawText);
         applyParsedToScanner(parsed, 'Instant Scan');

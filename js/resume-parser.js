@@ -30,15 +30,43 @@ class ResumeParser {
     }
   }
 
-  readImageFileAsPart(file) {
+  readImageFileAsPart(file, maxWidth = 1400, quality = 0.78) {
     return new Promise((resolve) => {
       if (!file) return resolve(null);
       const reader = new FileReader();
       reader.onload = (e) => {
         const dataUrl = e.target && e.target.result ? String(e.target.result) : '';
         if (!dataUrl) return resolve(null);
-        const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
-        resolve({ mimeType: mimeMatch ? mimeMatch[1] : (file.type || 'image/jpeg'), data: dataUrl });
+        if (typeof Image === 'undefined' || typeof document === 'undefined' || typeof document.createElement !== 'function') {
+          const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+          return resolve({ mimeType: mimeMatch ? mimeMatch[1] : (file.type || 'image/jpeg'), data: dataUrl });
+        }
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxH = 2000;
+            const scale = Math.min(1, maxWidth / Math.max(img.width || 1, 1), maxH / Math.max(img.height || 1, 1));
+            const w = Math.max(1, Math.round((img.width || maxWidth) * scale));
+            const h = Math.max(1, Math.round((img.height || maxH) * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error('Canvas 2D unavailable');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            return resolve({ mimeType: 'image/jpeg', data: canvas.toDataURL('image/jpeg', quality) });
+          } catch (canvasErr) {
+            const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+            return resolve({ mimeType: mimeMatch ? mimeMatch[1] : (file.type || 'image/jpeg'), data: dataUrl });
+          }
+        };
+        img.onerror = () => {
+          const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+          resolve({ mimeType: mimeMatch ? mimeMatch[1] : (file.type || 'image/jpeg'), data: dataUrl });
+        };
+        img.src = dataUrl;
       };
       reader.onerror = () => resolve(null);
       reader.readAsDataURL(file);
@@ -75,17 +103,21 @@ class ResumeParser {
       const page = await pdf.getPage(pageNum);
       const textContent = await page.getTextContent();
 
-      // Build normalized visual items with (x, y, width, height, str) so paint-order PDFs read top-to-bottom cleanly
+      // Build normalized visual items with (x, y, width, height, bold, str) so paint-order PDFs read cleanly
+      const styles = textContent.styles || {};
       const items = (textContent.items || [])
         .map(it => {
           const tx = it.transform || [1, 0, 0, 1, 0, 0];
           const height = Math.max(Math.abs(tx[3]) || Math.abs(tx[0]) || it.height || 10, 6);
+          const fontInfo = `${it.fontName || ''} ${(styles[it.fontName] && styles[it.fontName].fontFamily) || ''}`;
+          const bold = /bold|black|heavy|semibold|demi|medi|-b$|\.b$|_b\b/i.test(fontInfo);
           return {
             str: it.str || '',
             x: tx[4] || 0,
             y: tx[5] || 0,
             w: it.width || 0,
-            h: height
+            h: height,
+            bold
           };
         })
         .filter(it => it.str.length > 0);
@@ -166,7 +198,8 @@ class ResumeParser {
             prevEnd = effEndX(it);
           }
           const cleanedLine = this.collapseTrackedCaps(this.stripInlineDividers(lineStr).trim());
-          if (cleanedLine) out.push({ y: line.y, text: cleanedLine });
+          const allBold = visibleItems.length > 0 && visibleItems.every(i => i.bold);
+          if (cleanedLine) out.push({ y: line.y, text: cleanedLine, allBold });
         }
         return out;
       };
@@ -244,7 +277,7 @@ class ResumeParser {
                 const isShortHeading = prevText.length > 0 && prevText.length <= 36 && prevRow.items.every(i => effEndX(i) <= gx + 4);
                 const gapBelowPrev = prevRow.y - allRows[footerStartIdx].y;
                 const gapAbovePrev = allRows[footerStartIdx - 2].y - prevRow.y;
-                if (isShortHeading && (gapAbovePrev >= gapBelowPrev * 1.1 || prevRow.items[0].h >= 10.5)) {
+                if (isShortHeading && (gapAbovePrev >= gapBelowPrev * 1.1 || prevRow.items[0].h >= 10.5 || prevRow.items.every(i => i.bold))) {
                   footerStartIdx--;
                 } else {
                   break;
@@ -366,11 +399,140 @@ class ResumeParser {
     return fullText;
   }
 
+  /**
+   * Converts Mammoth HTML into column-aware, bullet-preserved plain text so 2-column
+   * Word table resumes stay ordered vertically by column instead of scrambling rows.
+   */
+  htmlToStructuredResumeText(html) {
+    if (!html || typeof html !== 'string') return '';
+    const decodeEntities = (s) => s
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#0?39;|&apos;/gi, "'")
+      .replace(/&ndash;/gi, '–')
+      .replace(/&mdash;/gi, '—')
+      .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+
+    if (typeof DOMParser !== 'undefined') {
+      try {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const outLines = [];
+
+        const extractBlockLines = (node) => {
+          const lines = [];
+          const walk = (el) => {
+            if (!el) return;
+            if (el.nodeType === 3) {
+              const t = el.textContent.replace(/\s+/g, ' ').trim();
+              if (t) lines.push(t);
+              return;
+            }
+            if (el.nodeType !== 1) return;
+            const tag = el.tagName.toUpperCase();
+            if (tag === 'TABLE') {
+              const rows = Array.from(el.querySelectorAll(':scope > tbody > tr, :scope > tr'));
+              const grid = rows.map(tr => Array.from(tr.children).filter(c => c.tagName === 'TD' || c.tagName === 'TH'));
+              const maxCols = grid.reduce((m, r) => Math.max(m, r.length), 0);
+              const isLayoutTable = maxCols >= 2 && maxCols <= 3 && grid.some(r => r.some(cell =>
+                cell.querySelectorAll('p, li, h1, h2, h3, h4, ul, ol').length >= 2 || (cell.textContent || '').trim().length > 90
+              ));
+              if (isLayoutTable) {
+                for (let c = 0; c < maxCols; c++) {
+                  for (const row of grid) {
+                    if (row[c]) lines.push(...extractBlockLines(row[c]));
+                  }
+                }
+              } else {
+                for (const row of grid) {
+                  const rowParts = row.map(cell => extractBlockLines(cell).join(' ')).filter(Boolean);
+                  if (rowParts.length > 0) lines.push(rowParts.join('  |  '));
+                }
+              }
+              return;
+            }
+            if (tag === 'UL' || tag === 'OL') {
+              Array.from(el.children).forEach(li => {
+                if (li.tagName === 'LI') {
+                  const liLines = extractBlockLines(li);
+                  if (liLines.length > 0) {
+                    const first = liLines[0].replace(/^[•\-*]\s*/, '');
+                    lines.push(`• ${first}`, ...liLines.slice(1));
+                  }
+                }
+              });
+              return;
+            }
+            if (/^(?:P|H[1-6]|DIV|LI|SECTION|HEADER)$/.test(tag)) {
+              const txt = el.innerHTML
+                ? decodeEntities(el.innerHTML.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''))
+                : (el.textContent || '');
+              const innerComplex = el.querySelector && el.querySelector('table, ul, ol, p, div');
+              if (innerComplex) {
+                Array.from(el.childNodes).forEach(walk);
+              } else {
+                txt.split('\n').forEach(l => {
+                  const clean = l.replace(/\s+/g, ' ').trim();
+                  if (clean) lines.push(clean);
+                });
+              }
+              return;
+            }
+            Array.from(el.childNodes).forEach(walk);
+          };
+          walk(node);
+          return lines;
+        };
+
+        if (doc.body) outLines.push(...extractBlockLines(doc.body));
+        const joined = outLines.join('\n').trim();
+        if (joined) return joined;
+      } catch (e) {}
+    }
+
+    // Non-DOM fallback: reorder multi-block layout tables column-by-column before flattening HTML
+    const stripTagsToLines = (frag) => decodeEntities(
+      frag
+        .replace(/<li[^>]*>/gi, '\n• ')
+        .replace(/<\/(?:p|div|h[1-6]|tr|li|ul|ol|table)>/gi, '\n')
+        .replace(/<\/(?:td|th)>/gi, '  |  ')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<[^>]+>/g, '')
+    ).replace(/\n{3,}/g, '\n\n').trim();
+
+    const reorderedHtml = html.replace(/<table[^>]*>([\s\S]*?)<\/table>/gi, (_, tblInner) => {
+      const trMatches = [...tblInner.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+      if (trMatches.length === 0) return tblInner;
+      const grid = trMatches.map(m => [...m[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(cm => cm[1]));
+      const maxCols = grid.reduce((mx, r) => Math.max(mx, r.length), 0);
+      const isLayout = maxCols >= 2 && maxCols <= 3 && grid.some(r => r.some(cell => (cell.match(/<(?:p|li|h[1-6]|ul|ol)/gi) || []).length >= 2 || cell.replace(/<[^>]+>/g, '').trim().length > 90));
+      if (!isLayout) return tblInner;
+      const colChunks = [];
+      for (let c = 0; c < maxCols; c++) {
+        for (const row of grid) {
+          if (row[c]) colChunks.push(stripTagsToLines(row[c]));
+        }
+      }
+      return '\n' + colChunks.filter(Boolean).join('\n') + '\n';
+    });
+
+    return stripTagsToLines(reorderedHtml);
+  }
+
   async extractFromDOCX(file) {
     if (!window.mammoth) {
       throw new Error('Word document reader is still loading. Please try again in 2 seconds.');
     }
     const arrayBuffer = await file.arrayBuffer();
+    if (typeof window.mammoth.convertToHtml === 'function') {
+      try {
+        const htmlResult = await window.mammoth.convertToHtml({ arrayBuffer });
+        const structured = this.htmlToStructuredResumeText(htmlResult && htmlResult.value ? htmlResult.value : '');
+        if (structured && structured.trim().length > 0) return structured;
+      } catch (htmlErr) { }
+    }
     const result = await window.mammoth.extractRawText({ arrayBuffer });
     return result.value || '';
   }
@@ -1839,7 +2001,7 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       throw new Error('Resume content is too short for AI parsing.');
     }
 
-    const apiKey = options.apiKey || localStorage.getItem('resucraft_gemini_key') || '';
+    const apiKey = options.apiKey || (typeof localStorage !== 'undefined' ? localStorage.getItem('resucraft_gemini_key') : '') || '';
 
     // Direct Client-Side First: If user entered an API key, call Gemini directly (0 Netlify credits used!)
     if (apiKey) {
@@ -1850,11 +2012,23 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       }
     }
 
-    const payload = {
+    let imgs = Array.isArray(options.images) ? options.images : [];
+    let payload = {
       text: rawText,
       apiKey: apiKey || undefined,
-      images: options.images || []
+      images: imgs
     };
+    // Guard against Vercel serverless 4.5MB body limit on multi-page visual payloads
+    while (imgs.length > 0 && JSON.stringify(payload).length > 3400000) {
+      if (imgs.length === 1 && rawText && rawText.trim().length >= 200) {
+        imgs = [];
+      } else if (imgs.length > 1) {
+        imgs = imgs.slice(0, imgs.length - 1);
+      } else {
+        break;
+      }
+      payload = { ...payload, images: imgs };
+    }
 
     const headers = {
       'Content-Type': 'application/json'

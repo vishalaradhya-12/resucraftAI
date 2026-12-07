@@ -1091,4 +1091,112 @@ CERTIFICATIONS & ACHIEVEMENTS
   assert.ok(allSkillsStr.includes('PowerBI') && allSkillsStr.includes('MS-Excel') && allSkillsStr.includes('Leadership'), 'Must preserve skills omitted by AI');
 });
 
+// 27. Structured DOCX HTML Table & List Extraction + Legacy Raw Fallback
+test('DOCX convertToHtml preserves column reading order in layout tables and bullet prefixes', async () => {
+  const docxHtml = `
+    <p><strong>ROHAN SHARMA</strong></p>
+    <p>rohan@dev.io | +91 9876543210</p>
+    <table>
+      <tr>
+        <td>
+          <h3>SKILLS</h3>
+          <ul><li>Python</li><li>FastAPI</li><li>Docker</li></ul>
+          <h3>EDUCATION</h3>
+          <p>B.Tech CSE – IIIT Hyderabad (2021)</p>
+        </td>
+        <td>
+          <h3>EXPERIENCE</h3>
+          <p>Backend Engineer | Razorpay | Jul 2021 - Present</p>
+          <ul><li>Scaled payment webhooks by 3x across 10M daily events.</li><li>Reduced P99 DB latency by 40ms using read replicas.</li></ul>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  ctx.window.mammoth = {
+    convertToHtml: async () => ({ value: docxHtml }),
+    extractRawText: async () => ({ value: 'FALLBACK' })
+  };
+
+  const extracted = await parser.extractFromDOCX({ arrayBuffer: async () => new ArrayBuffer(8) });
+  assert.ok(extracted.includes('• Scaled payment webhooks'), 'List items must preserve bullet markers');
+  assert.ok(extracted.indexOf('SKILLS') < extracted.indexOf('EDUCATION') && extracted.indexOf('EDUCATION') < extracted.indexOf('EXPERIENCE'),
+    '2-column DOCX table must emit left sidebar before right experience column');
+
+  const parsed = parser.parseText(extracted);
+  assert.strictEqual(parsed.name, 'ROHAN SHARMA');
+  assert.strictEqual(parsed.experience.length, 1);
+  assert.strictEqual(parsed.experience[0].company, 'Razorpay');
+  assert.strictEqual(parsed.experience[0].bullets.length, 2);
+  assert.strictEqual(parsed.education.length, 1);
+
+  // Also confirm extractRawText fallback works if convertToHtml is absent
+  ctx.window.mammoth = { extractRawText: async () => ({ value: 'PLAIN DOCX TEXT' }) };
+  const rawFallback = await parser.extractFromDOCX({ arrayBuffer: async () => new ArrayBuffer(8) });
+  assert.strictEqual(rawFallback, 'PLAIN DOCX TEXT');
+});
+
+// 28. PDF Bold Style Footer Detection & Large-Payload Guard in parseWithGemini
+test('PDF font bold styles mark footer headers accurately and parseWithGemini sheds oversized image payloads safely', async () => {
+  const boldFooterItems = [
+    { str: 'ANANYA VERMA', transform: [1, 0, 0, 16, 200, 770], width: 120, fontName: 'F1-Bold' },
+    { str: 'SKILLS', transform: [1, 0, 0, 9.5, 40, 710], width: 50, fontName: 'F1-Bold' },
+    { str: 'SQL, Python', transform: [1, 0, 0, 9.5, 40, 694], width: 80, fontName: 'F2-Reg' },
+    { str: 'Linux, Git', transform: [1, 0, 0, 9.5, 40, 678], width: 70, fontName: 'F2-Reg' },
+    { str: 'EXPERIENCE', transform: [1, 0, 0, 9.5, 240, 710], width: 80, fontName: 'F1-Bold' },
+    { str: 'Data Analyst at FinCorp', transform: [1, 0, 0, 9.5, 240, 694], width: 140, fontName: 'F2-Reg' },
+    { str: 'Automated monthly reconciliation workflows across 20 ledgers.', transform: [1, 0, 0, 9.5, 240, 678], width: 290, fontName: 'F2-Reg' },
+    // Same small 9.5pt font size as body prose, only distinguished by Bold font metadata
+    { str: 'CERTIFICATIONS', transform: [1, 0, 0, 9.5, 40, 640], width: 85, fontName: 'F1-Bold' },
+    { str: 'Microsoft Certified: Power BI Data Analyst Associate & Databricks Lakehouse Fundamentals', transform: [1, 0, 0, 9.5, 40, 624], width: 490, fontName: 'F2-Reg' }
+  ];
+
+  ctx.window.pdfjsLib = {
+    GlobalWorkerOptions: {},
+    getDocument: () => ({
+      promise: Promise.resolve({
+        numPages: 1,
+        getPage: async () => ({
+          getTextContent: async () => ({
+            items: boldFooterItems,
+            styles: { 'F1-Bold': { fontFamily: 'Inter-Bold' }, 'F2-Reg': { fontFamily: 'Inter-Regular' } }
+          })
+        })
+      })
+    })
+  };
+
+  const extracted = await parser.extractFromPDF({ arrayBuffer: async () => new ArrayBuffer(8) });
+  assert.ok(extracted.indexOf('EXPERIENCE') < extracted.indexOf('CERTIFICATIONS'),
+    'Same-size bold footer heading before spanning text must stay with bottom band after right column');
+
+  // Verify payload shedding above 3.4MB before hitting serverless endpoint
+  let capturedPayloadSize = 0;
+  let capturedImageCount = -1;
+  const origFetch = ctx.fetch;
+  ctx.fetch = async (url, opts) => {
+    capturedPayloadSize = opts.body.length;
+    capturedImageCount = JSON.parse(opts.body).images.length;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: { name: 'ANANYA VERMA', skills: { Technical: ['SQL'] } } })
+    };
+  };
+  try {
+    const bigDummyB64 = 'A'.repeat(1_800_000);
+    await parser.parseWithGemini('ANANYA VERMA\n' + 'SQL '.repeat(60), {
+      images: [
+        { mimeType: 'image/jpeg', data: bigDummyB64 },
+        { mimeType: 'image/jpeg', data: bigDummyB64 },
+        { mimeType: 'image/jpeg', data: bigDummyB64 }
+      ]
+    });
+  } finally {
+    ctx.fetch = origFetch;
+  }
+  assert.ok(capturedPayloadSize <= 3400000, `Payload must shed below 3.4MB safety threshold, got ${capturedPayloadSize}`);
+  assert.ok(capturedImageCount <= 1, `Expected excess page images trimmed cleanly, got ${capturedImageCount}`);
+});
+
 runAll();
