@@ -428,7 +428,8 @@ const NOISE_BLACKLIST = new Set([
   "computer science", "information technology", "analytics", "data & analytics", "data and analytics", "product controllers",
   "business banking", "consumer and business banking", "analytics solutions", "analytics framework", "product delivery",
   "capabilities", "control outcomes", "scalable insights", "reporting efficiency", "data transformation tools", "visualization tools",
-  "data visualization tools", "job", "description", "summary", "ist", "profiling", "querying", "transforming data", "analyze", "analyse"
+  "data visualization tools", "job", "description", "summary", "ist", "profiling", "querying", "transforming data", "analyze", "analyse",
+  "orchestration tools", "orchestration"
 ]);
 
 class ResumeEngine {
@@ -563,6 +564,10 @@ class ResumeEngine {
       // Repair unmatched trailing/leading parentheses (e.g. "Finite Element Analysis (FEA" -> "Finite Element Analysis")
       if ((clean.match(/\(/g) || []).length > (clean.match(/\)/g) || []).length) {
         clean = clean.replace(/\([^)]*$/, '').trim();
+      }
+      while ((clean.match(/\)/g) || []).length > (clean.match(/\(/g) || []).length) {
+        if (/\)$/.test(clean)) clean = clean.replace(/\)$/, '').trim();
+        else clean = clean.replace(/\)/, '').trim();
       }
       clean = clean.replace(/\s+/g, ' ').replace(/^[^a-zA-Z0-9.+]+|[,.;:\s]+$/g, '').trim();
       clean = clean.replace(/^(?:such\s+as|for\s+example|e\.g\.?|i\.e\.?|including|like|across|through|using|with)\s+/i, '').trim();
