@@ -1199,4 +1199,58 @@ test('PDF font bold styles mark footer headers accurately and parseWithGemini sh
   assert.ok(capturedImageCount <= 1, `Expected excess page images trimmed cleanly, got ${capturedImageCount}`);
 });
 
+// 29. JPMorgan JD Extracts Clean Concrete Tools Without Verb Fragments, Abstract Fluff, or BigQuery Leak
+test('JPMorgan Chase JD extracts Alteryx, Snowflake, Databricks, Jira, Tableau, SQL, Python cleanly with zero fluff', () => {
+  const jpmJd = `Job summary
+As an Analytics Solutions Associate, you will build and deploy Alteryx workflows and Tableau dashboards, and use SQL and Python on Snowflake and Databricks to curate datasets and enable scalable insights. You will apply governance discipline using Jira to manage priorities and support selective application of artificial intelligence and machine learning techniques.
+Required qualifications, capabilities, and skills
+- Hands-on experience in data transformation tools, such as Alteryx
+- Experience in data visualization tools, such as Tableau
+- Advanced SQL and Python skills
+- Leverage Snowflake and Databricks to curate datasets
+- Strong data governance mindset and experience in agile project management tools such as Jira`;
+
+  const res = engine.extractJDKeywords(jpmJd);
+  const terms = res.keywords.map(k => k.term);
+  assert.ok(terms.includes('Alteryx'), `Expected Alteryx in ${JSON.stringify(terms)}`);
+  assert.ok(terms.includes('Snowflake'), `Expected Snowflake in ${JSON.stringify(terms)}`);
+  assert.ok(terms.includes('Databricks'), `Expected Databricks in ${JSON.stringify(terms)}`);
+  assert.ok(terms.includes('Jira'), `Expected Jira in ${JSON.stringify(terms)}`);
+  assert.ok(!terms.some(t => /deploy Alteryx workflows|Snowflake \/ BigQuery|^business$|^transparency$/i.test(t)),
+    `JD extractor must never emit verb phrases, BigQuery paired onto Snowflake, or generic fluff: ${JSON.stringify(terms)}`);
+});
+
+// 30. Repeated 1-Click Tailor & Bullet Weaving Never Stack Clauses, Repeat "while sustaining", or Emit "workflows workflows"
+test('Bullet tailoring is strictly idempotent, clean, and never stacks repeated clauses across multiple clicks', () => {
+  const resume = {
+    name: 'VISHAL ARADHYA',
+    summary: 'Senior Business Analyst with 3+ years of analytics experience.',
+    skills: { 'Data Visualization Tools': ['Power BI', 'Tableau'], 'Programming & Querying': ['SQL', 'Python'] },
+    experience: [{
+      title: 'Senior Executive - Analytics',
+      company: 'Titan Company Ltd (Jewellery Division)',
+      bullets: [
+        'Identified ₹1.2 Cr of excess inventory across 25K+ SKUs.',
+        'Improved inventory turnover by 12% by identifying slow-moving jewellery designs and recommending replenishment strategies.'
+      ]
+    }]
+  };
+
+  const evalRes = engine.evaluateATS(resume, 'Required: Alteryx, Snowflake, Databricks, Jira, deploy Alteryx workflows, transparency');
+  engine.autoTailorResume(resume, evalRes.missingKeywords, '');
+  // Simulate second click on Weave / AutoTailor + manual weave
+  engine.autoTailorResume(resume, evalRes.missingKeywords, '');
+  engine.weaveKeywordIntoExperience(resume, 'Databricks');
+
+  const allBullets = resume.experience[0].bullets;
+  assert.strictEqual(allBullets.length, 2, 'Weave must enhance cleanly in place without cloning duplicate bullets');
+  for (const b of allBullets) {
+    assert.ok(!/while sustaining/i.test(b), `Must never emit repetitive "while sustaining" boilerplate: ${b}`);
+    assert.ok(!/\b(\w+)\s+\1\b/i.test(b), `Must never emit duplicated adjacent words (e.g. workflows workflows): ${b}`);
+    assert.ok(!b.includes('BigQuery'), `Must never inject BigQuery for Snowflake-only JD: ${b}`);
+    assert.ok(!b.includes('transparency') && !b.includes('deploy Alteryx'), `Must sanitize fluff/verbs before weaving: ${b}`);
+    assert.ok(b.split(/\s+/).length <= 38, `Tailored bullet must remain concise without clause stacking: ${b}`);
+  }
+});
+
 runAll();

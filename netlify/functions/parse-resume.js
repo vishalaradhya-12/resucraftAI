@@ -85,6 +85,13 @@ Follow these critical extraction rules:
   ]
 }`;
 
+const TAILOR_SYSTEM_INSTRUCTION = `You are a Principal Technical Resume Writer. Rewrite ONLY the provided resume bullet(s) so the specified target JD skills or tools weave naturally and credibly into the candidate's ACTUAL domain and role.
+
+Strict rules:
+1. STRICT GROUNDING: Preserve every real employer domain detail, tool context, and EVERY original number, percentage, or currency metric verbatim (e.g. keep 12%, 25K+, Rs/INR/USD exact — NEVER invent metrics or fabricate companies).
+2. EXECUTIVE GRAMMAR: Write ONE crisp, cohesive Google XYZ accomplishment sentence (~18-32 words). NEVER glue repetitive comma-tails (like "while sustaining 12% operational impact"), NEVER duplicate words (like "workflows workflows"), and NEVER output leading bullet glyphs.
+3. Return ONLY raw JSON: { "tailoredBullets": [ { "expIdx": 0, "bIdx": 0, "text": "..." } ] }`;
+
 exports.handler = async function(event, context) {
   // Handle CORS preflight
   if (event.httpMethod === 'OPTIONS') {
@@ -120,8 +127,9 @@ exports.handler = async function(event, context) {
       };
     }
 
+    const isTailorMode = payload.mode === 'tailor' && Array.isArray(payload.bullets) && payload.bullets.length > 0;
     const { text, images } = payload;
-    if (!text && (!images || images.length === 0)) {
+    if (!isTailorMode && !text && (!images || images.length === 0)) {
       return {
         statusCode: 400,
         headers: CORS_HEADERS,
@@ -133,16 +141,27 @@ exports.handler = async function(event, context) {
       };
     }
 
-    // Build Gemini multimodal parts
-    const parts = [
-      { text: SYSTEM_INSTRUCTION }
-    ];
+    // Build Gemini multimodal parts (extraction mode or semantic bullet tailoring mode)
+    const parts = isTailorMode
+      ? [
+          { text: TAILOR_SYSTEM_INSTRUCTION },
+          {
+            text: JSON.stringify({
+              targetKeywords: Array.isArray(payload.keywords) ? payload.keywords.slice(0, 6) : [],
+              jobDescriptionContext: String(payload.jdText || '').slice(0, 1400),
+              bullets: payload.bullets.slice(0, 4)
+            })
+          }
+        ]
+      : [
+          { text: SYSTEM_INSTRUCTION }
+        ];
 
-    if (text) {
+    if (!isTailorMode && text) {
       parts.push({ text: `RAW RESUME CONTENT TO EXTRACT:\n\n${text}` });
     }
 
-    if (Array.isArray(images) && images.length > 0) {
+    if (!isTailorMode && Array.isArray(images) && images.length > 0) {
       for (const img of images) {
         if (img.data && img.mimeType) {
           parts.push({

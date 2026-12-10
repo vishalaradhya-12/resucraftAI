@@ -198,12 +198,68 @@ const CANONICAL_SKILL_ONTOLOGY = [
     experienceTemplate: "Integrated cloud data pipelines and services on Microsoft Azure, orchestrating reliable reporting workflows."
   },
   {
-    id: "snowflake_bigquery",
-    canonical: "Snowflake / BigQuery",
-    category: "Data Infrastructure and Engineering",
+    id: "snowflake",
+    canonical: "Snowflake",
+    category: "Cloud & Infrastructure",
     skillType: "platform",
-    aliases: ["snowflake", "bigquery", "google bigquery", "data warehouse"],
-    experienceTemplate: "Structured high-performance analytical data marts in cloud data warehouses, reducing analytics query latency by 45%."
+    aliases: ["snowflake"],
+    experienceTemplate: "Structured high-performance analytical datasets and query pipelines in Snowflake, reducing reporting latency."
+  },
+  {
+    id: "bigquery",
+    canonical: "BigQuery",
+    category: "Cloud & Infrastructure",
+    skillType: "platform",
+    aliases: ["bigquery", "google bigquery"],
+    experienceTemplate: "Curated analytical data marts and scheduled queries in Google BigQuery for enterprise reporting."
+  },
+  {
+    id: "databricks",
+    canonical: "Databricks",
+    category: "Cloud & Infrastructure",
+    skillType: "platform",
+    aliases: ["databricks", "databricks lakehouse"],
+    experienceTemplate: "Engineered scalable dataset transformations and analytics pipelines on Databricks."
+  },
+  {
+    id: "alteryx",
+    canonical: "Alteryx",
+    category: "Tools & Platforms",
+    skillType: "tool",
+    aliases: ["alteryx", "alteryx workflows", "alteryx server", "alteryx designer"],
+    experienceTemplate: "Automated recurring reporting and data validation workflows in Alteryx, reducing manual effort and operational risk."
+  },
+  {
+    id: "jira",
+    canonical: "Jira",
+    category: "Tools & Platforms",
+    skillType: "tool",
+    aliases: ["jira"],
+    experienceTemplate: "Managed analytics delivery execution, sprint tracking, and stakeholder priorities in Jira."
+  },
+  {
+    id: "anomaly_detection",
+    canonical: "Anomaly Detection",
+    category: "Analytics & ML Skills",
+    skillType: "methodology",
+    aliases: ["anomaly detection"],
+    experienceTemplate: "Implemented automated Anomaly Detection controls across operational datasets to flag reporting discrepancies early."
+  },
+  {
+    id: "predictive_analytics",
+    canonical: "Predictive Analytics",
+    category: "Analytics & ML Skills",
+    skillType: "methodology",
+    aliases: ["predictive analytics"],
+    experienceTemplate: "Applied Predictive Analytics models to forecast trends and support proactive decision-making."
+  },
+  {
+    id: "agile_methodologies",
+    canonical: "Agile",
+    category: "Methodologies",
+    skillType: "methodology",
+    aliases: ["agile", "scrum", "kanban", "sprint planning", "backlog management"],
+    experienceTemplate: "Executed iterative analytics delivery following Agile sprint planning and stakeholder review cycles."
   },
 
   // --- Machine Learning & Data Science ---
@@ -456,21 +512,33 @@ class ResumeEngine {
     // Extracts real tools, delimited list competencies, domain phrases, and acronyms for ANY profession
     const genericStopWords = new Set([
       'role', 'hiring', 'seeking', 'looking', 'experienced', 'experience', 'required', 'requirements',
-      'skills', 'ability', 'strong', 'excellent', 'minimum', 'year', 'years', 'team', 'work', 'working',
-      'candidate', 'including', 'using', 'based', 'knowledge', 'understanding', 'good', 'great', 'plus',
+      'skills', 'ability', 'strong', 'excellent', 'minimum', 'year', 'years', 'team', 'teams', 'work', 'working',
+      'candidate', 'candidates', 'including', 'using', 'based', 'knowledge', 'understanding', 'good', 'great', 'plus',
       'preferred', 'qualifications', 'responsibilities', 'company', 'organization', 'across', 'within',
-      'various', 'multiple', 'complex', 'solutions', 'projects', 'support', 'proven', 'track', 'record',
-      'and', 'the', 'for', 'with', 'you', 'are', 'our', 'who', 'all', 'any', 'not', 'can', 'may', 'etc'
+      'various', 'multiple', 'complex', 'solutions', 'solution', 'projects', 'project', 'support', 'proven', 'track', 'record',
+      'business', 'transparency', 'efficiency', 'outcomes', 'outcome', 'delivery', 'status', 'shift', 'impact',
+      'framework', 'frameworks', 'strategy', 'strategies', 'approach', 'effort', 'efforts', 'techniques', 'technique',
+      'process', 'processes', 'control', 'controls', 'need', 'needs', 'existing', 'new', 'ongoing', 'practical',
+      'selective', 'basic', 'relevant', 'related', 'successful', 'sustainable', 'risk', 'risks', 'scope',
+      'priority', 'priorities', 'adoption', 'reuse', 'evolution', 'management', 'leadership', 'concepts',
+      'tools', 'insights', 'environment', 'standards', 'principles', 'communication', 'workflows', 'workflow',
+      'dashboards', 'dashboard', 'datasets', 'dataset', 'reports', 'reporting', 'prototypes', 'applications',
+      'issues', 'bottlenecks', 'inefficiencies', 'fixes', 'enablement', 'triage', 'monitoring', 'scheduling',
+      'and', 'the', 'for', 'with', 'you', 'your', 'are', 'our', 'who', 'all', 'any', 'not', 'can', 'may', 'etc'
     ]);
     const stopPhrases = new Set([
       'role overview', 'key responsibilities', 'requirements', 'qualifications', 'about us',
       'who you are', 'what you bring', 'must have', 'nice to have', 'preferred qualifications',
-      'job description', 'equal opportunity', 'full time', 'part time', 'hybrid', 'remote',
-      'problem-solving skills', 'communication skills', 'interpersonal skills'
+      'job description', 'job summary', 'job responsibilities', 'equal opportunity', 'full time', 'part time', 'hybrid', 'remote',
+      'problem-solving skills', 'communication skills', 'interpersonal skills', 'strong communication skills',
+      'best practices', 'decision making', 'decision-making', 'manual effort', 'operational risk'
     ]);
+    const leadingActionVerbRe = /^(?:to\s+)?(?:build|deploy|curate|apply|automate|design|develop|maintain|optimize|manage|perform|leverage|identify|assess|mitigate|drive|execute|partner|gather|define|deliver|promote|support|establish|integrate|use|using|implement|enable|improve|reduce|translate|publish|enhance|identify|propose|follow|follows|lead|leading|closely)\s+/i;
     const coveredAliases = new Set();
+    const matchedCanonicalNames = new Set();
     for (const existing of scoredEntities.values()) {
       coveredAliases.add(existing.term.toLowerCase());
+      matchedCanonicalNames.add(existing.term.toLowerCase());
       (existing.aliases || []).forEach(a => coveredAliases.add(a.toLowerCase().trim()));
     }
 
@@ -479,6 +547,15 @@ class ResumeEngine {
         .replace(/^(?:[-•*]\s*)?(?:(?:hands[- ]on|proven|strong|solid|working|extensive|deep)\s+)?(?:role|position|title|skills?|tools?|requirements?|qualifications?|must have|familiarity|experience|exposure|knowledge|proficiency|background|expertise)\s*(?:[:\-–]|(?:in|with|of|on|using)\b)?\s*/i, '')
         .replace(/^[,.;:()\[\]•\-–—]+|[,.;:[\]•\-–—]+$/g, '')
         .trim();
+      // Strip leading verb prefixes repeatedly (e.g. "build and deploy Alteryx workflows" / "deploy Alteryx workflows" -> "Alteryx workflows")
+      for (let pass = 0; pass < 3 && leadingActionVerbRe.test(clean); pass++) {
+        clean = clean.replace(leadingActionVerbRe, '').replace(/^and\s+/i, '').trim();
+      }
+      // Strip trailing generic filler nouns when attached to a recognized tool/entity (e.g. "Alteryx workflows" -> "Alteryx")
+      clean = clean.replace(/\s+(?:workflows?|dashboards?|tools?|techniques?|concepts?|frameworks?|capabilities|solutions?|processes|metrics)$/i, (m) => {
+        const prefix = clean.slice(0, clean.length - m.length).toLowerCase().trim();
+        return (coveredAliases.has(prefix) || matchedCanonicalNames.has(prefix)) ? '' : m;
+      }).trim();
       // Repair unmatched trailing/leading parentheses (e.g. "Finite Element Analysis (FEA" -> "Finite Element Analysis")
       if ((clean.match(/\(/g) || []).length > (clean.match(/\)/g) || []).length) {
         clean = clean.replace(/\([^)]*$/, '').trim();
@@ -489,6 +566,9 @@ class ResumeEngine {
       if (/^\d+$/.test(clean) || /^https?:\/\//i.test(clean)) return;
       if (genericStopWords.has(lower) || stopPhrases.has(lower) || NOISE_BLACKLIST.has(lower)) return;
       if (coveredAliases.has(lower)) return;
+      // Do not emit an adjective-noun clause if every significant non-generic token is already a matched canonical entity
+      const tokens = lower.split(/\s+/).filter(Boolean);
+      if (tokens.length >= 2 && tokens.every(t => matchedCanonicalNames.has(t) || genericStopWords.has(t))) return;
 
       const key = 'dyn:' + lower;
       const existing = scoredEntities.get(key);
@@ -847,50 +927,116 @@ class ResumeEngine {
   }
 
   /**
-   * Generates AI-grade tailored bullet points using the Google XYZ Formula:
-   * "Accomplished [X] as measured by [Y] by doing [Z]"
-   * Decomposes the candidate's actual bullet, preserving real numbers, metrics, and achievements.
+   * Sanitizes keywords before bullet weaving so verb fragments ("deploy Alteryx workflows")
+   * or generic nouns ("business", "transparency") never corrupt bullet grammar.
+   */
+  sanitizeTailorKeywords(targetKeywords = []) {
+    const fluff = new Set(['business', 'transparency', 'efficiency', 'outcomes', 'outcome', 'delivery', 'status', 'impact', 'framework', 'approach', 'solutions', 'workflows', 'workflow', 'process optimization', 'quality compliance']);
+    const leadVerb = /^(?:build|deploy|curate|apply|automate|design|develop|maintain|optimize|manage|perform|leverage|use|using|implement|enable|improve|reduce)\s+/i;
+    const out = [];
+    const seen = new Set();
+    for (const raw of (targetKeywords || [])) {
+      let s = typeof raw === 'string' ? raw : (raw && raw.term ? raw.term : '');
+      s = s.trim();
+      while (leadVerb.test(s)) s = s.replace(leadVerb, '').trim();
+      s = s.replace(/\s+(?:workflows?|tools?|techniques?|concepts?|capabilities)$/i, '').trim();
+      if (!s || s.length < 2) continue;
+      const low = s.toLowerCase();
+      if (fluff.has(low) || NOISE_BLACKLIST.has(low)) continue;
+      const ont = this.ontology.find(e => e.canonical.toLowerCase() === low || e.id === low || (e.aliases && e.aliases.includes(low)));
+      const finalTerm = ont ? ont.canonical : s;
+      const fLow = finalTerm.toLowerCase();
+      if (!seen.has(fLow)) {
+        seen.add(fLow);
+        out.push({ term: finalTerm, skillType: ont ? ont.skillType : 'domain', category: ont ? ont.category : 'Core Competencies' });
+      }
+      if (out.length >= 2) break;
+    }
+    return out;
+  }
+
+  /**
+   * Strips any previously injected tailor suffix so re-tailoring is strictly idempotent and never stacks clauses.
+   */
+  stripPriorTailorSuffix(bullet) {
+    if (!bullet) return '';
+    return String(bullet)
+      .replace(/(?:,\s*(?:applying|integrating|incorporating|leveraging|using)\s+[^.]{6,95}?(?:operational impact|stakeholder outcomes|scalable delivery|standards|automation|workflows)\.?)+/gi, '')
+      .replace(/\s+while sustaining\s+[^.]+\.?/gi, '')
+      .trim()
+      .replace(/\.+$/, '');
+  }
+
+  resolveTargetCategory(skillsObj, entity, kwObj = {}) {
+    const existingCats = Object.keys(skillsObj || {});
+    const preferred = entity ? entity.category : (kwObj.category || '');
+    if (preferred && existingCats.includes(preferred)) return preferred;
+    if (entity && (entity.skillType === 'tool' || entity.skillType === 'platform')) {
+      const toolsKey = existingCats.find(c => /tool|platform|tech|infra|cloud/i.test(c));
+      if (toolsKey) return toolsKey;
+    }
+    if (entity && entity.skillType === 'language') {
+      const progKey = existingCats.find(c => /program|tech|language|script/i.test(c));
+      if (progKey) return progKey;
+    }
+    const genericKey = existingCats.find(c => /core|competenc|domain|technical/i.test(c));
+    if (genericKey) return genericKey;
+    return preferred || 'Core Competencies';
+  }
+
+  /**
+   * Generates concise, grammatically natural bullet rewrites preserving candidate domain & metrics.
    */
   tailorBullet(originalBullet, targetKeywords = [], roleTitle = "", company = "") {
     if (!originalBullet) return [];
 
-    // 1. Clean keywords
-    const cleanKw = (targetKeywords || [])
-      .map(k => typeof k === 'string' ? k : (k && k.term ? k.term : ''))
-      .filter(k => k && k.length > 2 && !NOISE_BLACKLIST.has(k.toLowerCase()))
-      .slice(0, 3);
+    const cleanItems = this.sanitizeTailorKeywords(targetKeywords);
+    const cleanOrig = this.stripPriorTailorSuffix(originalBullet);
+    if (cleanItems.length === 0) {
+      return [{
+        id: "var-google-xyz",
+        label: "Preserve Original Accomplishment",
+        text: `${cleanOrig}.`,
+        addedKeywords: [],
+        metricBoost: "Preserved"
+      }];
+    }
 
-    const kw1 = cleanKw[0] || "process optimization";
-    const kw2 = cleanKw[1] || "quality compliance";
+    const kw1 = cleanItems[0].term;
+    const kw2 = cleanItems[1] ? cleanItems[1].term : '';
+    const kwPair = kw2 ? `${kw1} and ${kw2}` : kw1;
+    const isMethod = cleanItems[0].skillType === 'methodology';
 
-    // 2. Extract metrics and numbers from original text
-    const metricMatches = originalBullet.match(/(₹\s?[\d.,]+\s?(?:Cr|Lakh|k)?|\$[\d.,]+[kKmMbB]?|\b\d+(?:\.\d+)?%|\b\d+K\+?|\b\d+,\d+|\b\d+\+?\s?SKUs?|\b\d+\s?squads?|\b\d+\s?designs?)/gi) || [];
-    const metricPrimary = metricMatches[0] || "";
-    const cleanOrig = originalBullet.trim().replace(/\.+$/, "");
+    const var1Text = isMethod
+      ? `${cleanOrig}, aligned with ${kwPair} standards.`
+      : `${cleanOrig} via ${kwPair} automation.`;
+    const var2Text = `${cleanOrig}, leveraging ${kwPair} for scalable delivery.`;
 
-    // Preserve the candidate's real accomplishment and context; weave in target keywords authentically
-    const metricClause = metricPrimary ? ` while sustaining ${metricPrimary} operational impact` : "";
+    // Build grammatically valid action-led variation without lowercasing past-tense verb ("Applied X to improve ...")
+    const startsWithVerb = /^[A-Z][a-z]+(?:ed|ing)?\s+/.test(cleanOrig);
+    const tailWithoutVerb = startsWithVerb ? cleanOrig.replace(/^[A-Za-z]+\s+/, '') : (cleanOrig.charAt(0).toLowerCase() + cleanOrig.slice(1));
+    const leadPhrase = isMethod ? `Applied ${kw1} principles to drive ${tailWithoutVerb}.` : `Leveraged ${kw1} to drive ${tailWithoutVerb}.`;
 
     return [
       {
         id: "var-google-xyz",
-        label: "Preserve Accomplishment + Weave Target Competency (Recommended)",
-        text: `${cleanOrig}, applying ${kw1} standards to strengthen accuracy and stakeholder outcomes.`,
-        addedKeywords: [kw1].filter(Boolean),
+        label: "Concise Tool & Competency Integration (Recommended)",
+        text: var1Text,
+        addedKeywords: cleanItems.map(i => i.term),
         metricBoost: "+15% ATS Alignment"
       },
       {
         id: "var-systems-alignment",
-        label: "Process Quality & Cross-Functional Alignment",
-        text: `${cleanOrig}, integrating ${kw1} and ${kw2} workflows${metricClause}.`,
-        addedKeywords: [kw1, kw2].filter(Boolean),
+        label: "Scalable Architecture & Delivery Alignment",
+        text: var2Text,
+        addedKeywords: cleanItems.map(i => i.term),
         metricBoost: "+18% Target Competency"
       },
       {
         id: "var-automation",
-        label: "Outcome-First Concise Framing",
-        text: `Delivered ${kw1} improvements by executing ${cleanOrig.charAt(0).toLowerCase() + cleanOrig.slice(1)}${metricClause}.`,
-        addedKeywords: [kw1].filter(Boolean),
+        label: "Action-First Executive Framing",
+        text: leadPhrase,
+        addedKeywords: [kw1],
         metricBoost: "+12% Keyword Clarity"
       }
     ];
@@ -930,48 +1076,36 @@ class ResumeEngine {
   }
 
   /**
-   * Strategically tailors the resume to incorporate core JD competencies cleanly and professionally
-   * ZERO RANDOM WORDS: Only verified canonical ontology entities are ever injected.
+   * Strategically tailors the resume to incorporate core JD competencies cleanly without stacking or repeating clauses.
    */
   autoTailorResume(resumeData, missingKeywords = [], jdText = "") {
-    if (!resumeData) return { skillsAdded: [], bulletsUpdated: 0, summaryUpdated: false, changelog: [] };
+    if (!resumeData) return { skillsAdded: [], bulletsUpdated: 0, updatedTargets: [], summaryUpdated: false, changelog: [] };
 
     const skillsAdded = [];
     let bulletsUpdated = 0;
+    const updatedTargets = [];
     let summaryUpdated = false;
     const changelog = [];
 
     if (!resumeData.skills) resumeData.skills = {};
 
-    // Filter to genuine missing canonical entities only (strictly avoiding noise blacklist)
-    const validMissing = (missingKeywords || []).filter(k => {
-      const term = (k.term || k).toLowerCase().trim();
-      return !NOISE_BLACKLIST.has(term) && term.length >= 3;
-    }).slice(0, 4);
+    const validMissing = this.sanitizeTailorKeywords(missingKeywords).slice(0, 4);
 
-    // 1. Intelligently map canonical or domain skills into existing resume categories or a clean neutral bucket
-    const existingCats = Object.keys(resumeData.skills || {});
-    const resolveTargetCategory = (entity, kwObj) => {
-      const preferred = entity ? entity.category : (kwObj.category || '');
-      if (preferred && existingCats.includes(preferred)) return preferred;
-      if (entity && (entity.skillType === 'tool' || entity.skillType === 'platform')) {
-        const toolsKey = existingCats.find(c => /tool|platform|tech|infra|cloud/i.test(c));
-        if (toolsKey) return toolsKey;
-      }
-      if (entity && entity.skillType === 'language') {
-        const progKey = existingCats.find(c => /program|tech|language|script/i.test(c));
-        if (progKey) return progKey;
-      }
-      const genericKey = existingCats.find(c => /core|competenc|domain|technical/i.test(c));
-      if (genericKey) return genericKey;
-      return preferred || 'Core Competencies';
-    };
+    // 1. Intelligently map concrete JD skills into existing resume categories or a clean neutral bucket
+    const expandedMissing = (missingKeywords || [])
+      .filter(k => {
+        const term = (k.term || k).toLowerCase().trim();
+        return !NOISE_BLACKLIST.has(term) && term.length >= 2;
+      })
+      .slice(0, 4);
 
-    validMissing.forEach(k => {
-      const rawTerm = k.term || k;
-      const entity = this.ontology.find(e => e.canonical.toLowerCase() === rawTerm.toLowerCase() || e.id === rawTerm.toLowerCase() || (e.aliases && e.aliases.includes(rawTerm.toLowerCase())));
-      const canonicalTerm = entity ? entity.canonical : (k.term || k);
-      const targetCat = resolveTargetCategory(entity, k);
+    expandedMissing.forEach(k => {
+      const cleaned = this.sanitizeTailorKeywords([k]);
+      const item = cleaned[0];
+      if (!item) return;
+      const entity = this.ontology.find(e => e.canonical.toLowerCase() === item.term.toLowerCase());
+      const canonicalTerm = entity ? entity.canonical : item.term;
+      const targetCat = this.resolveTargetCategory(resumeData.skills, entity, k);
 
       if (!resumeData.skills[targetCat]) {
         resumeData.skills[targetCat] = [];
@@ -985,64 +1119,102 @@ class ResumeEngine {
       if (!alreadyExists) {
         resumeData.skills[targetCat].push(canonicalTerm);
         skillsAdded.push({ term: canonicalTerm, category: targetCat });
-        changelog.push(`Added canonical skill "${canonicalTerm}" to ${targetCat}`);
+        changelog.push(`Added skill "${canonicalTerm}" to ${targetCat}`);
       }
     });
 
-    // 2. Tailor experience: adapt 2nd experience bullet to incorporate the top missing keyword with real metrics
-    if (resumeData.experience && resumeData.experience.length > 0 && validMissing.length > 0) {
-      const topExp = resumeData.experience[0];
-      if (topExp && topExp.bullets && topExp.bullets.length > 0) {
-        const topTerm = validMissing[0].term || validMissing[0];
-        const secondTerm = validMissing[1] ? (validMissing[1].term || validMissing[1]) : "";
+    // 2. Tailor ONE crisp untailored bullet (never re-append onto an already-tailored or >32-word bullet)
+    if (Array.isArray(resumeData.experience) && resumeData.experience.length > 0 && validMissing.length > 0) {
+      const topTerm = validMissing[0].term;
+      const secondTerm = validMissing[1] ? validMissing[1].term : '';
 
-        const isAlreadyTailored = topExp.bullets.some(b => b.toLowerCase().includes(topTerm.toLowerCase()));
-        if (!isAlreadyTailored) {
-          const origBullet = topExp.bullets[1] || topExp.bullets[0];
-          const variations = this.tailorBullet(origBullet, [topTerm, secondTerm], topExp.title, topExp.company);
-          const chosen = variations[1] ? variations[1].text : variations[0].text;
+      const allExpText = resumeData.experience.flatMap(e => e.bullets || []).join(' ').toLowerCase();
+      if (!allExpText.includes(topTerm.toLowerCase())) {
+        let bestTarget = null;
+        for (let ei = 0; ei < Math.min(2, resumeData.experience.length); ei++) {
+          const exp = resumeData.experience[ei];
+          if (!Array.isArray(exp.bullets)) continue;
+          for (let bi = 0; bi < exp.bullets.length; bi++) {
+            const b = exp.bullets[bi];
+            const alreadyRewritten = this.stripPriorTailorSuffix(b) !== b.trim().replace(/\.+$/, '');
+            const wordCount = b.split(/\s+/).length;
+            if (!alreadyRewritten && wordCount <= 30) {
+              bestTarget = { ei, bi, exp, b };
+              break;
+            }
+          }
+          if (bestTarget) break;
+        }
+        // If all short bullets were already checked or slightly longer, pick least-worded bullet in Role 0 (cleaned first)
+        if (!bestTarget && resumeData.experience[0].bullets && resumeData.experience[0].bullets.length > 0) {
+          const b0 = resumeData.experience[0].bullets;
+          let minIdx = 0;
+          for (let i = 1; i < b0.length; i++) {
+            if (b0[i].length < b0[minIdx].length) minIdx = i;
+          }
+          bestTarget = { ei: 0, bi: minIdx, exp: resumeData.experience[0], b: b0[minIdx] };
+        }
 
-          topExp.bullets[1] = chosen;
+        if (bestTarget) {
+          const baseClean = this.stripPriorTailorSuffix(bestTarget.b);
+          const variations = this.tailorBullet(baseClean, [topTerm, secondTerm], bestTarget.exp.title, bestTarget.exp.company);
+          const chosen = variations[0].text;
+          bestTarget.exp.bullets[bestTarget.bi] = chosen;
           bulletsUpdated = 1;
-          changelog.push(`Enhanced experience bullet at ${topExp.company} with Google XYZ formula incorporating "${topTerm}"`);
+          updatedTargets.push({
+            expIdx: bestTarget.ei,
+            bIdx: bestTarget.bi,
+            origBullet: baseClean,
+            tailoredText: chosen,
+            title: bestTarget.exp.title || '',
+            company: bestTarget.exp.company || '',
+            keywords: [topTerm, secondTerm].filter(Boolean)
+          });
+          changelog.push(`Enhanced bullet at ${bestTarget.exp.company || 'Experience'} incorporating "${topTerm}"`);
         }
       }
     }
 
-    // 3. Update Summary with target alignment ONLY by gently appending missing competencies to existing summary (never overwrite real background)
+    // 3. Gently align existing summary ONLY if not already mentioning those competencies
     if (validMissing.length > 0 && resumeData.summary && resumeData.summary.trim().length > 15) {
-      const topTermsList = validMissing.slice(0, 3).map(k => k.term || k).filter(Boolean);
+      const topTermsList = validMissing.slice(0, 3).map(k => k.term).filter(Boolean);
       const missingInSum = topTermsList.filter(t => !resumeData.summary.toLowerCase().includes(t.toLowerCase()));
-      if (missingInSum.length > 0) {
+      if (missingInSum.length > 0 && !/\. Experienced in [^.]+\.$/.test(resumeData.summary.trim())) {
         const cleanOrig = resumeData.summary.trim().replace(/\.+$/, "");
-        resumeData.summary = `${cleanOrig}. Experienced in ${missingInSum.join(', ')}.`;
+        resumeData.summary = `${cleanOrig}. Skilled in ${missingInSum.join(', ')}.`;
         summaryUpdated = true;
         changelog.push(`Aligned professional summary with target competencies`);
       }
     }
 
-    return { skillsAdded, bulletsUpdated, summaryUpdated, changelog };
+    return { skillsAdded, bulletsUpdated, updatedTargets, summaryUpdated, changelog };
   }
 
   /**
-   * Weaves a single keyword directly into the top experience entry using Google XYZ formula
+   * Weaves a single keyword cleanly into an untailored experience bullet (never duplicates bullets or stacks suffixes)
    */
   weaveKeywordIntoExperience(resumeData, keyword) {
-    if (!resumeData.experience || resumeData.experience.length === 0 || !keyword) return false;
-    const topExp = resumeData.experience[0];
-    if (!topExp.bullets) topExp.bullets = [];
+    if (!Array.isArray(resumeData.experience) || resumeData.experience.length === 0 || !keyword) return false;
+    const cleaned = this.sanitizeTailorKeywords([keyword]);
+    if (cleaned.length === 0) return false;
+    const targetKw = cleaned[0].term;
 
-    // Avoid duplicate insertions
-    if (topExp.bullets.some(b => b.toLowerCase().includes(keyword.toLowerCase()))) {
-      return false;
+    const alreadyPresent = resumeData.experience.some(exp =>
+      Array.isArray(exp.bullets) && exp.bullets.some(b => b.toLowerCase().includes(targetKw.toLowerCase()))
+    );
+    if (alreadyPresent) return false;
+
+    for (let ei = 0; ei < Math.min(2, resumeData.experience.length); ei++) {
+      const exp = resumeData.experience[ei];
+      if (!Array.isArray(exp.bullets) || exp.bullets.length === 0) continue;
+      let pickIdx = exp.bullets.findIndex(b => this.stripPriorTailorSuffix(b) === b.trim().replace(/\.+$/, '') && b.split(/\s+/).length <= 30);
+      if (pickIdx === -1) pickIdx = 0;
+      const baseClean = this.stripPriorTailorSuffix(exp.bullets[pickIdx]);
+      const variations = this.tailorBullet(baseClean, [targetKw], exp.title, exp.company);
+      exp.bullets[pickIdx] = variations[0].text;
+      return { expIdx: ei, bIdx: pickIdx, origBullet: baseClean, keywords: [targetKw] };
     }
-
-    const origBullet = topExp.bullets[1] || topExp.bullets[0] || `Applied ${keyword} in daily operations`;
-    const variations = this.tailorBullet(origBullet, [keyword], topExp.title, topExp.company);
-    const chosenText = variations[0].text;
-
-    topExp.bullets.splice(1, 0, chosenText);
-    return true;
+    return false;
   }
 
   formatTermCase(term) {

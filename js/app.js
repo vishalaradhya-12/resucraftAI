@@ -1114,6 +1114,62 @@ class ResuCraftApp {
     this.saveSession();
   }
 
+  async polishTailoredTargetsWithAI(targets, jdText = '') {
+    if (!Array.isArray(targets) || targets.length === 0) return;
+    const seq = (this._tailorSeq = (this._tailorSeq || 0) + 1);
+    try {
+      const apiKey = (typeof localStorage !== 'undefined' ? localStorage.getItem('resucraft_gemini_key') : '') || '';
+      const payload = {
+        mode: 'tailor',
+        apiKey: apiKey || undefined,
+        jdText: jdText || this.jdText || '',
+        keywords: Array.from(new Set(targets.flatMap(t => t.keywords || []))).slice(0, 4),
+        bullets: targets.map(t => ({
+          expIdx: t.expIdx,
+          bIdx: t.bIdx,
+          role: t.title || '',
+          company: t.company || '',
+          text: t.origBullet
+        }))
+      };
+      const headers = { 'Content-Type': 'application/json' };
+      if (apiKey) headers['x-gemini-key'] = apiKey;
+
+      let res = await fetch('/api/parse-resume', { method: 'POST', headers, body: JSON.stringify(payload) });
+      if (res.status === 404) {
+        res = await fetch('/.netlify/functions/parse-resume', { method: 'POST', headers, body: JSON.stringify(payload) });
+      }
+      if (!res || !res.ok) return;
+      const json = await res.json();
+      const tailoredList = json && json.data && Array.isArray(json.data.tailoredBullets) ? json.data.tailoredBullets : [];
+      if (seq !== this._tailorSeq || tailoredList.length === 0) return;
+
+      let applied = 0;
+      for (const item of tailoredList) {
+        const exp = this.resumeData?.experience?.[item.expIdx];
+        if (!exp || !Array.isArray(exp.bullets) || typeof item.text !== 'string') continue;
+        const cleanAi = item.text.replace(/^[•\-*\s]+/, '').trim();
+        const origObj = targets.find(t => t.expIdx === item.expIdx && t.bIdx === item.bIdx);
+        if (!origObj || cleanAi.length < 20 || cleanAi.length > Math.max(origObj.origBullet.length * 1.45, 220)) continue;
+
+        // Verify all quantitative metrics from the candidate's original bullet remain intact
+        const origNums = origObj.origBullet.match(/\b\d+(?:\.\d+)?[%kKmMbB+]?/g) || [];
+        const keepsAllNums = origNums.every(n => cleanAi.includes(n));
+        if (!keepsAllNums) continue;
+
+        exp.bullets[item.bIdx] = cleanAi;
+        applied++;
+      }
+      if (applied > 0) {
+        this.populateEditor();
+        this.runATSAnalysis();
+        this.renderResumePreview();
+      }
+    } catch (e) {
+      // Offline / rate-limit fallback: deterministic rewrite already active and grammatical
+    }
+  }
+
   autoTailorAll() {
     if (!this.atsResult || !this.atsResult.missingKeywords || this.atsResult.missingKeywords.length === 0) {
       this.showToast('Your resume already matches all key requirements for this JD!', 'info');
@@ -1127,6 +1183,10 @@ class ResuCraftApp {
     this.runATSAnalysis();
     this.renderResumePreview();
 
+    if (result.updatedTargets && result.updatedTargets.length > 0) {
+      this.polishTailoredTargetsWithAI(result.updatedTargets, this.jdText);
+    }
+
     this.showToast(`1-Click Auto-Optimized! Added ${result.skillsAdded.length} curated skills & tailored experience cleanly.`);
   }
 
@@ -1137,7 +1197,7 @@ class ResuCraftApp {
     }
 
     let addedCount = 0;
-    // Cap at top 4 high-value canonical skills
+    // Cap at top 4 high-value concrete skills
     this.atsResult.missingKeywords.slice(0, 4).forEach(k => {
       this.addKeywordToSkills(k.term, false);
       addedCount++;
@@ -1146,7 +1206,7 @@ class ResuCraftApp {
     this.populateEditor();
     this.runATSAnalysis();
     this.renderResumePreview();
-    this.showToast(`Added ${addedCount} essential canonical skills to your Skills Matrix!`);
+    this.showToast(`Added ${addedCount} essential skills cleanly to your Skills Matrix!`);
   }
 
   weaveAllMissingBullets() {
@@ -1162,8 +1222,8 @@ class ResuCraftApp {
     if (!keyword) return;
     if (!this.resumeData.experience || this.resumeData.experience.length === 0) return;
 
-    const success = window.resumeEngine ? window.resumeEngine.weaveKeywordIntoExperience(this.resumeData, keyword) : false;
-    if (!success) {
+    const woven = window.resumeEngine ? window.resumeEngine.weaveKeywordIntoExperience(this.resumeData, keyword) : false;
+    if (!woven) {
       this.showToast(`"${keyword}" is already incorporated into your experience bullets.`, 'info');
       return;
     }
@@ -1171,7 +1231,11 @@ class ResuCraftApp {
     this.populateEditor();
     this.runATSAnalysis();
     this.renderResumePreview();
-    this.showToast(`Integrated "${keyword}" into experience using Google XYZ formula!`);
+    if (typeof woven === 'object') {
+      const exp = this.resumeData.experience[woven.expIdx];
+      this.polishTailoredTargetsWithAI([{ ...woven, title: exp?.title || '', company: exp?.company || '' }], this.jdText);
+    }
+    this.showToast(`Integrated "${keyword}" cleanly into experience!`);
   }
 
   addKeywordToSkills(keyword, triggerUpdate = true) {
@@ -1181,16 +1245,23 @@ class ResuCraftApp {
 
     if (!this.resumeData.skills) this.resumeData.skills = {};
 
-    // Match against ontology for precise canonical naming and categorization
+    const cleanedList = (window.resumeEngine && typeof window.resumeEngine.sanitizeTailorKeywords === 'function')
+      ? window.resumeEngine.sanitizeTailorKeywords([cleanKw])
+      : [{ term: cleanKw, category: 'Core Competencies' }];
+    const item = cleanedList[0];
+    if (!item) return;
+
     const ontologyMatch = window.resumeEngine && window.resumeEngine.ontology ?
-      window.resumeEngine.ontology.find(e => 
-        e.canonical.toLowerCase() === cleanKw.toLowerCase() || 
-        e.id === cleanKw.toLowerCase() || 
-        e.aliases.includes(cleanKw.toLowerCase())
+      window.resumeEngine.ontology.find(e =>
+        e.canonical.toLowerCase() === item.term.toLowerCase() ||
+        e.id === item.term.toLowerCase() ||
+        e.aliases.includes(item.term.toLowerCase())
       ) : null;
 
-    const formattedTerm = ontologyMatch ? ontologyMatch.canonical : (window.resumeEngine ? window.resumeEngine.formatTermCase(cleanKw) : cleanKw);
-    const targetCat = ontologyMatch ? ontologyMatch.category : "Analytics & ML Skills";
+    const formattedTerm = ontologyMatch ? ontologyMatch.canonical : (window.resumeEngine ? window.resumeEngine.formatTermCase(item.term) : item.term);
+    const targetCat = (window.resumeEngine && typeof window.resumeEngine.resolveTargetCategory === 'function')
+      ? window.resumeEngine.resolveTargetCategory(this.resumeData.skills, ontologyMatch, item)
+      : (ontologyMatch ? ontologyMatch.category : 'Core Competencies');
 
     // Ensure category exists
     if (!this.resumeData.skills[targetCat]) {
