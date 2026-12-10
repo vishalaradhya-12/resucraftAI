@@ -256,7 +256,7 @@ const CANONICAL_SKILL_ONTOLOGY = [
   {
     id: "agile_methodologies",
     canonical: "Agile",
-    category: "Methodologies",
+    category: "Project & Agile Tools",
     skillType: "methodology",
     aliases: ["agile", "scrum", "kanban", "sprint planning", "backlog management"],
     experienceTemplate: "Executed iterative analytics delivery following Agile sprint planning and stakeholder review cycles."
@@ -274,7 +274,7 @@ const CANONICAL_SKILL_ONTOLOGY = [
   {
     id: "machine_learning",
     canonical: "Machine Learning",
-    category: "Technical Skills",
+    category: "Analytics & ML Skills",
     skillType: "methodology",
     aliases: ["machine learning"],
     experienceTemplate: "Applied supervised and unsupervised Machine Learning algorithms across real-world datasets with rigorous cross-validation."
@@ -566,8 +566,8 @@ class ResumeEngine {
       }
       clean = clean.replace(/\s+/g, ' ').replace(/^[^a-zA-Z0-9.+]+|[,.;:\s]+$/g, '').trim();
       clean = clean.replace(/^(?:such\s+as|for\s+example|e\.g\.?|i\.e\.?|including|like|across|through|using|with)\s+/i, '').trim();
-      // Strip trailing filler nouns like "methodologies" if prefix is already a matched canonical entity ("Agile methodologies" -> "Agile")
-      clean = clean.replace(/\s+(?:workflows?|dashboards?|tools?|techniques?|concepts?|frameworks?|capabilities|solutions?|processes|metrics|methodologies)$/i, (m) => {
+      // Strip trailing filler nouns like "methodologies" or "skills" if prefix is already a matched canonical entity ("Agile methodologies" -> "Agile", "Advanced SQL skills" -> "SQL")
+      clean = clean.replace(/\s+(?:workflows?|dashboards?|tools?|techniques?|concepts?|frameworks?|capabilities|solutions?|processes|metrics|methodologies|skills?)$/i, (m) => {
         const prefix = clean.slice(0, clean.length - m.length).toLowerCase().trim();
         return (coveredAliases.has(prefix) || matchedCanonicalNames.has(prefix)) ? '' : m;
       }).trim();
@@ -579,7 +579,7 @@ class ResumeEngine {
       // Block hiring headers, pronoun/modal prose ("you will build"), and gerund sentence clauses ("delivering ...")
       if (/\bjob\s+(?:description|summary|responsibilit|qualif)\b/i.test(lower)) return;
       if (/^(?:you|we|they|our|your|this|that|who|what|which|will|can|must|should|ability)\b/i.test(lower)) return;
-      if (/^(?:delivering|supporting|applying|helping|enabling|identifying|translating|managing|evaluating|implementing|including|following|driving|building|designing|developing|maintaining|performing|leveraging|promoting|proposing|improving|ensuring|reducing|curating|joining|analyz(?:e|ing)|analys(?:e|ing)|transforming|profiling|querying|curate|build|deploy|monitor|enable|propose|assess|mitigate)\b/i.test(lower)) return;
+      if (/^(?:delivering|supporting|applying|helping|enabling|identifying|translating|managing|evaluating|implementing|including|following|driving|building|designing|developing|maintaining|performing|leveraging|promoting|proposing|improving|ensuring|reducing|curating|joining|analyz(?:e|ing)|analys(?:e|ing)|transforming|profiling|querying|curate|build|deploy|monitor|enable|propose|assess|mitigate|communicat(?:e|ing))\b/i.test(lower)) return;
       if (/^(?:visualization|reporting|analytics|business|data)\s+(?:solutions|efficiency|outcomes|needs|deliverables|controls)$/i.test(lower)) return;
       // Block prose wrapper clauses that already encapsulate a matched canonical skill (e.g. "governance discipline using jira")
       if (/\b(?:using|with|via|for|of|in|on|across|within|through|to)\b/i.test(lower)) {
