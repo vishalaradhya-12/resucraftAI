@@ -1260,6 +1260,7 @@ test('31. JPMorgan JD noise filtering, Cloud/Infra category routing & idempotent
     As an Analytics Solutions Associate within the Consumer and Business Banking Product Controllers team, analyze control outcomes and communicate delivery status. You will build and deploy Alteryx workflows and Tableau dashboards and use SQL and Python to curate high-quality datasets on Snowflake and Databricks to enable scalable insights. You will apply governance discipline using Jira and selective application of Machine Learning, predictive analytics, anomaly detection, and Agile methodologies.
     Required qualifications, capabilities, and skills
     Hands-on experience in data transformation and orchestration tools (for example, Alteryx)
+    Design, build, maintain, and optimize Alteryx workflows and Tableau dashboards.
     Experience in data visualization tools, such as Tableau
     Advanced SQL skills for querying, profiling, and transforming data
     Bachelor's degree in Computer Science required.
@@ -1270,7 +1271,7 @@ test('31. JPMorgan JD noise filtering, Cloud/Infra category routing & idempotent
   assert.ok(!terms.some(t => t.includes('associate')), `Should never extract role titles, got: ${terms.join(', ')}`);
   assert.ok(!terms.some(t => t === 'data & analytics' || t === 'analytics'), `Should never extract generic Data & Analytics / analytics, got: ${terms.join(', ')}`);
   assert.ok(!terms.some(t => t === 'computer science'), `Should never extract degree majors like Computer Science, got: ${terms.join(', ')}`);
-  assert.ok(!terms.some(t => t.includes('tableau advanced sql') || t.includes('you will build') || t === 'capabilities' || t === 'data transformation tools' || t === 'communicate delivery status' || t === 'advanced sql skills' || t === 'alteryx)' || t.includes('orchestration')), `Must never span newlines/periods or extract generic tool wrappers/unmatched parens: ${terms.join(', ')}`);
+  assert.ok(!terms.some(t => t.includes('tableau advanced sql') || t.includes('you will build') || t === 'capabilities' || t === 'data transformation tools' || t === 'communicate delivery status' || t === 'advanced sql skills' || t === 'alteryx)' || t.includes('orchestration') || t === 'design' || t === 'maintain'), `Must never extract standalone verbs/noise/unmatched parens: ${terms.join(', ')}`);
   assert.ok(terms.includes('alteryx') && terms.includes('snowflake') && terms.includes('databricks') && terms.includes('jira'), `Should extract core JPM stack, got: ${terms.join(', ')}`);
 
   const sampleResume = {
