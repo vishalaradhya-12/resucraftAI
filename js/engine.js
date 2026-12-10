@@ -424,7 +424,9 @@ const NOISE_BLACKLIST = new Set([
   "responsibilities", "qualifications", "preferred skills", "preferred qualifications", "mandatory skills", "key skills", "key responsibilities",
   "required skills", "requirements", "must have", "nice to have", "equal opportunity", "equal opportunity employer",
   "bachelors degree", "bachelor's degree", "master degree", "master's degree", "equivalent combination", "years of experience",
-  "strong understanding", "solid understanding", "hands-on exposure", "attention to detail", "verbal communication", "clear written"
+  "strong understanding", "solid understanding", "hands-on exposure", "attention to detail", "verbal communication", "clear written",
+  "computer science", "information technology", "analytics", "data & analytics", "data and analytics", "product controllers",
+  "business banking", "consumer and business banking", "analytics solutions", "analytics framework", "product delivery"
 ]);
 
 class ResumeEngine {
@@ -560,12 +562,29 @@ class ResumeEngine {
       if ((clean.match(/\(/g) || []).length > (clean.match(/\)/g) || []).length) {
         clean = clean.replace(/\([^)]*$/, '').trim();
       }
-      clean = clean.replace(/^[^a-zA-Z0-9.+]+|[,.;:\s]+$/g, '').trim();
+      clean = clean.replace(/\s+/g, ' ').replace(/^[^a-zA-Z0-9.+]+|[,.;:\s]+$/g, '').trim();
+      // Strip trailing filler nouns like "methodologies" if prefix is already a matched canonical entity ("Agile methodologies" -> "Agile")
+      clean = clean.replace(/\s+(?:workflows?|dashboards?|tools?|techniques?|concepts?|frameworks?|capabilities|solutions?|processes|metrics|methodologies)$/i, (m) => {
+        const prefix = clean.slice(0, clean.length - m.length).toLowerCase().trim();
+        return (coveredAliases.has(prefix) || matchedCanonicalNames.has(prefix)) ? '' : m;
+      }).trim();
       const lower = clean.toLowerCase();
       if (clean.length < 2 || clean.length > 42) return;
       if (/^\d+$/.test(clean) || /^https?:\/\//i.test(clean)) return;
       if (genericStopWords.has(lower) || stopPhrases.has(lower) || NOISE_BLACKLIST.has(lower)) return;
       if (coveredAliases.has(lower)) return;
+      // Block hiring headers, pronoun/modal prose ("you will build"), and gerund sentence clauses ("delivering ...")
+      if (/\bjob\s+(?:description|summary|responsibilit|qualif)\b/i.test(lower)) return;
+      if (/^(?:you|we|they|our|your|this|that|who|what|which|will|can|must|should|ability)\b/i.test(lower)) return;
+      if (/^(?:delivering|supporting|applying|helping|enabling|identifying|translating|managing|evaluating|implementing|including|following|driving|building|designing|developing|maintaining|performing|leveraging|promoting|proposing|improving|ensuring|reducing|curating|joining)\b/i.test(lower)) return;
+      if (/^(?:visualization|reporting|analytics|business|data)\s+(?:solutions|efficiency|outcomes|needs|deliverables|controls)$/i.test(lower)) return;
+      // Block prose wrapper clauses that already encapsulate a matched canonical skill (e.g. "governance discipline using jira")
+      if (/\b(?:using|with|via|for|of|in|on|across|within|through|to)\b/i.test(lower)) {
+        const hasCanonicalInside = Array.from(matchedCanonicalNames).some(cn => cn.length >= 2 && new RegExp(`\\b${cn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lower));
+        if (hasCanonicalInside) return;
+      }
+      // Block role titles, org/team/department names, degree majors, and shift/hiring boilerplate
+      if (/\b(?:associate|controllers?|director|manager|officer|president|vp|team|teams|department|division|consumer\s+and\s+business|digital\s+banking|wealth\s+management|asset\s+management|program\s+management|job\s+summary|analytics\s+solutions|analytics\s+framework|product\s+delivery|bachelor|master|shift)\b/i.test(lower)) return;
       // Do not emit an adjective-noun clause if every significant non-generic token is already a matched canonical entity
       const tokens = lower.split(/\s+/).filter(Boolean);
       if (tokens.length >= 2 && tokens.every(t => matchedCanonicalNames.has(t) || genericStopWords.has(t))) return;
@@ -942,7 +961,7 @@ class ResumeEngine {
       s = s.replace(/\s+(?:workflows?|tools?|techniques?|concepts?|capabilities)$/i, '').trim();
       if (!s || s.length < 2) continue;
       const low = s.toLowerCase();
-      if (fluff.has(low) || NOISE_BLACKLIST.has(low)) continue;
+      if (fluff.has(low) || NOISE_BLACKLIST.has(low) || /\b(?:associate|controllers?|director|manager|officer|president|team|department|division|job\s+summary|analytics\s+solutions|analytics\s+framework)\b/i.test(low)) continue;
       const ont = this.ontology.find(e => e.canonical.toLowerCase() === low || e.id === low || (e.aliases && e.aliases.includes(low)));
       const finalTerm = ont ? ont.canonical : s;
       const fLow = finalTerm.toLowerCase();
@@ -971,7 +990,23 @@ class ResumeEngine {
     const existingCats = Object.keys(skillsObj || {});
     const preferred = entity ? entity.category : (kwObj.category || '');
     if (preferred && existingCats.includes(preferred)) return preferred;
+
+    if (/cloud|infra/i.test(preferred)) {
+      const infraKey = existingCats.find(c => /infra|cloud|database|engineer|warehouse/i.test(c));
+      if (infraKey) return infraKey;
+    }
+    if (/bi|visual/i.test(preferred)) {
+      const biKey = existingCats.find(c => /visual|bi\b|report/i.test(c));
+      if (biKey) return biKey;
+    }
+    if (/project|process|agile/i.test(preferred)) {
+      const procKey = existingCats.find(c => /project|process|method|agile|workflow/i.test(c));
+      if (procKey) return procKey;
+    }
+
     if (entity && (entity.skillType === 'tool' || entity.skillType === 'platform')) {
+      const nonVisToolKey = existingCats.find(c => /tool|platform|tech|infra|cloud/i.test(c) && !/visual/i.test(c));
+      if (nonVisToolKey) return nonVisToolKey;
       const toolsKey = existingCats.find(c => /tool|platform|tech|infra|cloud/i.test(c));
       if (toolsKey) return toolsKey;
     }
@@ -1179,7 +1214,7 @@ class ResumeEngine {
     if (validMissing.length > 0 && resumeData.summary && resumeData.summary.trim().length > 15) {
       const topTermsList = validMissing.slice(0, 3).map(k => k.term).filter(Boolean);
       const missingInSum = topTermsList.filter(t => !resumeData.summary.toLowerCase().includes(t.toLowerCase()));
-      if (missingInSum.length > 0 && !/\. Experienced in [^.]+\.$/.test(resumeData.summary.trim())) {
+      if (missingInSum.length > 0 && !/\.\s*(?:Skilled|Experienced)\s+in\s+[^.]+\.?$/i.test(resumeData.summary.trim())) {
         const cleanOrig = resumeData.summary.trim().replace(/\.+$/, "");
         resumeData.summary = `${cleanOrig}. Skilled in ${missingInSum.join(', ')}.`;
         summaryUpdated = true;

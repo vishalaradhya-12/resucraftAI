@@ -88,7 +88,7 @@ Follow these critical extraction rules:
 const TAILOR_SYSTEM_INSTRUCTION = `You are a Principal Technical Resume Writer. Rewrite ONLY the provided resume bullet(s) so the specified target JD skills or tools weave naturally and credibly into the candidate's ACTUAL domain and role.
 
 Strict rules:
-1. STRICT GROUNDING: Preserve every real employer domain detail, tool context, and EVERY original number, percentage, or currency metric verbatim (e.g. keep 12%, 25K+, Rs/INR/USD exact — NEVER invent metrics or fabricate companies).
+1. STRICT GROUNDING: Preserve every real employer domain detail, tool context, and EVERY original number, percentage, or currency metric verbatim (e.g. keep 12%, 25K+, Rs/INR/USD exact — NEVER invent metrics or fabricate companies). NEVER transplant the target JD's team, department, or job title (such as "for Product Controllers" or "Analytics Solutions Associate") or unrelated degree majors ("Computer Science") into a past employer bullet.
 2. EXECUTIVE GRAMMAR: Write ONE crisp, cohesive Google XYZ accomplishment sentence (~18-32 words). NEVER glue repetitive comma-tails (like "while sustaining 12% operational impact"), NEVER duplicate words (like "workflows workflows"), and NEVER output leading bullet glyphs.
 3. Return ONLY raw JSON: { "tailoredBullets": [ { "expIdx": 0, "bIdx": 0, "text": "..." } ] }`;
 

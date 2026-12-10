@@ -1253,4 +1253,56 @@ test('Bullet tailoring is strictly idempotent, clean, and never stacks repeated 
   }
 });
 
+test('31. JPMorgan JD noise filtering, Cloud/Infra category routing & idempotent Summary', () => {
+  const fullJpmJd = `
+    JOB DESCRIPTION
+    Join a Data & Analytics team supporting Product Controllers, delivering data-driven automation, analytics, and visualization solutions.
+    As an Analytics Solutions Associate within the Consumer and Business Banking Product Controllers team, you will build and deploy Alteryx workflows and Tableau dashboards and use SQL and Python to curate high-quality datasets on Snowflake and Databricks.
+    Apply governance discipline using Jira and selective application of Machine Learning, predictive analytics, anomaly detection, and Agile methodologies.
+    Bachelor's degree in Computer Science required.
+  `;
+  const kws = engine.extractJDKeywords(fullJpmJd).keywords;
+  const terms = kws.map(k => k.term.toLowerCase());
+  assert.ok(!terms.some(t => t.includes('product controller')), `Should never extract Product Controllers, got: ${terms.join(', ')}`);
+  assert.ok(!terms.some(t => t.includes('associate')), `Should never extract role titles, got: ${terms.join(', ')}`);
+  assert.ok(!terms.some(t => t === 'data & analytics' || t === 'analytics'), `Should never extract generic Data & Analytics / analytics, got: ${terms.join(', ')}`);
+  assert.ok(!terms.some(t => t === 'computer science'), `Should never extract degree majors like Computer Science, got: ${terms.join(', ')}`);
+  assert.ok(terms.includes('alteryx') && terms.includes('snowflake') && terms.includes('databricks') && terms.includes('jira'), `Should extract core JPM stack, got: ${terms.join(', ')}`);
+
+  const sampleResume = {
+    summary: 'Data Analyst with 3+ years driving retail analytics.',
+    skills: {
+      'Data Visualization Tools': ['Power BI', 'Tableau'],
+      'Programming & Querying': ['SQL', 'Python'],
+      'Data Infrastructure and Engineering': ['AWS']
+    },
+    experience: [
+      {
+        title: 'Senior Executive - Analytics',
+        company: 'Titan Company Ltd',
+        bullets: ['Improved inventory turnover by 12% across slow-moving jewellery designs.']
+      }
+    ]
+  };
+
+  const sfEntity = engine.ontology.find(e => e.canonical === 'Snowflake');
+  const dbEntity = engine.ontology.find(e => e.canonical === 'Databricks');
+  assert.strictEqual(engine.resolveTargetCategory(sampleResume.skills, sfEntity), 'Data Infrastructure and Engineering', 'Snowflake must route to Data Infrastructure and Engineering, not Data Visualization Tools');
+  assert.strictEqual(engine.resolveTargetCategory(sampleResume.skills, dbEntity), 'Data Infrastructure and Engineering', 'Databricks must route to Data Infrastructure and Engineering');
+
+  const eval1 = engine.evaluateATS(sampleResume, fullJpmJd);
+  engine.autoTailorResume(sampleResume, eval1.missingKeywords, fullJpmJd);
+  const summaryAfterFirst = sampleResume.summary;
+  const skilledMatches1 = summaryAfterFirst.match(/Skilled in /g) || [];
+  assert.strictEqual(skilledMatches1.length, 1, `Expected 1 Skilled in clause, got: ${summaryAfterFirst}`);
+  assert.ok(!/Product Controllers|Computer Science/i.test(summaryAfterFirst), `Summary should stay domain-clean: ${summaryAfterFirst}`);
+
+  // Run a second pass (simulating repeated Add All clicks or switching JDs)
+  const jd2 = 'Need Looker, dbt, BigQuery, Data Governance';
+  const eval2 = engine.evaluateATS(sampleResume, jd2);
+  engine.autoTailorResume(sampleResume, eval2.missingKeywords, jd2);
+  const skilledMatches2 = sampleResume.summary.match(/Skilled in /g) || [];
+  assert.strictEqual(skilledMatches2.length, 1, `Repeated tailor must NOT stack Skilled in clauses, got: ${sampleResume.summary}`);
+});
+
 runAll();
