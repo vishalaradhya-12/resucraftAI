@@ -102,7 +102,7 @@ const CANONICAL_SKILL_ONTOLOGY = [
     canonical: "SQL",
     category: "Programming & Querying",
     skillType: "language",
-    aliases: ["sql", "mysql", "postgresql", "t-sql", "plsql", "window functions", "complex joins", "ctes"],
+    aliases: ["sql", "advanced sql", "mysql", "postgresql", "t-sql", "plsql", "window functions", "complex joins", "ctes"],
     experienceTemplate: "Developed complex SQL queries leveraging window functions and CTEs across enterprise data warehouses, cutting report generation latency by 40%."
   },
   {
@@ -232,7 +232,7 @@ const CANONICAL_SKILL_ONTOLOGY = [
   {
     id: "jira",
     canonical: "Jira",
-    category: "Tools & Platforms",
+    category: "Project & Agile Tools",
     skillType: "tool",
     aliases: ["jira"],
     experienceTemplate: "Managed analytics delivery execution, sprint tracking, and stakeholder priorities in Jira."
@@ -426,7 +426,9 @@ const NOISE_BLACKLIST = new Set([
   "bachelors degree", "bachelor's degree", "master degree", "master's degree", "equivalent combination", "years of experience",
   "strong understanding", "solid understanding", "hands-on exposure", "attention to detail", "verbal communication", "clear written",
   "computer science", "information technology", "analytics", "data & analytics", "data and analytics", "product controllers",
-  "business banking", "consumer and business banking", "analytics solutions", "analytics framework", "product delivery"
+  "business banking", "consumer and business banking", "analytics solutions", "analytics framework", "product delivery",
+  "capabilities", "control outcomes", "scalable insights", "reporting efficiency", "data transformation tools", "visualization tools",
+  "data visualization tools", "job", "description", "summary", "ist", "profiling", "querying", "transforming data", "analyze", "analyse"
 ]);
 
 class ResumeEngine {
@@ -563,6 +565,7 @@ class ResumeEngine {
         clean = clean.replace(/\([^)]*$/, '').trim();
       }
       clean = clean.replace(/\s+/g, ' ').replace(/^[^a-zA-Z0-9.+]+|[,.;:\s]+$/g, '').trim();
+      clean = clean.replace(/^(?:such\s+as|for\s+example|e\.g\.?|i\.e\.?|including|like|across|through|using|with)\s+/i, '').trim();
       // Strip trailing filler nouns like "methodologies" if prefix is already a matched canonical entity ("Agile methodologies" -> "Agile")
       clean = clean.replace(/\s+(?:workflows?|dashboards?|tools?|techniques?|concepts?|frameworks?|capabilities|solutions?|processes|metrics|methodologies)$/i, (m) => {
         const prefix = clean.slice(0, clean.length - m.length).toLowerCase().trim();
@@ -570,13 +573,13 @@ class ResumeEngine {
       }).trim();
       const lower = clean.toLowerCase();
       if (clean.length < 2 || clean.length > 42) return;
-      if (/^\d+$/.test(clean) || /^https?:\/\//i.test(clean)) return;
+      if (/^\d+$/.test(clean) || /^https?:\/\//i.test(clean) || /\.\s+/.test(clean)) return;
       if (genericStopWords.has(lower) || stopPhrases.has(lower) || NOISE_BLACKLIST.has(lower)) return;
       if (coveredAliases.has(lower)) return;
       // Block hiring headers, pronoun/modal prose ("you will build"), and gerund sentence clauses ("delivering ...")
       if (/\bjob\s+(?:description|summary|responsibilit|qualif)\b/i.test(lower)) return;
       if (/^(?:you|we|they|our|your|this|that|who|what|which|will|can|must|should|ability)\b/i.test(lower)) return;
-      if (/^(?:delivering|supporting|applying|helping|enabling|identifying|translating|managing|evaluating|implementing|including|following|driving|building|designing|developing|maintaining|performing|leveraging|promoting|proposing|improving|ensuring|reducing|curating|joining)\b/i.test(lower)) return;
+      if (/^(?:delivering|supporting|applying|helping|enabling|identifying|translating|managing|evaluating|implementing|including|following|driving|building|designing|developing|maintaining|performing|leveraging|promoting|proposing|improving|ensuring|reducing|curating|joining|analyz(?:e|ing)|analys(?:e|ing)|transforming|profiling|querying|curate|build|deploy|monitor|enable|propose|assess|mitigate)\b/i.test(lower)) return;
       if (/^(?:visualization|reporting|analytics|business|data)\s+(?:solutions|efficiency|outcomes|needs|deliverables|controls)$/i.test(lower)) return;
       // Block prose wrapper clauses that already encapsulate a matched canonical skill (e.g. "governance discipline using jira")
       if (/\b(?:using|with|via|for|of|in|on|across|within|through|to)\b/i.test(lower)) {
@@ -612,7 +615,7 @@ class ResumeEngine {
       const w = sec.weight || 1.0;
 
       // (i) Delimited list items (e.g. "Python, C++, AutoCAD, SOLIDWORKS" or "Scikit-learn / Pandas / NumPy")
-      const chunks = secText.split(/[\n•;|]+|,\s*(?:and\s+)?|\band\b/i);
+      const chunks = secText.split(/[\n•;|]+|\.\s+|\.$|,\s*(?:and\s+)?|\band\b/i);
       if (chunks.length >= 2) {
         for (const rawChunk of chunks) {
           const chunk = rawChunk.trim();
@@ -621,21 +624,21 @@ class ResumeEngine {
             if (wc === 1 && /^[a-z]+$/.test(chunk) && chunk.length <= 5 && !['java', 'rust', 'ruby', 'perl', 'bash', 'dart', 'html', 'sass', 'less', 'node', 'jira', 'figma', 'gaap', 'ifrs', 'sap', 'erp'].includes(chunk)) {
               continue; // skip ordinary uncapitalized short prose words unless known tech/domain token
             }
-            addDynamicTerm(chunk, w * 1.45);
+            addDynamicTerm(chunk, w * 0.95);
           }
         }
       }
 
-      // (ii) Capitalized multi-word domain phrases (e.g. "Oracle Argus Safety", "Financial Modeling", "Finite Element Analysis")
-      const phraseMatches = secText.match(/\b([A-Z][a-zA-Z0-9/+&-]+(?:\s+(?:&|of|in|for|[A-Z0-9][a-zA-Z0-9/+&-]*)){1,3})\b/g) || [];
+      // (ii) Capitalized multi-word domain phrases on the SAME line (never cross newlines or sentences)
+      const phraseMatches = secText.match(/\b([A-Z][a-zA-Z0-9/+&-]+(?:[ \t]+(?:&|of|in|for|[A-Z0-9][a-zA-Z0-9/+&-]*)){1,3})\b/g) || [];
       phraseMatches.forEach(p => {
         if (/^(?:The|An|A|Our|With|For|This|That|We|You)\s+/i.test(p)) return;
-        addDynamicTerm(p, w * 1.65);
+        addDynamicTerm(p, w * 1.15);
       });
 
       // (iii) Special symbol technical tokens & uppercase tools/acronyms (e.g. C++, SOLIDWORKS, GD&T, CI/CD, ISO 9001, HIPAA, GAAP)
       const techTokenMatches = secText.match(/(?:(?<![A-Za-z0-9&/+])[A-Za-z][A-Za-z0-9]*(?:\+\+|#|\.js|\.py|[&/][A-Za-z0-9]+)|\.[A-Za-z]{2,5}|(?<![A-Za-z0-9&/+])[A-Z]{2,18}(?:-[A-Z0-9]{2,})?(?![A-Za-z0-9&/+]))/g) || [];
-      techTokenMatches.forEach(t => addDynamicTerm(t, w * 1.55));
+      techTokenMatches.forEach(t => addDynamicTerm(t, w * 1.05));
     }
 
     // Prune generic single words subsumed by longer multi-word extracted phrases (e.g. drop bare "Modeling" if "Financial Modeling" exists)
@@ -1002,6 +1005,7 @@ class ResumeEngine {
     if (/project|process|agile/i.test(preferred)) {
       const procKey = existingCats.find(c => /project|process|method|agile|workflow/i.test(c));
       if (procKey) return procKey;
+      return preferred;
     }
 
     if (entity && (entity.skillType === 'tool' || entity.skillType === 'platform')) {
