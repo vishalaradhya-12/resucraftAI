@@ -226,11 +226,11 @@ exports.handler = async function(event, context) {
     }
 
     // Fast Flash models first (Gemini 3.5 / 3 use thinkingLevel; Gemini 2.5 uses thinkingBudget: 0)
-    // Accuracy-first ordering: full Flash first for multimodal parsing, fast failover to lite & ListModels (no dead/deprecated 2.5 models)
+    // Live-verified fastest full Flash model first (gemini-3-flash-preview answers in ~3-6s; 3.5-flash/lite & ListModels as fallbacks)
     const candidateEndpoints = [
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget0' }
     ];
 

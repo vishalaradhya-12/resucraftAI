@@ -1397,7 +1397,7 @@ test('33. AI JD scoring (buildJDAnalysisFromAI), serverless modes & Vercel maxDu
 
   const fnSrc = fs.readFileSync('netlify/functions/parse-resume.js', 'utf8');
   assert.ok(fnSrc.includes("payload.mode === 'jd'") && fnSrc.includes("payload.mode === 'tailor_full'"), 'Serverless endpoint must support AI jd and tailor_full modes');
-  assert.ok(fnSrc.indexOf('gemini-3.5-flash:generateContent') < fnSrc.indexOf('gemini-3.5-flash-lite:generateContent'), 'Full gemini-3.5-flash must be prioritized ahead of flash-lite');
+  assert.ok(fnSrc.indexOf('gemini-3-flash-preview:generateContent') < fnSrc.indexOf('gemini-3.5-flash-lite:generateContent'), 'Live-verified full Flash must be prioritized ahead of flash-lite');
 });
 
 runAll();
