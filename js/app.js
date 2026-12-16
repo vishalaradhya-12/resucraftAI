@@ -796,14 +796,14 @@ class ResuCraftApp {
         this.jdText = sJd.value.trim();
         if (rJd) rJd.value = this.jdText;
 
-        // 4. Run AI JD extraction up-front (up to 6s wait so Results opens with clean AI requirements)
+        // 4. Run AI JD extraction up-front (up to 12s wait so Results opens with clean AI requirements)
         if (!this.getCachedJDKeywords(this.jdText) && this.jdText.length >= 40) {
           this._matchBtnBusy = true;
           const origBtnHtml = btnMatchTailor.innerHTML;
           btnMatchTailor.disabled = true;
           btnMatchTailor.innerHTML = 'AI is analyzing job match...';
           try {
-            await Promise.race([this.ensureJDAnalysis(), new Promise(r => setTimeout(r, 6000))]);
+            await Promise.race([this.ensureJDAnalysis(), new Promise(r => setTimeout(r, 12000))]);
           } finally {
             this._matchBtnBusy = false;
             btnMatchTailor.disabled = false;
@@ -1371,11 +1371,16 @@ class ResuCraftApp {
       this._preTailorSnapshot = JSON.parse(JSON.stringify(this.resumeData));
 
       let applied = null;
-      try {
-        const plan = await window.resumeParser.tailorWithAI(this.resumeData, missing, this.jdText);
-        applied = this.applyAITailoring(plan, missing);
-      } catch (aiErr) {
-        applied = null;
+      let lastTailorErr = null;
+      for (let attempt = 0; attempt < 2 && !applied; attempt++) {
+        try {
+          if (attempt > 0) await new Promise(r => setTimeout(r, 1500));
+          const plan = await window.resumeParser.tailorWithAI(this.resumeData, missing, this.jdText);
+          applied = this.applyAITailoring(plan, missing);
+        } catch (aiErr) {
+          lastTailorErr = aiErr;
+          applied = null;
+        }
       }
 
       if (applied) {
@@ -1387,7 +1392,7 @@ class ResuCraftApp {
         if (changed > 0) {
           this.showToast(`Tailored with AI: ${applied.skillsAdded.length} skill${applied.skillsAdded.length === 1 ? '' : 's'}, ${applied.bulletsUpdated} bullet${applied.bulletsUpdated === 1 ? '' : 's'}${applied.summaryUpdated ? ', summary' : ''} updated.`, 'success');
         } else {
-          this.showToast('No truthful edits were possible - your resume has no evidence for the missing requirements.', 'info');
+          this.showToast('No truthful edits were possible — your resume has no evidence for the missing requirements.', 'info');
         }
         if (applied.gaps.length > 0) {
           setTimeout(() => this.showToast(`Not added (no evidence in your resume): ${applied.gaps.slice(0, 6).join(', ')}. Add them in Edit Resume Content only if you really have them.`, 'info'), 1200);
@@ -1395,12 +1400,8 @@ class ResuCraftApp {
         return;
       }
 
-      // Offline fallback: deterministic local tailoring
-      const result = window.resumeEngine.autoTailorResume(this.resumeData, missing, this.jdText);
-      this.populateEditor();
-      this.runATSAnalysis();
-      this.renderResumePreview();
-      this.showToast(`AI is unavailable - applied basic tailoring (${result.skillsAdded.length} skills). Please review the changes.`, 'info');
+      // Never blindly stuff unsupported skills when AI is unavailable — preserve candidate honesty
+      this.showToast(`AI tailoring is temporarily busy (${(lastTailorErr && lastTailorErr.message) ? lastTailorErr.message.slice(0, 80) : 'timeout'}). Your resume was not altered — please click "Add All to Resume" again.`, 'error');
     } finally {
       this._tailorInFlight = false;
       if (btn) { btn.disabled = false; btn.innerHTML = btnLabel; }

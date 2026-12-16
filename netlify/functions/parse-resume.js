@@ -226,20 +226,22 @@ exports.handler = async function(event, context) {
     }
 
     // Fast Flash models first (Gemini 3.5 / 3 use thinkingLevel; Gemini 2.5 uses thinkingBudget: 0)
-    // Accuracy-first ordering: full Flash first (reliable on complex layouts), lite models only as fallbacks
+    // Accuracy-first ordering: full Flash first for multimodal parsing, fast failover to lite & ListModels (no dead/deprecated 2.5 models)
     const candidateEndpoints = [
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget0' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', thinkingMode: 'budget0' }
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent', thinkingMode: 'minimal' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget0' }
     ];
 
     let response = null;
     let lastErrMsg = '';
     let usedModel = 'gemini-3.5-flash';
+    const attempts = [];
+    const triedUrls = new Set();
     const startedAt = Date.now();
     const TOTAL_BUDGET_MS = 55000;
+    const perModelTimeoutMs = isAuxMode ? 14000 : 22000;
 
     const postToGemini = async (url, thinkingMode) => {
       const geminiUrl = `${url}?key=${encodeURIComponent(apiKey.trim())}`;
@@ -263,19 +265,28 @@ exports.handler = async function(event, context) {
       };
       if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
         const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
-        fetchOpts.signal = AbortSignal.timeout(Math.max(4000, Math.min(isAuxMode ? 25000 : 40000, remaining)));
+        fetchOpts.signal = AbortSignal.timeout(Math.max(4000, Math.min(perModelTimeoutMs, remaining)));
       }
       return fetch(geminiUrl, fetchOpts);
     };
 
     const tryEndpoint = async (endpointObj) => {
+      const t0 = Date.now();
+      const modelName = (endpointObj.url.match(/models\/([^:]+)/) || [])[1] || endpointObj.url;
+      triedUrls.add(endpointObj.url);
       const mode = endpointObj.thinkingMode || 'none';
       let res = await postToGemini(endpointObj.url, mode);
-      if (res.ok) return { ok: true, res };
+      if (res.ok) {
+        attempts.push({ model: modelName, status: res.status, ms: Date.now() - t0 });
+        return { ok: true, res };
+      }
       let errText = await res.text();
       if (res.status === 400 && mode !== 'none' && /thinking/i.test(errText)) {
         res = await postToGemini(endpointObj.url, 'none');
-        if (res.ok) return { ok: true, res };
+        if (res.ok) {
+          attempts.push({ model: modelName, status: res.status, ms: Date.now() - t0 });
+          return { ok: true, res };
+        }
         errText = await res.text();
       }
       let errMsg = `HTTP ${res.status}`;
@@ -285,43 +296,49 @@ exports.handler = async function(event, context) {
           errMsg = parsedErr.error.message;
         }
       } catch (e) {}
+      attempts.push({ model: modelName, status: res.status, ms: Date.now() - t0, err: errMsg.slice(0, 140) });
       return { ok: false, status: res.status, errMsg };
     };
 
     for (const endpointObj of candidateEndpoints) {
       if (Date.now() - startedAt > TOTAL_BUDGET_MS - 4000) break;
+      const t0 = Date.now();
+      const modelName = (endpointObj.url.match(/models\/([^:]+)/) || [])[1] || endpointObj.url;
       try {
         const result = await tryEndpoint(endpointObj);
         if (result.ok) {
           response = result.res;
-          const match = endpointObj.url.match(/models\/([^:]+)/);
-          if (match) usedModel = match[1];
+          usedModel = modelName;
           break;
         }
 
         lastErrMsg = result.errMsg;
 
-        // If invalid key / unauthorized / rate limit, return immediately without retrying remaining models
-        if (result.status === 401 || result.status === 403 || result.status === 429) {
+        // Only invalid/unauthorized API keys should short-circuit immediately; 429/503/404 fall through to next model bucket
+        if (result.status === 401 || result.status === 403) {
           return {
             statusCode: result.status,
             headers: CORS_HEADERS,
             body: JSON.stringify({
               success: false,
               error: 'GEMINI_API_ERROR',
-              message: result.errMsg
+              message: result.errMsg,
+              attempts
             })
           };
         }
       } catch (networkErr) {
         lastErrMsg = networkErr.message;
+        attempts.push({ model: modelName, status: 'ERR', ms: Date.now() - t0, err: String(networkErr.message || networkErr).slice(0, 140) });
       }
     }
 
-    // Dynamic ListModels fallback ONLY if all hardcoded candidate models failed
-    if (!response && Date.now() - startedAt < TOTAL_BUDGET_MS - 8000) {
+    // Dynamic ListModels fallback ONLY if all hardcoded candidate models failed (skipping already-tried URLs)
+    if (!response && Date.now() - startedAt < TOTAL_BUDGET_MS - 6000) {
       try {
-        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`);
+        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`, {
+          signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(6000) : undefined
+        });
         if (listRes.ok) {
           const listData = await listRes.json();
           const scoreModel = (m) => {
@@ -341,20 +358,29 @@ exports.handler = async function(event, context) {
                 !name.includes('aqa');
             })
             .sort((a, b) => scoreModel(b) - scoreModel(a))
-            .slice(0, 4)
             .map(m => {
               const name = (m.name || '').toLowerCase();
               const thinkingMode = /gemini-3/.test(name) ? 'minimal' : (name.includes('2.5') ? 'budget0' : 'none');
               return { url: `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent`, thinkingMode };
-            });
+            })
+            .filter(obj => !triedUrls.has(obj.url))
+            .slice(0, 4);
           for (const dynObj of dynModels) {
-            const result = await tryEndpoint(dynObj);
-            if (result.ok) {
-              response = result.res;
-              usedModel = dynObj.url.match(/models\/([^:]+)/)?.[1] || usedModel;
-              break;
+            if (Date.now() - startedAt > TOTAL_BUDGET_MS - 4000) break;
+            const t0 = Date.now();
+            const modelName = (dynObj.url.match(/models\/([^:]+)/) || [])[1] || dynObj.url;
+            try {
+              const result = await tryEndpoint(dynObj);
+              if (result.ok) {
+                response = result.res;
+                usedModel = modelName;
+                break;
+              }
+              if (result.errMsg) lastErrMsg = result.errMsg;
+            } catch (dynErr) {
+              lastErrMsg = dynErr.message;
+              attempts.push({ model: modelName, status: 'ERR', ms: Date.now() - t0, err: String(dynErr.message || dynErr).slice(0, 140) });
             }
-            if (result.errMsg) lastErrMsg = result.errMsg;
           }
         }
       } catch (e) {}
@@ -367,7 +393,8 @@ exports.handler = async function(event, context) {
         body: JSON.stringify({
           success: false,
           error: 'GEMINI_API_ERROR',
-          message: lastErrMsg || 'Failed to reach any supported Gemini model.'
+          message: lastErrMsg || 'Failed to reach any supported Gemini model.',
+          attempts
         })
       };
     }

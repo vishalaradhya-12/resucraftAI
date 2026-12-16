@@ -1854,7 +1854,7 @@ class ResumeParser {
     if (!file || !file.name) return [];
     const lower = file.name.toLowerCase();
     if (lower.endsWith('.pdf')) {
-      return this.renderPDFPageImages(file, 4, 1.35, 0.78);
+      return this.renderPDFPageImages(file, 3, 1.05, 0.72);
     }
     if (/\.(?:png|jpe?g|webp)$/i.test(lower)) {
       const part = await this.readImageFileAsPart(file);
