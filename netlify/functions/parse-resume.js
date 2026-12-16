@@ -27,6 +27,7 @@ Follow these critical extraction rules:
 6. Projects: Extract notable personal, academic, or key projects with exact project name, date/role, URL, tech stack, and accomplishment bullets.
 7. Education: Extract degrees/certifications/schooling (including Engineering, PUC/12th, High School/10th, CGPA/percentage), institutions, locations, and graduation years. Only populate "location" if it is NOT already included inside "institution" (never duplicate the city/state).
 8. Certifications: Extract certification names, issuing bodies, courses, and training summaries without breaking multi-line sentences into fragments.
+8b. LAYOUT AWARENESS: Resumes may be 2-column (sidebar + main), Canva/graphic, tables, or scanned. Read each column/section independently. NEVER merge content from one section into another: Skills, Key Skills, Profile, Languages, Contact, Certifications, and Education text must NEVER appear inside an experience or project bullet, and section headings (e.g. "KEY SKILLS", "PROJECTS", "K E Y S K I L L S") must never appear in bullet text. The name is the person's name, never a heading like "CONTACT", "PROFILE", "RESUME" or "CURRICULUM VITAE". If a section has labeled paragraphs (e.g. "LINUX: Configured VMs..."), store the label as a skills category and split the paragraph into its individual comma/sentence-separated items verbatim.
 9. Output ONLY the raw JSON object matching this exact schema:
 {
   "name": "Candidate Full Name",
@@ -92,6 +93,37 @@ Strict rules:
 2. EXECUTIVE GRAMMAR: Write ONE crisp, cohesive Google XYZ accomplishment sentence (~18-32 words). NEVER glue repetitive comma-tails (like "while sustaining 12% operational impact"), NEVER duplicate words (like "workflows workflows"), and NEVER output leading bullet glyphs.
 3. Return ONLY raw JSON: { "tailoredBullets": [ { "expIdx": 0, "bIdx": 0, "text": "..." } ] }`;
 
+const JD_SYSTEM_INSTRUCTION = `You are a senior technical recruiter configuring an ATS screen. From the job description, extract the 8-14 concrete, resume-matchable requirements the ATS should screen candidates for.
+
+INCLUDE: tools, software, platforms, programming languages, frameworks, databases, cloud services, certifications/licenses, named methodologies (Agile, Six Sigma, GMP), regulated or specialist domain knowledge (e.g. GAAP, ICSR processing, pharmacovigilance, financial modeling, data governance), and specific hard skills.
+EXCLUDE: job titles, team/department/company/client names (e.g. "Product Controllers", "Consumer and Business Banking"), degree names or majors (e.g. "Computer Science"), years of experience, shift timings, location, salary/benefits, vague nouns (business, transparency, insights, solutions, capabilities, outcomes), verb phrases ("deploy workflows", "communicate status"), and generic soft skills unless the JD contains almost nothing else.
+
+Rules for each term:
+- Short canonical form, 1-4 words, written as a recruiter would put it in a Skills section: "SQL" not "Advanced SQL skills"; "Alteryx" not "deploy Alteryx workflows"; "Machine Learning" not "AI/ML concepts".
+- Never merge two tools into one term ("Snowflake" and "Databricks" are separate). Never invent tools not named in the JD.
+- importance: "must" = required/mandatory qualification or repeated core tool; "high" = core responsibility; "nice" = preferred/bonus.
+- category: one of "Programming & Querying", "Data Visualization & BI", "Cloud & Data Platforms", "Tools & Platforms", "Analytics & ML", "Methodologies", "Domain Knowledge", "Certifications", "Soft Skills".
+- aliases: 1-4 lowercase variants that should count as a match in a resume (e.g. "Power BI" -> ["power bi", "powerbi"]; "SQL" -> ["sql", "mysql", "postgresql", "t-sql"]). Aliases must be genuine synonyms, never broader or different tools.
+
+Return ONLY raw JSON: {"roleTitle": "...", "keywords": [{"term": "...", "importance": "must|high|nice", "category": "...", "aliases": ["..."]}]}`;
+
+const TAILOR_FULL_SYSTEM_INSTRUCTION = `You are a senior resume writer tailoring a candidate's EXISTING resume to a job description. Truthfulness is the top priority: a recruiter must never catch a fabricated claim.
+
+Input JSON: "resume" (summary, skills grouped by category, experience roles with indexed bullets: expIdx = role index, bIdx = bullet index), "missingKeywords" (JD requirements not currently found in the resume), and "jobDescription".
+
+Step 1 - For EVERY missing keyword decide a status:
+- "evidenced": the resume already demonstrates it under another name or as a clear part of described work (e.g. resume mentions MySQL queries -> "SQL"; built Power BI dashboards -> "Data Visualization").
+- "adjacent": the described work makes it highly plausible and a hiring manager would accept it (e.g. worked on AWS Redshift -> "Data Warehousing").
+- "unsupported": no evidence in the resume. A pharmacovigilance officer has no evidence of SQL or AWS; a data analyst has no evidence of Databricks unless it is mentioned. NEVER add unsupported keywords anywhere.
+
+Step 2 - Produce edits ONLY from evidenced/adjacent keywords:
+1. skillsToAdd: each with "targetCategory" = the best-fitting EXISTING skills category name copied exactly; only use a new short category name if none fits.
+2. bulletEdits: at most 4 total and at most 2 per role, only where the keyword fits the work ACTUALLY described in that bullet. Rewrite as ONE natural, fluent sentence (max ~35 words) starting with a strong past-tense verb (present tense only for a current role if the original uses it). Keep every number, %, currency amount, and proper noun from the original bullet exactly. Do not add new numbers, tools, employers, or outcomes. Never mention the target company, its teams/departments, or the target job title. Never append keyword lists or tails like ", leveraging X, Y and Z" or "while sustaining ...". Never repeat a word twice in a row.
+3. summary: rewrite the existing summary in the same voice, 2-4 sentences, max 75 words. Keep years of experience, domain, employers mentioned, and credentials exactly as stated. Weave in at most 3 evidenced/adjacent keywords naturally. No tacked-on "Skilled in X, Y." sentences, no buzzword lists, no claims of unsupported skills. If the resume has no summary, write one strictly from resume facts.
+4. gaps: every unsupported keyword (the candidate can add these manually if they truly have them).
+
+Return ONLY raw JSON: {"decisions": [{"term": "...", "status": "evidenced|adjacent|unsupported", "reason": "short"}], "skillsToAdd": [{"term": "...", "targetCategory": "..."}], "bulletEdits": [{"expIdx": 0, "bIdx": 0, "text": "..."}], "summary": "...", "gaps": ["..."]}`;
+
 exports.handler = async function(event, context) {
   // Handle CORS preflight
   if (event.httpMethod === 'OPTIONS') {
@@ -128,8 +160,11 @@ exports.handler = async function(event, context) {
     }
 
     const isTailorMode = payload.mode === 'tailor' && Array.isArray(payload.bullets) && payload.bullets.length > 0;
+    const isJdMode = payload.mode === 'jd' && typeof payload.jdText === 'string' && payload.jdText.trim().length >= 40;
+    const isTailorFullMode = payload.mode === 'tailor_full' && payload.resume && typeof payload.resume === 'object' && typeof payload.jdText === 'string';
+    const isAuxMode = isTailorMode || isJdMode || isTailorFullMode;
     const { text, images } = payload;
-    if (!isTailorMode && !text && (!images || images.length === 0)) {
+    if (!isAuxMode && !text && (!images || images.length === 0)) {
       return {
         statusCode: 400,
         headers: CORS_HEADERS,
@@ -142,7 +177,23 @@ exports.handler = async function(event, context) {
     }
 
     // Build Gemini multimodal parts (extraction mode or semantic bullet tailoring mode)
-    const parts = isTailorMode
+    const parts = isJdMode
+      ? [
+          { text: JD_SYSTEM_INSTRUCTION },
+          { text: `JOB DESCRIPTION:\n\n${String(payload.jdText).slice(0, 12000)}` }
+        ]
+      : isTailorFullMode
+      ? [
+          { text: TAILOR_FULL_SYSTEM_INSTRUCTION },
+          {
+            text: JSON.stringify({
+              resume: payload.resume,
+              missingKeywords: Array.isArray(payload.missingKeywords) ? payload.missingKeywords.slice(0, 15) : [],
+              jobDescription: String(payload.jdText || '').slice(0, 9000)
+            })
+          }
+        ]
+      : isTailorMode
       ? [
           { text: TAILOR_SYSTEM_INSTRUCTION },
           {
@@ -157,11 +208,11 @@ exports.handler = async function(event, context) {
           { text: SYSTEM_INSTRUCTION }
         ];
 
-    if (!isTailorMode && text) {
+    if (!isAuxMode && text) {
       parts.push({ text: `RAW RESUME CONTENT TO EXTRACT:\n\n${text}` });
     }
 
-    if (!isTailorMode && Array.isArray(images) && images.length > 0) {
+    if (!isAuxMode && Array.isArray(images) && images.length > 0) {
       for (const img of images) {
         if (img.data && img.mimeType) {
           parts.push({
@@ -175,23 +226,26 @@ exports.handler = async function(event, context) {
     }
 
     // Fast Flash models first (Gemini 3.5 / 3 use thinkingLevel; Gemini 2.5 uses thinkingBudget: 0)
+    // Accuracy-first ordering: full Flash first (reliable on complex layouts), lite models only as fallbacks
     const candidateEndpoints = [
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget0' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', thinkingMode: 'budget0' }
     ];
 
     let response = null;
     let lastErrMsg = '';
-    let usedModel = 'gemini-3.5-flash-lite';
+    let usedModel = 'gemini-3.5-flash';
+    const startedAt = Date.now();
+    const TOTAL_BUDGET_MS = 55000;
 
     const postToGemini = async (url, thinkingMode) => {
       const geminiUrl = `${url}?key=${encodeURIComponent(apiKey.trim())}`;
       const genConfig = {
-        temperature: 0.1,
-        maxOutputTokens: 16384,
+        temperature: isAuxMode ? 0.2 : 0.1,
+        maxOutputTokens: isAuxMode ? 8192 : 16384,
         responseMimeType: 'application/json'
       };
       if (thinkingMode === 'minimal') {
@@ -208,7 +262,8 @@ exports.handler = async function(event, context) {
         })
       };
       if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-        fetchOpts.signal = AbortSignal.timeout(8500);
+        const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+        fetchOpts.signal = AbortSignal.timeout(Math.max(4000, Math.min(isAuxMode ? 25000 : 40000, remaining)));
       }
       return fetch(geminiUrl, fetchOpts);
     };
@@ -234,6 +289,7 @@ exports.handler = async function(event, context) {
     };
 
     for (const endpointObj of candidateEndpoints) {
+      if (Date.now() - startedAt > TOTAL_BUDGET_MS - 4000) break;
       try {
         const result = await tryEndpoint(endpointObj);
         if (result.ok) {
@@ -263,7 +319,7 @@ exports.handler = async function(event, context) {
     }
 
     // Dynamic ListModels fallback ONLY if all hardcoded candidate models failed
-    if (!response) {
+    if (!response && Date.now() - startedAt < TOTAL_BUDGET_MS - 8000) {
       try {
         const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`);
         if (listRes.ok) {

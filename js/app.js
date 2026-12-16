@@ -123,6 +123,7 @@ class ResuCraftApp {
       scannerJdInput.value = this.jdText;
       scannerJdInput.addEventListener('input', () => {
         syncJdValue(scannerJdInput.value, 'scanner-jd-input');
+        this.scheduleJDAnalysis();
       });
     }
 
@@ -556,78 +557,60 @@ class ResuCraftApp {
       this.renderResumePreview();
     };
 
-    const tryAutoAiRefine = async (rawText, localParsed, file = null, seq = 0) => {
-      if (!window.resumeParser || typeof window.resumeParser.parseWithGemini !== 'function') return;
-      const srlBadge = document.getElementById('srl-pill-ai-badge');
-      if (srlBadge && seq === this._scannerParseSeq) srlBadge.innerText = 'AI Verifying Layout...';
-      try {
-        const images = (file && typeof window.resumeParser.extractVisualParts === 'function')
-          ? await window.resumeParser.extractVisualParts(file)
-          : [];
-        if ((!rawText || rawText.trim().length < 20) && images.length === 0) return;
-
-        const aiParsed = await window.resumeParser.parseWithGemini(rawText || '', { images });
-        if (!aiParsed || seq !== this._scannerParseSeq || this._userEditedResume || !this.hasUserLoadedResume) return;
-
-        const merged = typeof window.resumeParser.reconcileWithFallback === 'function'
-          ? window.resumeParser.reconcileWithFallback(aiParsed, localParsed)
-          : aiParsed;
-        const aiSkillCount = merged.skills ? Object.values(merged.skills).reduce((s, l) => s + (Array.isArray(l) ? l.length : 0), 0) : 0;
-        const aiHasBody = (merged.experience?.length || 0) > 0 || (merged.education?.length || 0) > 0 || aiSkillCount > 0;
-        if (aiHasBody && merged.name && merged.name !== 'Candidate') {
-          applyParsedToScanner(merged, 'Gemini AI Verified');
-        }
-      } catch (e) {
-        // Graceful fallback: recursive X-Y cut local parse remains active
-        if (srlBadge && seq === this._scannerParseSeq) srlBadge.innerText = 'Ready to Match';
-      }
-    };
-
     const handleScannerFile = async (file) => {
       if (!file) return;
       const seq = (this._scannerParseSeq = (this._scannerParseSeq || 0) + 1);
       this._userEditedResume = false;
       this._lastUploadedFile = file;
       const isImageResume = /\.(?:png|jpe?g|webp)$/i.test(file.name || '');
-      if (scannerDropStatus) {
-        scannerDropStatus.style.display = 'block';
-        scannerDropStatus.innerText = isImageResume ? `Reading image ${file.name} with Gemini Vision...` : `Reading ${file.name}...`;
-      }
+      const setStatus = (msg) => {
+        if (!scannerDropStatus) return;
+        scannerDropStatus.style.display = msg ? 'block' : 'none';
+        scannerDropStatus.innerText = msg || '';
+      };
+      this._resumeParsing = true;
+      setStatus(`Reading ${file.name}...`);
       try {
-        const rawText = await window.resumeParser.extractTextFromFile(file);
+        const rawText = isImageResume ? '' : await window.resumeParser.extractTextFromFile(file).catch(() => '');
+        if (seq !== this._scannerParseSeq) return;
         this._lastExtractedRawText = rawText;
-        const isScannedPdf = !isImageResume && file.name && file.name.toLowerCase().endsWith('.pdf') && (!rawText || rawText.trim().length < 60);
-        if (isImageResume || isScannedPdf) {
-          if (scannerDropStatus && isScannedPdf) {
-            scannerDropStatus.style.display = 'block';
-            scannerDropStatus.innerText = `Scanned PDF detected — running Gemini Vision on ${file.name}...`;
+        setStatus(`AI is reading ${file.name} (layout, sections, every bullet)... this takes ~10-20s`);
+
+        // AI-first: Gemini reads page images + extracted text; heuristic parser is only a safety net
+        let images = [];
+        try {
+          if (typeof window.resumeParser.extractVisualParts === 'function') {
+            images = await window.resumeParser.extractVisualParts(file);
           }
-          const images = await window.resumeParser.extractVisualParts(file);
-          try {
-            const aiParsed = await window.resumeParser.parseWithGemini(rawText || '', { images });
-            if (seq !== this._scannerParseSeq) return;
-            const localFallback = rawText && rawText.trim().length > 0 ? window.resumeParser.parseText(rawText) : null;
-            const finalParsed = (localFallback && typeof window.resumeParser.reconcileWithFallback === 'function')
-              ? window.resumeParser.reconcileWithFallback(aiParsed, localFallback)
-              : aiParsed;
-            applyParsedToScanner(finalParsed, 'Gemini Vision Verified');
-            if (scannerDropStatus) scannerDropStatus.innerText = '';
-            this.showToast(`Loaded ${finalParsed.name || file.name}. Click "Evaluate & Tailor Resume" to continue.`, 'success');
-            return;
-          } catch (visionErr) {
-            if (isImageResume) throw visionErr;
-            // Fallback cleanly to local parser only if offline/quota fails on a scanned PDF
-          }
+        } catch (imgErr) { images = []; }
+
+        const localParsed = rawText && rawText.trim().length >= 20 ? window.resumeParser.parseText(rawText) : null;
+        let finalParsed = null;
+        let sourceLabel = 'Gemini AI Verified';
+        try {
+          const aiParsed = await window.resumeParser.parseWithGemini(rawText || '', { images });
+          if (seq !== this._scannerParseSeq) return;
+          const aiHasBody = aiParsed && ((aiParsed.experience?.length || 0) + (aiParsed.education?.length || 0) + (aiParsed.projects?.length || 0)) > 0;
+          if (!aiHasBody) throw new Error('AI returned an empty resume');
+          finalParsed = (localParsed && typeof window.resumeParser.reconcileWithFallback === 'function')
+            ? window.resumeParser.reconcileWithFallback(aiParsed, localParsed)
+            : aiParsed;
+        } catch (aiErr) {
+          if (seq !== this._scannerParseSeq) return;
+          if (!localParsed) throw new Error(aiErr.message || 'Could not read this file. Try a text-based PDF or DOCX.');
+          finalParsed = localParsed;
+          sourceLabel = 'Instant Scan (AI unavailable)';
+          this.showToast('AI reader is unavailable right now, so a basic parser was used. Please review your sections in "Edit Resume Content".', 'info');
         }
-        const parsed = window.resumeParser.parseText(rawText);
-        applyParsedToScanner(parsed, 'Instant Scan');
-        if (scannerDropStatus) scannerDropStatus.innerText = '';
-        this.showToast(`Loaded ${parsed.name || file.name}. Click "Evaluate & Tailor Resume" to continue.`, 'success');
-        // Upgrade asynchronously with Multimodal Gemini Flash (vision + X-Y cut text + PDF links)
-        tryAutoAiRefine(rawText, parsed, file, seq);
+
+        applyParsedToScanner(finalParsed, sourceLabel);
+        setStatus('');
+        this.showToast(`Loaded ${finalParsed.name || file.name}. Paste the job description and click "Evaluate & Tailor Resume".`, 'success');
       } catch (err) {
-        if (scannerDropStatus) scannerDropStatus.innerText = err.message || 'Could not read file.';
+        setStatus(err.message || 'Could not read file.');
         this.showToast(err.message || 'Failed to parse file', 'error');
+      } finally {
+        if (seq === this._scannerParseSeq) this._resumeParsing = false;
       }
     };
 
@@ -660,7 +643,7 @@ class ResuCraftApp {
     }
 
     if (scannerParsePasteBtn && scannerPasteTextarea) {
-      scannerParsePasteBtn.addEventListener('click', () => {
+      scannerParsePasteBtn.addEventListener('click', async () => {
         const txt = scannerPasteTextarea.value.trim();
         if (txt.length < 20) {
           this.showToast('Please paste your resume text first (minimum 20 characters).', 'error');
@@ -670,10 +653,28 @@ class ResuCraftApp {
         this._userEditedResume = false;
         this._lastUploadedFile = null;
         this._lastExtractedRawText = txt;
-        const parsed = window.resumeParser.parseText(txt);
-        applyParsedToScanner(parsed, 'Instant Scan');
-        this.showToast(`Loaded ${parsed.name || 'your resume'}.`, 'success');
-        tryAutoAiRefine(txt, parsed, null, seq);
+        this._resumeParsing = true;
+        const origLabel = scannerParsePasteBtn.innerHTML;
+        scannerParsePasteBtn.disabled = true;
+        scannerParsePasteBtn.innerHTML = 'AI is reading your resume...';
+        const localParsed = window.resumeParser.parseText(txt);
+        let finalParsed = localParsed;
+        let label = 'Gemini AI Verified';
+        try {
+          const aiParsed = await window.resumeParser.parseWithGemini(txt, {});
+          if (seq !== this._scannerParseSeq) return;
+          finalParsed = window.resumeParser.reconcileWithFallback(aiParsed, localParsed);
+        } catch (e) {
+          label = 'Instant Scan (AI unavailable)';
+          this.showToast('AI reader is unavailable right now, so a basic parser was used. Please review your sections.', 'info');
+        } finally {
+          scannerParsePasteBtn.disabled = false;
+          scannerParsePasteBtn.innerHTML = origLabel;
+          if (seq === this._scannerParseSeq) this._resumeParsing = false;
+        }
+        if (seq !== this._scannerParseSeq) return;
+        applyParsedToScanner(finalParsed, label);
+        this.showToast(`Loaded ${finalParsed.name || 'your resume'}.`, 'success');
       });
     }
 
@@ -737,12 +738,35 @@ class ResuCraftApp {
 
     // The Big Hero Match & Tailor Action
     if (btnMatchTailor && viewScanner && viewResults) {
-      btnMatchTailor.addEventListener('click', () => {
-        // 1. If user pasted resume text in Box 1 without clicking extract, parse it automatically
+      btnMatchTailor.addEventListener('click', async () => {
+        if (this._resumeParsing || this._matchBtnBusy) {
+          this.showToast('Still reading your resume with AI - one moment...', 'info');
+          return;
+        }
+        // 1. If user pasted resume text in Box 1 without clicking extract, parse it with AI first
         const sPaste = document.getElementById('scanner-paste-textarea');
         if (!this.hasUserLoadedResume && sPaste && sPaste.value.trim().length > 20) {
-          const parsed = window.resumeParser.parseText(sPaste.value.trim());
-          applyParsedToScanner(parsed, 'Parsed Text');
+          const txt = sPaste.value.trim();
+          this._matchBtnBusy = true;
+          const origBtnHtml = btnMatchTailor.innerHTML;
+          btnMatchTailor.disabled = true;
+          btnMatchTailor.innerHTML = 'AI is reading your resume...';
+          try {
+            const localParsed = window.resumeParser.parseText(txt);
+            let finalParsed = localParsed;
+            let label = 'Gemini AI Verified';
+            try {
+              const aiParsed = await window.resumeParser.parseWithGemini(txt, {});
+              finalParsed = window.resumeParser.reconcileWithFallback(aiParsed, localParsed);
+            } catch (e) {
+              label = 'Instant Scan (AI unavailable)';
+            }
+            applyParsedToScanner(finalParsed, label);
+          } finally {
+            this._matchBtnBusy = false;
+            btnMatchTailor.disabled = false;
+            btnMatchTailor.innerHTML = origBtnHtml;
+          }
         }
 
         // 2. Guard: Require an uploaded/pasted resume before tailoring
@@ -772,9 +796,22 @@ class ResuCraftApp {
         this.jdText = sJd.value.trim();
         if (rJd) rJd.value = this.jdText;
 
-        // 4. Evaluate candidate's authentic resume WITHOUT silently injecting unrequested skills
-        this.runATSAnalysis();
+        // 4. Run AI JD extraction up-front (up to 6s wait so Results opens with clean AI requirements)
+        if (!this.getCachedJDKeywords(this.jdText) && this.jdText.length >= 40) {
+          this._matchBtnBusy = true;
+          const origBtnHtml = btnMatchTailor.innerHTML;
+          btnMatchTailor.disabled = true;
+          btnMatchTailor.innerHTML = 'AI is analyzing job match...';
+          try {
+            await Promise.race([this.ensureJDAnalysis(), new Promise(r => setTimeout(r, 6000))]);
+          } finally {
+            this._matchBtnBusy = false;
+            btnMatchTailor.disabled = false;
+            btnMatchTailor.innerHTML = origBtnHtml;
+          }
+        }
 
+        this.runATSAnalysis();
         transitionToResults();
       });
     }
@@ -941,13 +978,75 @@ class ResuCraftApp {
   }
 
   runATSAnalysis() {
-    this.atsResult = window.resumeEngine.evaluateATS(this.resumeData, this.jdText);
+    const aiKeywords = this.getCachedJDKeywords(this.jdText);
+    this.atsResult = window.resumeEngine.evaluateATS(this.resumeData, this.jdText, aiKeywords);
     this.updateScoreUI();
     this.renderKeywordBadges();
     this.updateATSBreakdown();
     this.renderKeywordSuggestions();
     this.updateGuidedStepper();
     this.saveSession();
+    if (!aiKeywords) this.scheduleJDAnalysis();
+  }
+
+  /* ----------------- AI JD ANALYSIS (cached per JD text) ----------------- */
+
+  jdCacheKey(jdText) {
+    const norm = String(jdText || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    let h = 0;
+    for (let i = 0; i < norm.length; i++) h = ((h << 5) - h + norm.charCodeAt(i)) | 0;
+    return `${norm.length}:${h}`;
+  }
+
+  getCachedJDKeywords(jdText) {
+    if (!jdText || jdText.trim().length < 40) return null;
+    const key = this.jdCacheKey(jdText);
+    if (!this._jdAiCache) {
+      try { this._jdAiCache = JSON.parse(localStorage.getItem('resucraft_jd_ai_cache') || '{}'); } catch (e) { this._jdAiCache = {}; }
+    }
+    return this._jdAiCache[key] || null;
+  }
+
+  storeJDKeywords(jdText, keywords) {
+    const key = this.jdCacheKey(jdText);
+    this._jdAiCache = this._jdAiCache || {};
+    this._jdAiCache[key] = keywords;
+    const keys = Object.keys(this._jdAiCache);
+    if (keys.length > 15) delete this._jdAiCache[keys[0]];
+    try { localStorage.setItem('resucraft_jd_ai_cache', JSON.stringify(this._jdAiCache)); } catch (e) {}
+  }
+
+  scheduleJDAnalysis() {
+    const jd = this.jdText || '';
+    if (jd.trim().length < 40 || !window.resumeParser || typeof window.resumeParser.analyzeJDWithAI !== 'function') return;
+    clearTimeout(this._jdAiTimer);
+    this._jdAiTimer = setTimeout(() => { this.ensureJDAnalysis().catch(() => {}); }, 900);
+  }
+
+  async ensureJDAnalysis() {
+    const jd = this.jdText || '';
+    if (jd.trim().length < 40) return null;
+    const cached = this.getCachedJDKeywords(jd);
+    if (cached) return cached;
+    const key = this.jdCacheKey(jd);
+    if (this._jdAiInflight && this._jdAiInflight.key === key) return this._jdAiInflight.promise;
+    const promise = (async () => {
+      try {
+        const keywords = await window.resumeParser.analyzeJDWithAI(jd);
+        this.storeJDKeywords(jd, keywords);
+        if (this.jdCacheKey(this.jdText) === key) {
+          this.runATSAnalysis();
+          this.renderResumePreview();
+        }
+        return keywords;
+      } catch (e) {
+        return null; // local ontology extraction stays active
+      } finally {
+        if (this._jdAiInflight && this._jdAiInflight.key === key) this._jdAiInflight = null;
+      }
+    })();
+    this._jdAiInflight = { key, promise };
+    return promise;
   }
 
   updateScoreUI() {
@@ -1103,7 +1202,9 @@ class ResuCraftApp {
   /* ----------------- 1-CLICK AUTO TAILOR ACTIONS ----------------- */
 
   restoreOriginalResume() {
-    const original = SAMPLE_PROFILES[this.currentProfileId] || SAMPLE_PROFILES.vishal_aradhya;
+    const original = (this.isCustomResume && this.originalResumeSnapshot)
+      ? this.originalResumeSnapshot
+      : (SAMPLE_PROFILES[this.currentProfileId] || SAMPLE_PROFILES.vishal_aradhya);
     this.resumeData = JSON.parse(JSON.stringify(original));
 
     this.populateEditor();
@@ -1170,24 +1271,140 @@ class ResuCraftApp {
     }
   }
 
-  autoTailorAll() {
-    if (!this.atsResult || !this.atsResult.missingKeywords || this.atsResult.missingKeywords.length === 0) {
-      this.showToast('Your resume already matches all key requirements for this JD!', 'info');
-      return;
+  /**
+   * Validates and applies an AI tailoring plan. Rejects any edit that drops or invents metrics,
+   * touches out-of-range bullets, or adds keywords the AI judged unsupported.
+   */
+  applyAITailoring(plan, missingKeywords) {
+    const result = { skillsAdded: [], bulletsUpdated: 0, summaryUpdated: false, gaps: [] };
+    if (!plan || typeof plan !== 'object') return result;
+    const data = this.resumeData;
+    const missingLow = new Set((missingKeywords || []).map(k => String(k.term || k).toLowerCase()));
+    const decisions = Array.isArray(plan.decisions) ? plan.decisions : [];
+    const unsupported = new Set(decisions.filter(d => d && d.status === 'unsupported').map(d => String(d.term || '').toLowerCase()));
+    (Array.isArray(plan.gaps) ? plan.gaps : []).forEach(g => unsupported.add(String(g || '').toLowerCase()));
+    result.gaps = Array.from(unsupported).filter(Boolean)
+      .map(low => (missingKeywords || []).find(k => String(k.term || k).toLowerCase() === low))
+      .filter(Boolean).map(k => k.term || k);
+
+    const nums = (s) => (String(s || '').match(/\d+(?:[.,]\d+)?/g) || []);
+    const badPhrasing = /while sustaining|\b(\w{3,})\s+\1\b|leveraging [^.]*,[^.]*, and/i;
+
+    // 1. Skills (only evidenced/adjacent keywords that were actually missing)
+    if (!data.skills || Array.isArray(data.skills)) data.skills = data.skills && Array.isArray(data.skills) ? { 'Technical Skills': data.skills } : {};
+    const existingAll = new Set(Object.values(data.skills).flat().map(s => String(s).toLowerCase()));
+    for (const s of (Array.isArray(plan.skillsToAdd) ? plan.skillsToAdd : [])) {
+      const term = String((s && s.term) || '').trim();
+      const low = term.toLowerCase();
+      if (!term || !missingLow.has(low) || unsupported.has(low) || existingAll.has(low)) continue;
+      const wanted = String(s.targetCategory || '').trim();
+      let cat = Object.keys(data.skills).find(c => c.toLowerCase() === wanted.toLowerCase());
+      if (!cat) {
+        const ent = window.resumeEngine.ontology.find(e => e.canonical.toLowerCase() === low);
+        cat = (wanted && wanted.length <= 40 && !ent) ? wanted : window.resumeEngine.resolveTargetCategory(data.skills, ent, { category: wanted || 'Core Competencies' });
+      }
+      if (!data.skills[cat]) data.skills[cat] = [];
+      data.skills[cat].push(term);
+      existingAll.add(low);
+      result.skillsAdded.push(term);
     }
 
-    const missing = [...this.atsResult.missingKeywords];
-    const result = window.resumeEngine.autoTailorResume(this.resumeData, missing, this.jdText);
-
-    this.populateEditor();
-    this.runATSAnalysis();
-    this.renderResumePreview();
-
-    if (result.updatedTargets && result.updatedTargets.length > 0) {
-      this.polishTailoredTargetsWithAI(result.updatedTargets, this.jdText);
+    // 2. Bullet edits (max 4 total, 2 per role, metric-preserving, no invented metrics)
+    const allowedExtraNums = new Set([
+      ...nums((missingKeywords || []).map(k => k.term || k).join(' ')),
+      ...nums(Object.values(data.skills || {}).flat().join(' '))
+    ]);
+    const metricTokens = (s) => (String(s || '').match(/(?:[$₹€£]\s*\d[\d.,]*[kKmMbB]?|\d+(?:[.,]\d+)?\s*(?:%|\+|x\b|k\b|m\b|cr\b|lakh))/gi) || []);
+    const perRole = {};
+    for (const ed of (Array.isArray(plan.bulletEdits) ? plan.bulletEdits : []).slice(0, 6)) {
+      if (result.bulletsUpdated >= 4) break;
+      const exp = data.experience && data.experience[ed.expIdx];
+      const orig = exp && Array.isArray(exp.bullets) ? exp.bullets[ed.bIdx] : null;
+      if (typeof orig !== 'string' || typeof ed.text !== 'string') continue;
+      if ((perRole[ed.expIdx] || 0) >= 2) continue;
+      const text = ed.text.replace(/^[•\-*\s]+/, '').replace(/\s+/g, ' ').trim();
+      if (text.length < 25 || text.length > Math.min(380, Math.max(orig.length * 1.7, orig.length + 90))) continue;
+      if (badPhrasing.test(text)) continue;
+      const o = nums(orig), n = nums(text);
+      const keepsAllOrig = o.every(x => text.includes(x));
+      const noInventedNums = n.every(x => orig.includes(x) || allowedExtraNums.has(x));
+      const noInventedMetrics = metricTokens(text).every(m => orig.toLowerCase().includes(m.toLowerCase().replace(/\s+/g, '')) || orig.toLowerCase().includes(m.toLowerCase()));
+      if (!keepsAllOrig || !noInventedNums || !noInventedMetrics) continue;
+      exp.bullets[ed.bIdx] = text;
+      perRole[ed.expIdx] = (perRole[ed.expIdx] || 0) + 1;
+      result.bulletsUpdated++;
     }
 
-    this.showToast(`1-Click Auto-Optimized! Added ${result.skillsAdded.length} curated skills & tailored experience cleanly.`);
+    // 3. Summary (keeps all original numbers, invents none)
+    if (typeof plan.summary === 'string') {
+      const newSum = plan.summary.replace(/\s+/g, ' ').trim();
+      const origSum = String(data.summary || '');
+      const resumeNums = new Set(nums(JSON.stringify(data)));
+      const okLen = newSum.length >= 60 && newSum.length <= 800;
+      const keepsNums = nums(origSum).every(x => newSum.includes(x));
+      const inventsNone = nums(newSum).every(x => resumeNums.has(x));
+      if (okLen && keepsNums && inventsNone && !badPhrasing.test(newSum) && newSum !== origSum.trim()) {
+        data.summary = newSum;
+        result.summaryUpdated = true;
+      }
+    }
+    return result;
+  }
+
+  async autoTailorAll() {
+    if (this._tailorInFlight) return;
+    this._tailorInFlight = true;
+    const btn = document.getElementById('btn-auto-tailor-all');
+    const btnLabel = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = 'AI is tailoring...'; }
+    try {
+      // Make sure the JD has been analyzed by AI so we only target real requirements
+      if (!this.getCachedJDKeywords(this.jdText)) {
+        await Promise.race([this.ensureJDAnalysis(), new Promise(r => setTimeout(r, 30000))]);
+      }
+      this.runATSAnalysis();
+      if (!this.atsResult || !this.atsResult.missingKeywords || this.atsResult.missingKeywords.length === 0) {
+        this.showToast('Your resume already matches all key requirements for this JD!', 'info');
+        return;
+      }
+      const missing = [...this.atsResult.missingKeywords];
+      this._preTailorSnapshot = JSON.parse(JSON.stringify(this.resumeData));
+
+      let applied = null;
+      try {
+        const plan = await window.resumeParser.tailorWithAI(this.resumeData, missing, this.jdText);
+        applied = this.applyAITailoring(plan, missing);
+      } catch (aiErr) {
+        applied = null;
+      }
+
+      if (applied) {
+        this.populateEditor();
+        this.runATSAnalysis();
+        this.renderResumePreview();
+        this.saveSession();
+        const changed = applied.skillsAdded.length + applied.bulletsUpdated + (applied.summaryUpdated ? 1 : 0);
+        if (changed > 0) {
+          this.showToast(`Tailored with AI: ${applied.skillsAdded.length} skill${applied.skillsAdded.length === 1 ? '' : 's'}, ${applied.bulletsUpdated} bullet${applied.bulletsUpdated === 1 ? '' : 's'}${applied.summaryUpdated ? ', summary' : ''} updated.`, 'success');
+        } else {
+          this.showToast('No truthful edits were possible - your resume has no evidence for the missing requirements.', 'info');
+        }
+        if (applied.gaps.length > 0) {
+          setTimeout(() => this.showToast(`Not added (no evidence in your resume): ${applied.gaps.slice(0, 6).join(', ')}. Add them in Edit Resume Content only if you really have them.`, 'info'), 1200);
+        }
+        return;
+      }
+
+      // Offline fallback: deterministic local tailoring
+      const result = window.resumeEngine.autoTailorResume(this.resumeData, missing, this.jdText);
+      this.populateEditor();
+      this.runATSAnalysis();
+      this.renderResumePreview();
+      this.showToast(`AI is unavailable - applied basic tailoring (${result.skillsAdded.length} skills). Please review the changes.`, 'info');
+    } finally {
+      this._tailorInFlight = false;
+      if (btn) { btn.disabled = false; btn.innerHTML = btnLabel; }
+    }
   }
 
   addAllMissingSkills() {
@@ -1351,7 +1568,8 @@ class ResuCraftApp {
     } else if (this.atsResult && this.atsResult.missingKeywords.length > 0) {
       targetKeywords = this.atsResult.missingKeywords.slice(0, 3).map(k => k.term);
     } else {
-      targetKeywords = ["Data Governance", "SQL", "Power BI", "Root Cause Analysis"];
+      this.showToast('Paste a job description or type target keywords above to rewrite this bullet.', 'info');
+      return;
     }
 
     const variations = window.resumeEngine.tailorBullet(originalText, targetKeywords, exp ? exp.title : "", exp ? exp.company : "");
@@ -1849,35 +2067,64 @@ class ResuCraftApp {
 
     const processFile = async (file) => {
       if (!file) return;
-      const readingMsg = `⏳ Reading & parsing <strong>${this.escapeHtml(file.name)}</strong>...`;
+      this._lastUploadedFile = file;
+      const isImageResume = /\.(?:png|jpe?g|webp)$/i.test(file.name || '');
+      if (submitBtn) submitBtn.disabled = true;
+      const readingMsg = `AI is reading <strong>${this.escapeHtml(file.name)}</strong> (layout, sections, every bullet)...`;
       if (fileStatus) fileStatus.innerHTML = readingMsg;
       if (scannerDropStatus) scannerDropStatus.innerHTML = readingMsg;
       try {
         if (!window.resumeParser) {
           throw new Error('Resume parser is initializing. Please wait a moment.');
         }
-        const text = await window.resumeParser.extractTextFromFile(file);
-        if (!text || text.trim().length < 20) {
-          throw new Error('Extracted text was too short or unreadable. Try pasting text directly.');
-        }
+        const text = isImageResume ? '' : await window.resumeParser.extractTextFromFile(file).catch(() => '');
         lastExtractedRawText = text;
-        const parsed = window.resumeParser.parseText(text);
-        const successMsg = `Extracted text from <strong>${this.escapeHtml(file.name)}</strong>!`;
+        this._lastExtractedRawText = text;
+        const localFallback = text && text.trim().length >= 20 ? window.resumeParser.parseText(text) : null;
+        const engineCardAi = document.getElementById('engine-card-ai');
+        const isAiActive = !engineCardAi || engineCardAi.classList.contains('active');
+
+        if (isAiActive || isImageResume || !localFallback) {
+          let images = [];
+          try {
+            if (typeof window.resumeParser.extractVisualParts === 'function') {
+              images = await window.resumeParser.extractVisualParts(file);
+            }
+          } catch (e) { images = []; }
+          try {
+            const rawGeminiParsed = await window.resumeParser.parseWithGemini(text || '', {
+              apiKey: (userKeyInput ? userKeyInput.value.trim() : ''),
+              images
+            });
+            const finalParsed = (localFallback && typeof window.resumeParser.reconcileWithFallback === 'function')
+              ? window.resumeParser.reconcileWithFallback(rawGeminiParsed, localFallback)
+              : rawGeminiParsed;
+            const successMsg = `<strong>Gemini AI read ${this.escapeHtml(file.name)} cleanly.</strong>`;
+            if (fileStatus) fileStatus.innerHTML = successMsg;
+            if (scannerDropStatus) scannerDropStatus.innerHTML = successMsg;
+            const badge = document.getElementById('preview-status-badge');
+            if (badge) {
+              badge.innerHTML = 'AI Deep Parse Complete (Gemini Flash)';
+              badge.style.color = '#047857';
+            }
+            if (aiStatus) aiStatus.style.display = 'none';
+            if (aiKeyBox) aiKeyBox.style.display = 'none';
+            showParsedPreview(finalParsed, true);
+            return;
+          } catch (aiErr) {
+            if (!localFallback) throw aiErr;
+          }
+        }
+
+        const successMsg = `Extracted text from <strong>${this.escapeHtml(file.name)}</strong> (basic parser - AI unavailable).`;
         if (fileStatus) fileStatus.innerHTML = successMsg;
         if (scannerDropStatus) scannerDropStatus.innerHTML = successMsg;
         const badge = document.getElementById('preview-status-badge');
         if (badge) {
-          badge.innerHTML = 'Document Parsed';
+          badge.innerHTML = 'Basic Scan (AI unavailable)';
           badge.style.color = '#e5e5e5';
         }
-        if (aiStatus) aiStatus.style.display = 'none';
-        if (aiKeyBox) aiKeyBox.style.display = 'none';
-        showParsedPreview(parsed);
-        const engineCardAi = document.getElementById('engine-card-ai');
-        const isAiActive = !engineCardAi || engineCardAi.classList.contains('active');
-        if (isAiActive) {
-          runAiDeepParse();
-        }
+        showParsedPreview(localFallback, false);
       } catch (err) {
         const errText = `Error: ${this.escapeHtml(err.message || 'Failed to read file')}`;
         if (fileStatus) fileStatus.innerHTML = errText;
@@ -1922,26 +2169,30 @@ class ResuCraftApp {
       });
     }
 
-    // Paste Textarea Handling
+    // Paste Textarea Handling (debounced so typing never spams AI)
     if (pasteTextarea) {
+      let modalPasteTimer = null;
       pasteTextarea.addEventListener('input', () => {
         const text = pasteTextarea.value.trim();
         lastExtractedRawText = text;
+        this._lastExtractedRawText = text;
+        this._lastUploadedFile = null;
+        clearTimeout(modalPasteTimer);
         if (text.length > 30) {
           const parsed = window.resumeParser.parseText(text);
           const badge = document.getElementById('preview-status-badge');
           if (badge) {
-            badge.innerHTML = 'Document Parsed';
+            badge.innerHTML = 'Waiting for AI verification...';
             badge.style.color = '#e5e5e5';
           }
           if (aiStatus) aiStatus.style.display = 'none';
           if (aiKeyBox) aiKeyBox.style.display = 'none';
           showParsedPreview(parsed);
-        const engineCardAi = document.getElementById('engine-card-ai');
-        const isAiActive = !engineCardAi || engineCardAi.classList.contains('active');
-        if (isAiActive) {
-          runAiDeepParse();
-        }
+          const engineCardAi = document.getElementById('engine-card-ai');
+          const isAiActive = !engineCardAi || engineCardAi.classList.contains('active');
+          if (isAiActive) {
+            modalPasteTimer = setTimeout(() => runAiDeepParse(), 700);
+          }
         } else {
           currentParsedData = null;
           if (submitBtn) submitBtn.disabled = true;
@@ -1954,7 +2205,10 @@ class ResuCraftApp {
     if (submitBtn) {
       submitBtn.addEventListener('click', () => {
         if (!currentParsedData) return;
-        this.resumeData = currentParsedData;
+        this.resumeData = JSON.parse(JSON.stringify(currentParsedData));
+        this.originalResumeSnapshot = JSON.parse(JSON.stringify(currentParsedData));
+        this.isCustomResume = true;
+        this.hasUserLoadedResume = true;
         this.currentProfileId = 'custom';
 
         // Update profile select dropdown

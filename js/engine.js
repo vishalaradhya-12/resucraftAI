@@ -803,8 +803,39 @@ class ResumeEngine {
    * Main ATS Evaluation: compares resume against calculated target JD competencies
    * Using Canonical Entity Matching (synonym deduplication)
    */
-  evaluateATS(resumeData, jdText) {
-    const jdAnalysis = this.extractJDKeywords(jdText);
+  /**
+   * Converts AI-extracted JD keywords into the same entity shape used by the scoring engine.
+   * Merges ontology aliases for known canonical skills so matching stays robust (e.g. MySQL counts as SQL).
+   */
+  buildJDAnalysisFromAI(aiKeywords) {
+    const weightFor = { must: 3.0, high: 2.0, nice: 1.0 };
+    const keywords = (aiKeywords || []).map((k, i) => {
+      const low = String(k.term || '').toLowerCase();
+      const ont = this.ontology.find(e => e.canonical.toLowerCase() === low || (e.aliases && e.aliases.includes(low)));
+      const aliases = Array.from(new Set([low, ...(k.aliases || []), ...(ont ? [ont.canonical.toLowerCase(), ...(ont.aliases || [])] : [])]
+        .map(a => String(a || '').toLowerCase().trim()).filter(Boolean)));
+      const tier = k.importance === 'must' ? 'knockout' : (k.importance === 'nice' ? 'valued' : 'high');
+      return {
+        id: 'ai-' + low.replace(/[^a-z0-9]+/g, '-'),
+        term: k.term,
+        category: ont ? ont.category : (k.category || 'Core Competencies'),
+        skillType: ont ? ont.skillType : 'domain',
+        aliases,
+        frequency: 1,
+        weight: weightFor[k.importance] || 2.0,
+        priorityTier: tier,
+        priorityLabel: tier === 'knockout' ? 'Must-Have Knockout' : (tier === 'high' ? 'High Priority' : 'Valued Competency'),
+        source: 'ai',
+        _order: i
+      };
+    });
+    return { keywords, categories: {}, source: 'ai' };
+  }
+
+  evaluateATS(resumeData, jdText, aiKeywords = null) {
+    const jdAnalysis = (Array.isArray(aiKeywords) && aiKeywords.length > 0)
+      ? this.buildJDAnalysisFromAI(aiKeywords)
+      : this.extractJDKeywords(jdText);
     const resumeText = this.flattenResumeText(resumeData);
 
     if (jdAnalysis.keywords.length === 0) {

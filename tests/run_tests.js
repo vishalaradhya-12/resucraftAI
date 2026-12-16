@@ -1310,4 +1310,94 @@ test('31. JPMorgan JD noise filtering, Cloud/Infra category routing & idempotent
   assert.strictEqual(skilledMatches2.length, 1, `Repeated tailor must NOT stack Skilled in clauses, got: ${sampleResume.summary}`);
 });
 
+test('32. AI-first reconcileWithFallback blocks heuristic junk & cross-section duplicates', () => {
+  const aiClean = {
+    name: 'GAGANA MATTAD S',
+    email: 'gagana@example.com',
+    summary: 'Tech fresher skilled in Linux and AWS.',
+    skills: { 'Cloud & DevOps': ['AWS', 'EC2', 'S3', 'Docker'] },
+    experience: [
+      {
+        title: 'Junior Process Engineer',
+        company: 'Radial1',
+        period: 'NOV 2024 - JUL 2025',
+        bullets: ['Acted as a link between design and shop floor fitters.']
+      }
+    ],
+    projects: [
+      {
+        name: 'Deloitte Australia - Data Analytics Job Simulation',
+        tech: 'Tableau, Excel',
+        bullets: ['Built an interactive Tableau dashboard for forensic technology use cases.']
+      }
+    ],
+    education: [{ degree: 'B.E. (EEE)', institution: 'JNNCE', year: '2020-2024' }],
+    certifications: ['Linux, AWS, CCNA and DevOps live training at Besant Technology']
+  };
+
+  // Simulate a noisy local heuristic parse with K E Y S K I L L S blob, cross-section misclassification, and junk skill
+  const noisyLocal = {
+    name: 'CONTACTPROFILE',
+    summary: 'SKILLS: AWS EC2 Linux',
+    skills: {
+      'KEY SKILLS': ['AWS'],
+      'Tools': ['Git', '------', 'https://github.com/test', 'CGPA 7.98', 'PROJECTS: Superstore']
+    },
+    experience: [
+      {
+        title: 'Junior Process Engineer',
+        company: 'Radial1',
+        period: 'NOV 2024 - JUL 2025',
+        bullets: [
+          'Acted as a link between design and shop floor fitters.',
+          'Led standardization initiatives. K E Y S K I L L S LINUX: Configured virtual machines.'
+        ]
+      },
+      {
+        // Local regex misclassified the Deloitte virtual simulation as Experience!
+        title: 'Deloitte Australia - Data Analytics Job Simulation',
+        company: 'Forage',
+        period: 'Apr 2026',
+        bullets: ['Built an interactive Tableau dashboard for forensic technology use cases.']
+      }
+    ],
+    projects: [],
+    education: [{ degree: 'B.E. (EEE)', institution: 'JNNCE', year: '2020-2024' }],
+    certifications: []
+  };
+
+  const merged = parser.reconcileWithFallback(aiClean, noisyLocal);
+  assert.strictEqual(merged.experience.length, 1, 'Must NOT duplicate Gemini project back into Experience when regex misclassified it');
+  assert.strictEqual(merged.experience[0].bullets.length, 1, 'Must block K E Y S K I L L S merged bullet blob from local fallback');
+  assert.ok(!JSON.stringify(merged.skills).includes('------') && !JSON.stringify(merged.skills).includes('CGPA') && !JSON.stringify(merged.skills).includes('github.com'), 'Must filter junk skills from local fallback');
+  assert.ok(JSON.stringify(merged.skills).includes('Git'), 'Must still rescue clean omitted skill like Git');
+});
+
+test('33. AI JD scoring (buildJDAnalysisFromAI), serverless modes & Vercel maxDuration', () => {
+  const aiKeywords = [
+    { term: 'SQL', importance: 'must', category: 'Programming & Querying', aliases: ['sql', 'mysql', 'postgresql'] },
+    { term: 'Alteryx', importance: 'must', category: 'Tools & Platforms', aliases: ['alteryx'] },
+    { term: 'Snowflake', importance: 'high', category: 'Cloud & Data Platforms', aliases: ['snowflake'] },
+    { term: 'Data Governance', importance: 'nice', category: 'Domain Knowledge', aliases: ['data governance'] }
+  ];
+  const resume = {
+    summary: 'Analyst experienced with MySQL and Tableau.',
+    skills: { 'Programming': ['MySQL', 'Python'] },
+    experience: [{ title: 'Analyst', company: 'Acme', bullets: ['Built automated MySQL reporting pipelines reducing manual effort by 35%.'] }]
+  };
+
+  const evalRes = engine.evaluateATS(resume, 'Any JD text here', aiKeywords);
+  assert.strictEqual(evalRes.jdAnalysis.source, 'ai', 'evaluateATS must use AI-extracted JD keywords when provided');
+  assert.ok(evalRes.foundKeywords.some(k => k.term === 'SQL'), 'MySQL in resume must match AI SQL requirement via aliases');
+  assert.ok(evalRes.missingKeywords.some(k => k.term === 'Alteryx'), 'Missing Alteryx must appear in missingKeywords');
+  assert.strictEqual(evalRes.breakdown.totalCount, 4, 'Total keyword count must match AI keyword set');
+
+  const vercelCfg = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+  assert.strictEqual(vercelCfg.functions['api/parse-resume.js'].maxDuration, 60, 'vercel.json must configure 60s maxDuration for /api/parse-resume');
+
+  const fnSrc = fs.readFileSync('netlify/functions/parse-resume.js', 'utf8');
+  assert.ok(fnSrc.includes("payload.mode === 'jd'") && fnSrc.includes("payload.mode === 'tailor_full'"), 'Serverless endpoint must support AI jd and tailor_full modes');
+  assert.ok(fnSrc.indexOf('gemini-3.5-flash:generateContent') < fnSrc.indexOf('gemini-3.5-flash-lite:generateContent'), 'Full gemini-3.5-flash must be prioritized ahead of flash-lite');
+});
+
 runAll();

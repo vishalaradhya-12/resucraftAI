@@ -1854,7 +1854,7 @@ class ResumeParser {
     if (!file || !file.name) return [];
     const lower = file.name.toLowerCase();
     if (lower.endsWith('.pdf')) {
-      return this.renderPDFPageImages(file, 4, 0.90, 0.68);
+      return this.renderPDFPageImages(file, 4, 1.35, 0.78);
     }
     if (/\.(?:png|jpe?g|webp)$/i.test(lower)) {
       const part = await this.readImageFileAsPart(file);
@@ -1865,10 +1865,10 @@ class ResumeParser {
 
   async parseDirectWithGemini(rawText, apiKey, images = []) {
     const modelUrls = [
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget0' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', thinkingMode: 'budget0' }
     ];
 
@@ -1881,6 +1881,7 @@ Rules:
 4. Every bullet must be a clean, complete individual statement verbatim from the resume.
 5. Group explicitly stated skills into clean Title Case category arrays (e.g., "Technical Skills", "Tools & Platforms", "Soft Skills", "Languages", never raw lowercase keys like "technical") without inventing tools or dropping skills.
 6. Extract ALL projects (name, role/date, link, tech, all bullets), ALL education entries (degrees, PUC/12th, high school, CGPA/percentage, full year range; omit location if already inside institution), and ALL certifications/awards.
+7. LAYOUT AWARENESS: Read 2-column/sidebar/Canva/table sections independently. NEVER merge Skills, Key Skills, Profile, Languages, Contact, Certifications, or Education text into an experience or project bullet. The name is the person's name, never "CONTACT", "PROFILE", or "RESUME".
 Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object of Title Case category arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, link, tech, bullets), education (array with degree, institution, location, year), certifications (array of strings or {name, issuer, year}).`;
 
     const parts = [
@@ -2100,6 +2101,89 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     return this.normalizeGeminiOutput(data);
   }
 
+  /**
+   * Shared POST to the serverless Gemini endpoint (Vercel /api first, Netlify fallback), with timeout.
+   */
+  async postAI(payload, timeoutMs = 45000) {
+    const apiKey = (typeof localStorage !== 'undefined' ? localStorage.getItem('resucraft_gemini_key') : '') || '';
+    const headers = { 'Content-Type': 'application/json' };
+    if (apiKey) headers['x-gemini-key'] = apiKey;
+    const body = JSON.stringify({ ...payload, apiKey: apiKey || undefined });
+    const withTimeout = (url) => {
+      const opts = { method: 'POST', headers, body };
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        opts.signal = AbortSignal.timeout(timeoutMs);
+      }
+      return fetch(url, opts);
+    };
+    let res;
+    try {
+      res = await withTimeout('/api/parse-resume');
+      if (res.status === 404) res = await withTimeout('/.netlify/functions/parse-resume');
+    } catch (e) {
+      res = await withTimeout('/.netlify/functions/parse-resume');
+    }
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success || !json.data) {
+      throw new Error(json.message || `AI request failed (HTTP ${res.status})`);
+    }
+    return json.data;
+  }
+
+  /**
+   * AI JD analysis: returns clean ATS keywords [{term, importance, category, aliases}] or throws.
+   */
+  async analyzeJDWithAI(jdText) {
+    const data = await this.postAI({ mode: 'jd', jdText: String(jdText || '') }, 30000);
+    const list = Array.isArray(data.keywords) ? data.keywords : [];
+    const seen = new Set();
+    const out = [];
+    for (const k of list) {
+      const term = String((k && k.term) || '').replace(/\s+/g, ' ').trim();
+      const low = term.toLowerCase();
+      if (!term || term.length > 40 || term.split(' ').length > 5 || seen.has(low)) continue;
+      seen.add(low);
+      const aliases = Array.from(new Set([low, ...(Array.isArray(k.aliases) ? k.aliases : [])
+        .map(a => String(a || '').toLowerCase().trim())
+        .filter(a => a.length >= 1 && a.length <= 40)]));
+      out.push({
+        term,
+        importance: ['must', 'high', 'nice'].includes(k.importance) ? k.importance : 'high',
+        category: String(k.category || 'Core Competencies').trim(),
+        aliases
+      });
+    }
+    if (out.length === 0) throw new Error('AI returned no JD keywords');
+    return out.slice(0, 15);
+  }
+
+  /**
+   * AI truthful full tailoring: summary + evidenced skills + bullet edits + gaps.
+   */
+  async tailorWithAI(resumeData, missingKeywords, jdText) {
+    const r = resumeData || {};
+    const compact = {
+      targetTitle: r.targetTitle || '',
+      summary: r.summary || '',
+      skills: r.skills || {},
+      experience: (r.experience || []).map((e, expIdx) => ({
+        expIdx,
+        title: e.title || '',
+        company: e.company || '',
+        period: e.period || '',
+        bullets: (e.bullets || []).map((text, bIdx) => ({ bIdx, text }))
+      })),
+      projects: (r.projects || []).map(p => ({ name: p.name || '', tech: p.tech || '', bullets: p.bullets || [] })),
+      certifications: r.certifications || []
+    };
+    return this.postAI({
+      mode: 'tailor_full',
+      resume: compact,
+      missingKeywords: (missingKeywords || []).map(k => (typeof k === 'string' ? k : k.term)).filter(Boolean),
+      jdText: String(jdText || '')
+    }, 50000);
+  }
+
   formatSkillCategoryName(rawKey) {
     const k = String(rawKey || '').trim();
     if (!k) return 'Technical Skills';
@@ -2239,6 +2323,28 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     for (const k of ['email', 'phone', 'linkedin', 'github', 'portfolio', 'location']) {
       if (!merged[k] && localParsed[k]) merged[k] = localParsed[k];
     }
+
+    // Quality gate: never let heuristic-parser junk (section blobs, merged sidebars, headers) leak into AI output
+    const looksLikeCleanItem = (s, maxLen = 420) => {
+      const t = String(s || '').trim();
+      if (t.length < 4 || t.length > maxLen) return false;
+      if (/\b(?:[A-Z]\s){3,}[A-Z]\b/.test(t)) return false; // spaced-letter headings like "K E Y S K I L L S"
+      if (/(?:^|\s)(?:KEY SKILLS|SKILLS|EDUCATION|PROJECTS|EXPERIENCE|CERTIFICATIONS|LANGUAGES|PROFILE|CONTACT|DECLARATION|INTERNSHIPS|ACHIEVEMENTS)(?:\s|:|$)/.test(t)) return false;
+      if (/-{6,}|_{6,}|={6,}/.test(t)) return false;
+      return true;
+    };
+    localParsed = {
+      ...localParsed,
+      experience: (localParsed.experience || [])
+        .map(e => ({ ...e, bullets: (e.bullets || []).filter(b => looksLikeCleanItem(b)) }))
+        .filter(e => e.title && looksLikeCleanItem(e.title, 90) && looksLikeCleanItem(e.company || e.title, 120)),
+      projects: (localParsed.projects || [])
+        .map(p => ({ ...p, bullets: (p.bullets || []).filter(b => looksLikeCleanItem(b)) }))
+        .filter(p => p.name && looksLikeCleanItem(p.name, 140)),
+      education: (localParsed.education || []).filter(ed => looksLikeCleanItem(`${ed.degree || ''} ${ed.institution || ''}`, 220)),
+      certifications: (localParsed.certifications || []).filter(c => looksLikeCleanItem(typeof c === 'string' ? c : (c && c.name), 260)),
+      summary: looksLikeCleanItem(localParsed.summary, 1400) ? localParsed.summary : ''
+    };
     if (!merged.summary || (localParsed.summary && localParsed.summary.length > merged.summary.length * 1.35 && overlapRatio(merged.summary, localParsed.summary) >= 0.45)) {
       if (localParsed.summary) merged.summary = localParsed.summary;
     }
@@ -2246,9 +2352,34 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       merged.targetTitle = localParsed.targetTitle;
     }
 
+    // Cross-section index (symmetric Jaccard) so regex misclassifications never duplicate content across sections
+    const jaccard = (a, b) => {
+      const sa = tokSet(a), sb = tokSet(b);
+      if (sa.size === 0 || sb.size === 0) return 0;
+      let hit = 0;
+      for (const w of sa) if (sb.has(w)) hit++;
+      return hit / (sa.size + sb.size - hit);
+    };
+    const aiBlocksBySection = {
+      experience: (merged.experience || []).flatMap(e => [`${e.title || ''} ${e.company || ''}`, ...(e.bullets || [])]),
+      projects: (merged.projects || []).flatMap(p => [p.name || '', ...(p.bullets || [])]),
+      education: (merged.education || []).map(ed => `${ed.degree || ''} ${ed.institution || ''}`),
+      certifications: (merged.certifications || []).map(c => typeof c === 'string' ? c : (c && c.name) || '')
+    };
+    const alreadyInAiElsewhere = (text, extraBullets = [], excludeSection = '') => {
+      const pool = Object.entries(aiBlocksBySection)
+        .filter(([sec]) => sec !== excludeSection)
+        .flatMap(([, list]) => list)
+        .filter(s => String(s).trim().length >= 6);
+      const probes = [text, ...(extraBullets || [])].filter(p => String(p || '').trim().length >= 8);
+      return probes.some(p => pool.some(ab => jaccard(ab, p) >= 0.48));
+    };
+
     // Experience: rescue omitted roles, omitted full periods, and any bullets dropped by AI
     if (!Array.isArray(merged.experience) || merged.experience.length === 0) {
-      if (localParsed.experience?.length) merged.experience = localParsed.experience;
+      if (localParsed.experience?.length) {
+        merged.experience = localParsed.experience.filter(lExp => !alreadyInAiElsewhere(`${lExp.title} ${lExp.company}`, lExp.bullets, 'experience'));
+      }
     } else if (Array.isArray(localParsed.experience)) {
       merged.experience = merged.experience.map(e => ({ ...e, bullets: [...(e.bullets || [])] }));
       for (const lExp of localParsed.experience) {
@@ -2258,14 +2389,16 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
           (Array.isArray(lExp.bullets) && Array.isArray(ae.bullets) && lExp.bullets.some(lb => ae.bullets.some(ab => overlapRatio(ab, lb) >= 0.55)))
         );
         if (!matchAi) {
-          merged.experience.push(lExp);
+          if (!alreadyInAiElsewhere(`${lExp.title} ${lExp.company}`, lExp.bullets, 'experience')) {
+            merged.experience.push(lExp);
+          }
         } else {
           if (lExp.period && (!matchAi.period || (lExp.period.includes(matchAi.period) && lExp.period.length > matchAi.period.length))) {
             matchAi.period = lExp.period;
           }
           if (Array.isArray(lExp.bullets)) {
             for (const lb of lExp.bullets) {
-              const covered = matchAi.bullets.some(ab => overlapRatio(ab, lb) >= 0.62);
+              const covered = matchAi.bullets.some(ab => overlapRatio(ab, lb) >= 0.62) || alreadyInAiElsewhere(lb, [], 'experience');
               if (!covered) matchAi.bullets.push(lb);
             }
           }
@@ -2275,7 +2408,9 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
 
     // Projects: rescue any omitted projects, project links, or dropped bullets
     if (!Array.isArray(merged.projects) || merged.projects.length === 0) {
-      if (localParsed.projects?.length) merged.projects = localParsed.projects;
+      if (localParsed.projects?.length) {
+        merged.projects = localParsed.projects.filter(lProj => !alreadyInAiElsewhere(lProj.name, lProj.bullets, 'projects'));
+      }
     } else if (Array.isArray(localParsed.projects)) {
       merged.projects = merged.projects.map(p => ({ ...p, bullets: [...(p.bullets || [])] }));
       for (const lProj of localParsed.projects) {
@@ -2286,13 +2421,15 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
           (Array.isArray(lProj.bullets) && Array.isArray(ap.bullets) && lProj.bullets.some(lb => ap.bullets.some(ab => overlapRatio(ab, lb) >= 0.55)))
         );
         if (!matchAi) {
-          merged.projects.push(lProj);
+          if (!alreadyInAiElsewhere(lProj.name, lProj.bullets, 'projects')) {
+            merged.projects.push(lProj);
+          }
         } else {
           if (!matchAi.link && lProj.link) matchAi.link = lProj.link;
           if (!matchAi.role && lProj.role) matchAi.role = lProj.role;
           if (Array.isArray(lProj.bullets)) {
             for (const lb of lProj.bullets) {
-              const covered = matchAi.bullets.some(ab => overlapRatio(ab, lb) >= 0.6);
+              const covered = matchAi.bullets.some(ab => overlapRatio(ab, lb) >= 0.6) || alreadyInAiElsewhere(lb, [], 'projects');
               if (!covered) matchAi.bullets.push(lb);
             }
           }
@@ -2310,7 +2447,9 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
           overlapRatio(`${ae.degree} ${ae.institution}`, `${lEdu.degree} ${lEdu.institution}`) >= 0.45
         );
         if (!matchAi) {
-          merged.education.push(lEdu);
+          if (!alreadyInAiElsewhere(`${lEdu.degree} ${lEdu.institution}`, [], 'education')) {
+            merged.education.push(lEdu);
+          }
         } else if (lEdu.year && (!matchAi.year || (lEdu.year.includes(matchAi.year) && lEdu.year.length > matchAi.year.length))) {
           matchAi.year = lEdu.year;
         }
@@ -2319,17 +2458,19 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
 
     // Certifications: append any missing certification/honor not covered in AI list
     if (!Array.isArray(merged.certifications) || merged.certifications.length === 0) {
-      if (localParsed.certifications?.length) merged.certifications = localParsed.certifications;
+      if (localParsed.certifications?.length) {
+        merged.certifications = localParsed.certifications.filter(lc => !alreadyInAiElsewhere(lc, [], 'certifications'));
+      }
     } else if (Array.isArray(localParsed.certifications)) {
       merged.certifications = [...merged.certifications];
       for (const lc of localParsed.certifications) {
-        if (!merged.certifications.some(ac => overlapRatio(ac, lc) >= 0.5)) {
+        if (!merged.certifications.some(ac => overlapRatio(ac, lc) >= 0.5) && !alreadyInAiElsewhere(lc, [], 'certifications')) {
           merged.certifications.push(lc);
         }
       }
     }
 
-    // Skills: rescue valid missing local skills if AI trimmed skill items
+    // Skills: rescue valid missing local skills if AI trimmed skill items (strictly filtered against section bleed)
     const aiSkillSet = new Set();
     if (merged.skills && !Array.isArray(merged.skills)) {
       for (const arr of Object.values(merged.skills)) {
@@ -2341,12 +2482,16 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       merged.skills = localParsed.skills;
     } else if (localParsed.skills && !Array.isArray(localParsed.skills) && merged.skills && !Array.isArray(merged.skills)) {
       for (const [lCat, lArr] of Object.entries(localParsed.skills)) {
-        if (!Array.isArray(lArr)) continue;
+        const cleanCat = String(lCat || '').trim();
+        if (!Array.isArray(lArr) || cleanCat.length < 2 || cleanCat.length > 55) continue;
+        if (/\b(?:[A-Z]\s){3,}[A-Z]\b|-{4,}|(?:^|\s)(?:EXPERIENCE|EDUCATION|PROJECTS|CERTIFICATIONS|ACHIEVEMENTS|INTERNSHIPS|PROFILE|CONTACT|DECLARATION)(?:\s|:|$)/.test(cleanCat)) continue;
         const cleanMissing = lArr.filter(item => {
           const t = String(item || '').trim();
           const low = t.toLowerCase();
-          return t.length >= 2 && t.length <= 42 && t.split(/\s+/).length <= 5 && !aiSkillSet.has(low) &&
-            !Array.from(aiSkillSet).some(as => as.includes(low) || low.includes(as));
+          if (t.length < 2 || t.length > 42 || t.split(/\s+/).length > 5) return false;
+          if (/https?:\/\/|@|cgpa|\b20\d{2}\b|-{4,}|[!?]/i.test(t)) return false;
+          if (/(?:^|\s)(?:KEY SKILLS|EXPERIENCE|EDUCATION|PROJECTS|CERTIFICATIONS|ACHIEVEMENTS|INTERNSHIPS|PROFILE|CONTACT)(?:\s|:|$)/.test(t)) return false;
+          return !aiSkillSet.has(low) && !Array.from(aiSkillSet).some(as => as.includes(low) || low.includes(as));
         });
         if (cleanMissing.length > 0) {
           const normCat = this.formatSkillCategoryName(lCat);
