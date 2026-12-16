@@ -2249,35 +2249,39 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       }
     }
     const cleanSocialPath = (u) => (u || '').trim().replace(/\/+$/, '');
+    const cleanOpt = (v) => {
+      const s = String(v || '').trim();
+      return /^(?:not\s+specified|n\/a|na|none|null|undefined|unknown|-+|—+)$/i.test(s) ? '' : s;
+    };
     return {
-      name: (d.name || '').trim() || 'Candidate',
-      targetTitle: (d.targetTitle || '').trim() || 'Professional',
-      email: (d.email || '').trim(),
-      phone: (d.phone || '').trim(),
-      location: (d.location || '').trim(),
-      linkedin: cleanSocialPath(d.linkedin),
-      github: cleanSocialPath(d.github),
-      portfolio: (d.portfolio || '').trim(),
-      summary: (d.summary || '').trim(),
+      name: cleanOpt(d.name) || 'Candidate',
+      targetTitle: cleanOpt(d.targetTitle) || 'Professional',
+      email: cleanOpt(d.email),
+      phone: cleanOpt(d.phone),
+      location: cleanOpt(d.location),
+      linkedin: cleanSocialPath(cleanOpt(d.linkedin)),
+      github: cleanSocialPath(cleanOpt(d.github)),
+      portfolio: cleanOpt(d.portfolio),
+      summary: cleanOpt(d.summary),
       skills,
       experience: Array.isArray(d.experience) ? d.experience.map((exp, idx) => {
-        const company = (exp.company || '').trim();
+        const company = cleanOpt(exp.company);
         return {
           id: 'exp-ai-' + Date.now() + '-' + idx,
-          title: (exp.title || '').trim(),
+          title: cleanOpt(exp.title),
           company,
-          location: this.dedupeLocationAgainstEntity(company, exp.location),
-          period: (exp.period || '').trim(),
+          location: this.dedupeLocationAgainstEntity(company, cleanOpt(exp.location)),
+          period: cleanOpt(exp.period),
           bullets: Array.isArray(exp.bullets) ? exp.bullets.map(b => this.cleanText(String(b))).filter(b => b.length > 3) : []
         };
       }) : [],
       projects: Array.isArray(d.projects) ? d.projects.map((proj, idx) => ({
         id: 'proj-ai-' + Date.now() + '-' + idx,
-        name: (proj.name || '').trim(),
-        role: (proj.role || '').trim(),
-        link: (proj.link || '').trim(),
-        tech: (proj.tech || proj.techStack || '').trim(),
-        description: (proj.description || '').trim(),
+        name: cleanOpt(proj.name),
+        role: cleanOpt(proj.role),
+        link: cleanOpt(proj.link),
+        tech: cleanOpt(proj.tech || proj.techStack),
+        description: cleanOpt(proj.description),
         bullets: Array.isArray(proj.bullets) ? proj.bullets.map(b => this.cleanText(String(b))).filter(b => b.length > 3) : []
       })) : [],
       education: Array.isArray(d.education) ? d.education.map((edu, idx) => {
@@ -2382,11 +2386,15 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     } else if (Array.isArray(localParsed.experience)) {
       merged.experience = merged.experience.map(e => ({ ...e, bullets: [...(e.bullets || [])] }));
       for (const lExp of localParsed.experience) {
-        const matchAi = merged.experience.find(ae =>
-          overlapRatio(`${ae.title} ${ae.company}`, `${lExp.title} ${lExp.company}`) >= 0.5 ||
-          (ae.company && lExp.company && overlapRatio(ae.company, lExp.company) >= 0.6) ||
-          (Array.isArray(lExp.bullets) && Array.isArray(ae.bullets) && lExp.bullets.some(lb => ae.bullets.some(ab => overlapRatio(ab, lb) >= 0.55)))
-        );
+        const matchAi = merged.experience.find(ae => {
+          const bothHaveCompany = Boolean(ae.company && lExp.company);
+          const companyMatches = bothHaveCompany && overlapRatio(ae.company, lExp.company) >= 0.5;
+          const bulletMatches = Array.isArray(lExp.bullets) && Array.isArray(ae.bullets) && lExp.bullets.some(lb => ae.bullets.some(ab => overlapRatio(ab, lb) >= 0.55));
+          if (companyMatches || bulletMatches) return true;
+          // Never merge two roles with identical generic titles (e.g. "Data Analyst") at DIFFERENT companies
+          if (bothHaveCompany && !companyMatches) return false;
+          return overlapRatio(`${ae.title} ${ae.company}`, `${lExp.title} ${lExp.company}`) >= 0.6;
+        });
         if (!matchAi) {
           if (!alreadyInAiElsewhere(`${lExp.title} ${lExp.company}`, lExp.bullets, 'experience')) {
             merged.experience.push(lExp);
@@ -2489,6 +2497,7 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
           const low = t.toLowerCase();
           if (t.length < 2 || t.length > 42 || t.split(/\s+/).length > 5) return false;
           if (/https?:\/\/|@|cgpa|\b20\d{2}\b|-{4,}|[!?]/i.test(t)) return false;
+          if (/^(?:and|or|the|with|using|understood|configured|implemented|managed|basic|familiar|exposure)\b/i.test(t)) return false;
           if (/(?:^|\s)(?:KEY SKILLS|EXPERIENCE|EDUCATION|PROJECTS|CERTIFICATIONS|ACHIEVEMENTS|INTERNSHIPS|PROFILE|CONTACT)(?:\s|:|$)/.test(t)) return false;
           return !aiSkillSet.has(low) && !Array.from(aiSkillSet).some(as => as.includes(low) || low.includes(as));
         });

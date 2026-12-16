@@ -1283,6 +1283,34 @@ class ResuCraftApp {
     const decisions = Array.isArray(plan.decisions) ? plan.decisions : [];
     const unsupported = new Set(decisions.filter(d => d && d.status === 'unsupported').map(d => String(d.term || '').toLowerCase()));
     (Array.isArray(plan.gaps) ? plan.gaps : []).forEach(g => unsupported.add(String(g || '').toLowerCase()));
+
+    // Deterministic safety lock: never fabricate concrete named tools/platforms/languages absent from the original resume
+    const origFlat = window.resumeEngine ? window.resumeEngine.flattenResumeText(data) : JSON.stringify(data);
+    const hasNamedTermInResume = (term) => {
+      const low = String(term || '').toLowerCase().trim();
+      const ent = window.resumeEngine?.ontology?.find(e => e.canonical.toLowerCase() === low || (e.aliases && e.aliases.includes(low)));
+      const probes = ent ? [ent.canonical, ...(ent.aliases || [])] : [term];
+      return probes.some(p => {
+        const esc = String(p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`(^|[^a-zA-Z0-9])${esc}([^a-zA-Z0-9]|$)`, 'i').test(origFlat);
+      });
+    };
+    const blockedTools = new Set();
+    for (const k of (missingKeywords || [])) {
+      const term = String(k.term || k).trim();
+      const low = term.toLowerCase();
+      const ent = window.resumeEngine?.ontology?.find(e => e.canonical.toLowerCase() === low || (e.aliases && e.aliases.includes(low)));
+      const isNamedTech = Boolean(ent && ['tool', 'platform', 'language'].includes(ent.skillType));
+      if (isNamedTech && !hasNamedTermInResume(term)) {
+        unsupported.add(low);
+        blockedTools.add(low);
+      }
+    }
+    const mentionsBlockedTool = (txt) => Array.from(blockedTools).some(t => {
+      const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(^|[^a-zA-Z0-9])${esc}([^a-zA-Z0-9]|$)`, 'i').test(txt);
+    });
+
     result.gaps = Array.from(unsupported).filter(Boolean)
       .map(low => (missingKeywords || []).find(k => String(k.term || k).toLowerCase() === low))
       .filter(Boolean).map(k => k.term || k);
@@ -1324,7 +1352,7 @@ class ResuCraftApp {
       if ((perRole[ed.expIdx] || 0) >= 2) continue;
       const text = ed.text.replace(/^[•\-*\s]+/, '').replace(/\s+/g, ' ').trim();
       if (text.length < 25 || text.length > Math.min(380, Math.max(orig.length * 1.7, orig.length + 90))) continue;
-      if (badPhrasing.test(text)) continue;
+      if (badPhrasing.test(text) || mentionsBlockedTool(text)) continue;
       const o = nums(orig), n = nums(text);
       const keepsAllOrig = o.every(x => text.includes(x));
       const noInventedNums = n.every(x => orig.includes(x) || allowedExtraNums.has(x));
@@ -1343,7 +1371,7 @@ class ResuCraftApp {
       const okLen = newSum.length >= 60 && newSum.length <= 800;
       const keepsNums = nums(origSum).every(x => newSum.includes(x));
       const inventsNone = nums(newSum).every(x => resumeNums.has(x));
-      if (okLen && keepsNums && inventsNone && !badPhrasing.test(newSum) && newSum !== origSum.trim()) {
+      if (okLen && keepsNums && inventsNone && !badPhrasing.test(newSum) && !mentionsBlockedTool(newSum) && newSum !== origSum.trim()) {
         data.summary = newSum;
         result.summaryUpdated = true;
       }

@@ -28,6 +28,7 @@ Follow these critical extraction rules:
 7. Education: Extract degrees/certifications/schooling (including Engineering, PUC/12th, High School/10th, CGPA/percentage), institutions, locations, and graduation years. Only populate "location" if it is NOT already included inside "institution" (never duplicate the city/state).
 8. Certifications: Extract certification names, issuing bodies, courses, and training summaries without breaking multi-line sentences into fragments.
 8b. LAYOUT AWARENESS: Resumes may be 2-column (sidebar + main), Canva/graphic, tables, or scanned. Read each column/section independently. NEVER merge content from one section into another: Skills, Key Skills, Profile, Languages, Contact, Certifications, and Education text must NEVER appear inside an experience or project bullet, and section headings (e.g. "KEY SKILLS", "PROJECTS", "K E Y S K I L L S") must never appear in bullet text. The name is the person's name, never a heading like "CONTACT", "PROFILE", "RESUME" or "CURRICULUM VITAE". If a section has labeled paragraphs (e.g. "LINUX: Configured VMs..."), store the label as a skills category and split the paragraph into its individual comma/sentence-separated items verbatim.
+8c. MISSING OPTIONAL FIELDS: When an optional field (such as location, github, portfolio, project link, or project role) is not explicitly written in the resume, output "" (empty string). NEVER write placeholders like "Not Specified", "N/A", "None", or invent project roles like "Lead" or "Developer".
 9. Output ONLY the raw JSON object matching this exact schema:
 {
   "name": "Candidate Full Name",
@@ -112,9 +113,9 @@ const TAILOR_FULL_SYSTEM_INSTRUCTION = `You are a senior resume writer tailoring
 Input JSON: "resume" (summary, skills grouped by category, experience roles with indexed bullets: expIdx = role index, bIdx = bullet index), "missingKeywords" (JD requirements not currently found in the resume), and "jobDescription".
 
 Step 1 - For EVERY missing keyword decide a status:
-- "evidenced": the resume already demonstrates it under another name or as a clear part of described work (e.g. resume mentions MySQL queries -> "SQL"; built Power BI dashboards -> "Data Visualization").
-- "adjacent": the described work makes it highly plausible and a hiring manager would accept it (e.g. worked on AWS Redshift -> "Data Warehousing").
-- "unsupported": no evidence in the resume. A pharmacovigilance officer has no evidence of SQL or AWS; a data analyst has no evidence of Databricks unless it is mentioned. NEVER add unsupported keywords anywhere.
+- "evidenced": the resume explicitly mentions the exact tool/skill or a direct synonym (e.g. MySQL/PostgreSQL -> "SQL"; built Power BI/Tableau dashboards -> "Data Visualization").
+- "adjacent": ONLY for broad conceptual skills or methodologies clearly demonstrated by described work (e.g. automated Excel/SQL reports -> "Reporting Automation"; worked on AWS Redshift -> "Data Warehousing"; validated data accuracy -> "Data Quality" or "Data Governance").
+- "unsupported": CRITICAL RULE — ANY named software product, cloud platform, database, programming language, or specific tool NOT explicitly present in the resume MUST be marked "unsupported" (NEVER "adjacent"). Examples: Excel/VBA/SQL experience does NOT justify adding "Alteryx", "Snowflake", "Databricks", "Python", or "Jira"; GitHub/Docker/Linux experience does NOT justify adding "Jira", "Tableau", "Alteryx", or "Snowflake"; Pharmacovigilance experience does NOT justify adding "SQL" or "AWS". NEVER add unsupported keywords anywhere — neither in skillsToAdd, nor bulletEdits, nor summary.
 
 Step 2 - Produce edits ONLY from evidenced/adjacent keywords:
 1. skillsToAdd: each with "targetCategory" = the best-fitting EXISTING skills category name copied exactly; only use a new short category name if none fits.

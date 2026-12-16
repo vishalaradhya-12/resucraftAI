@@ -1371,6 +1371,25 @@ test('32. AI-first reconcileWithFallback blocks heuristic junk & cross-section d
   assert.strictEqual(merged.experience[0].bullets.length, 1, 'Must block K E Y S K I L L S merged bullet blob from local fallback');
   assert.ok(!JSON.stringify(merged.skills).includes('------') && !JSON.stringify(merged.skills).includes('CGPA') && !JSON.stringify(merged.skills).includes('github.com'), 'Must filter junk skills from local fallback');
   assert.ok(JSON.stringify(merged.skills).includes('Git'), 'Must still rescue clean omitted skill like Git');
+
+  // Same job title at two different companies (e.g. Data Analyst @ More Retail vs Data Analyst @ Mphasis) must NEVER cross-merge bullets
+  const normPlaceholder = parser.normalizeGeminiOutput({
+    name: 'Test User',
+    experience: [
+      { title: 'Data Analyst', company: 'More Retail', location: 'Not Specified', period: 'May 2025 - Present', bullets: ['Built centralized reporting for 700+ stores.'] },
+      { title: 'Data Analyst', company: 'Mphasis', location: 'Chennai', period: 'Jun 2022 - Apr 2025', bullets: ['Analyzed revenue trends improving reporting by 20%.'] }
+    ]
+  });
+  assert.strictEqual(normPlaceholder.experience[0].location, '', 'normalizeGeminiOutput must strip placeholder "Not Specified"');
+  const localSameTitle = {
+    experience: [
+      { title: 'Data Analyst', company: 'More Retail, Bengaluru', period: 'May 2025 - Present', bullets: ['Built centralized reporting for 700+ stores.'] },
+      { title: 'Data Analyst', company: 'Mphasis, Chennai', period: 'Jun 2022 - Apr 2025', bullets: ['Analyzed revenue trends improving reporting by 20%.'] }
+    ]
+  };
+  const mergedSameTitle = parser.reconcileWithFallback(normPlaceholder, localSameTitle);
+  assert.strictEqual(mergedSameTitle.experience[0].bullets.length, 1, 'More Retail must NOT absorb Mphasis bullets just because both share title "Data Analyst"');
+  assert.strictEqual(mergedSameTitle.experience[1].bullets.length, 1, 'Mphasis must retain its own single bullet cleanly');
 });
 
 test('33. AI JD scoring (buildJDAnalysisFromAI), serverless modes & Vercel maxDuration', () => {
