@@ -73,7 +73,7 @@ const templates = ctx.window.resumeTemplates;
 // 4. Non-Tech Pharmacy Persona (Vivek Aradhya)
 test('Pharmacy resume parses title/company accurately and never leaks tech/Titan/Amazon', () => {
   const vivekText = `Vivek ARADHYA
-+91 7204046036 | aradhyavivek1998@gmail.com | linkedin.com/in/vivek-aradhya
++91 9000000001 | candidate1@example.com | linkedin.com/in/candidate-1
 Professional Summary
 Pharmacovigilance professional with 3+ years of experience in ICSR case processing, Oracle Argus Safety, adverse event reporting, MedDRA coding, case triage, PSUR support, and regulatory compliance.
 Work Experience
@@ -102,7 +102,7 @@ Pharmacovigilance Officer | Mar 2023 - Present
 // 5. Finance Persona
 test('Finance resume evaluates accurately on Finance JD without tech-only 0% score', () => {
   const finText = `Aarav Mehta
-aarav.mehta@finance.com | +91 9876543210
+candidate2@example.com | +91 9000000002
 Summary
 Chartered Accountant with 4+ years in Financial Modeling, GAAP Compliance, and Corporate Auditing.
 Experience
@@ -141,7 +141,7 @@ test('All 5 resume templates render without undefined or NaN', () => {
 test('2-page analytics resume parses name, summary, role/client, 17 bullets, projects, achievements, and education accurately', () => {
   const dineshText = `DINESHKUMAR D
 ANALYST | BUSINESS ANALYTICS | SQL | TABLEAU | LOOKER | POWER BI
-+91 8072093965 | dineshkumardkd26@gmail.com
++91 9000000003 | candidate3@example.com
 PROFILE SUMMARY
 Analyst with 6+ years of experience delivering business insights, data analysis, dashboard development, stakeholder management, and reporting automation for large-scale eCommerce platforms. Skilled in SQL, Adobe Analytics, Tableau, Looker, Power BI, and Excel VBA with strong expertise in KPI reporting, customer journey analysis, A/B testing, and data-driven decision making.
 WORK EXPERIENCE
@@ -252,8 +252,8 @@ test('PDF item reconstruction sorts out-of-order streams by visual Y/X and joins
 // 9. Arlin Joshua Complete Fresher/Internships Resume Test
 test('Arlin Joshua resume separates PROJECT, INTERNSHIPS, EDUCATION, and COURSES cleanly with zero Skills leakage', () => {
   const arlinText = `Arlin Joshua
-arlinjosh1402@gmail.com| +91 6364541431|Bengaluru, Karnataka.
-GitHub: github.com/ArlinJosh | LinkedIn: arlin-joshua
+candidate4@example.com| +91 9000000004|Bengaluru, Karnataka.
+GitHub: github.com/candidate-2 | LinkedIn: candidate-2
 PROFILE SUMMARY
 Self-motivated, organized, and efficient data analyst with hands-on training in Python, SQL, Excel, and Power BI, along with internship experience in data management and reporting. Skilled in cleaning, analyzing, and visualizing data to generate meaningful insights, with strong problem-solving and communication abilities.
 SKILLS
@@ -293,9 +293,9 @@ COURSES
 
   const parsed = parser.parseText(arlinText);
   assert.strictEqual(parsed.name, 'Arlin Joshua');
-  assert.strictEqual(parsed.email, 'arlinjosh1402@gmail.com');
-  assert.strictEqual(parsed.linkedin, 'linkedin.com/in/arlin-joshua');
-  assert.strictEqual(parsed.github, 'github.com/ArlinJosh');
+  assert.strictEqual(parsed.email, 'candidate4@example.com');
+  assert.strictEqual(parsed.linkedin, 'linkedin.com/in/candidate-2');
+  assert.strictEqual(parsed.github, 'github.com/candidate-2');
   assert.ok(parsed.summary.includes('Self-motivated'), 'Summary extracted cleanly');
 
   // Skills must NOT contain PROJECT or INTERNSHIPS
@@ -337,7 +337,7 @@ test('Vercel /api/parse-resume adapter exports valid handler', () => {
 // 11. Keerthna-Style Name-Title Split, ASCII Rule Stripping, C/R Skills, Unlabeled Summary & Declaration Guard
 test('Header Name - Title splits cleanly, strips ASCII divider lines, keeps C/R skills, and blocks Declaration leakage', () => {
   const keerthnaText = `KEERTHNA ANNADURAI JAYA - DATA ANALYST
-keerthnaaj@gmail.com | 9600123221 | Bengaluru, Karnataka
+candidate5@example.com | 9000000005 | Bengaluru, Karnataka
 ----------------------------------------------------------------------------
 Data Analyst with 3+ years of experience building scalable SQL and Python reporting solutions and executive Power BI dashboards across retail and IT services.
 ============================================================================
@@ -388,7 +388,7 @@ I hereby declare that all information furnished above is true to the best of my 
 // 12. Tracked-out Headers, Tight Hyphen Name-Role, Date Bullet Safety, and Single-Line Pipe Experience
 test('Handles tracked-out spaced headers, tight Name-Role hyphen, pipe-delimited single-line roles, and bare year lines', () => {
   const spacedText = `PRIYA SHARMA-BUSINESS ANALYST
-priya@example.com | +91 9876543210
+priya@example.com | +91 9000000002
 S K I L L S
 Tools: SQL, Power BI, C
 E X P E R I E N C E
@@ -475,7 +475,7 @@ test('normalizeGeminiOutput aligns project tech, education institution, and skil
 test('Complete Keerthna PDF parses full wrapped summary, PDF annotations, B.Tech:College+Jul 2018-Jul 2022, and 3 named projects', async () => {
   const mockItems = [
     { str: 'Keerthna Annadurai Jaya - Data Analyst', transform: [1, 0, 0, 14, 150, 775], width: 250 },
-    { str: '● Phone : 9600123221 ● keerthnaaj@gmail.com ● Linkedin ● Portfolio ●', transform: [1, 0, 0, 10, 80, 760], width: 420 },
+    { str: '● Phone : 9000000005 ● candidate5@example.com ● Linkedin ● Portfolio ●', transform: [1, 0, 0, 10, 80, 760], width: 420 },
     { str: '—------------------------------------------------------------------------------------', transform: [1, 0, 0, 10, 40, 748], width: 500 },
     { str: 'Business Data Analyst with 4.5 years of experience leveraging SQL, Python and Power BI to deliver business intelligence,', transform: [1, 0, 0, 10, 40, 730], width: 500 },
     { str: 'analytics automation and data driven solutions. Experienced in handling large scale datasets, ETL workflows, data validation, KPI', transform: [1, 0, 0, 10, 40, 718], width: 500 },
@@ -494,7 +494,7 @@ test('Complete Keerthna PDF parses full wrapped summary, PDF annotations, B.Tech
     { str: '● E-commerce Customer Journey & Conversion Analytics : Leveraged SQL and Power BI to analyse funnels.', transform: [1, 0, 0, 10, 40, 515], width: 480 }
   ];
   const mockAnnots = [
-    { subtype: 'Link', url: 'http://www.linkedin.com/in/keerthna-dataanalyst/', rect: [373, 756, 413, 768] },
+    { subtype: 'Link', url: 'http://www.linkedin.com/in/candidate-3/', rect: [373, 756, 413, 768] },
     { subtype: 'Link', url: 'http://keerthnaaj.wixsite.com/my-data-portfolio', rect: [422, 756, 462, 768] }
   ];
 
@@ -517,7 +517,7 @@ test('Complete Keerthna PDF parses full wrapped summary, PDF annotations, B.Tech
 
   assert.strictEqual(parsed.name, 'Keerthna Annadurai Jaya');
   assert.strictEqual(parsed.targetTitle, 'Data Analyst');
-  assert.strictEqual(parsed.linkedin, 'linkedin.com/in/keerthna-dataanalyst');
+  assert.strictEqual(parsed.linkedin, 'linkedin.com/in/candidate-3');
   assert.strictEqual(parsed.portfolio, 'http://keerthnaaj.wixsite.com/my-data-portfolio');
   assert.ok(parsed.summary.endsWith('business decisions.'), `Expected full summary ending in 'business decisions.', got: ${parsed.summary}`);
   assert.strictEqual(parsed.education.length, 1);
@@ -535,9 +535,9 @@ test('Canva 2-col sidebar PDF splits padded boxes, never uses CONTACTPROFILE as 
   const gaganaItems = [
     // Left sidebar items (with inflated Canva bounding width w=190 on "CONTACT"!)
     { str: 'CONTACT', transform: [1, 0, 0, 12, 40, 690], width: 190 },
-    { str: '+91 9148202275', transform: [1, 0, 0, 10, 40, 670], width: 110 },
-    { str: 'gaganasm192001@gmail.com', transform: [1, 0, 0, 10, 40, 655], width: 145 },
-    { str: 'linkedin.com/in/gagana-mattad-s-50891b25b', transform: [1, 0, 0, 9, 40, 640], width: 155 },
+    { str: '+91 9000000006', transform: [1, 0, 0, 10, 40, 670], width: 110 },
+    { str: 'candidate6@example.com', transform: [1, 0, 0, 10, 40, 655], width: 145 },
+    { str: 'linkedin.com/in/candidate-4', transform: [1, 0, 0, 9, 40, 640], width: 155 },
     { str: 'SKILLS', transform: [1, 0, 0, 11, 40, 600], width: 60 },
     { str: 'OS: Linux (RedHat), Windows, MAC', transform: [1, 0, 0, 9.5, 40, 580], width: 140 },
     { str: 'AWS: EC2, S3, IAM, RDS, VPC, CloudWatch', transform: [1, 0, 0, 9.5, 40, 565], width: 145 },
@@ -577,7 +577,7 @@ test('Canva 2-col sidebar PDF splits padded boxes, never uses CONTACTPROFILE as 
   const parsed = parser.parseText(extracted);
 
   assert.notStrictEqual(parsed.name, 'CONTACTPROFILE');
-  assert.strictEqual(parsed.name, 'Gagana Mattad S');
+  assert.strictEqual(parsed.name, 'Candidate 4');
   assert.ok(parsed.summary.includes('Enthusiastic and motivated tech fresher'), 'PROFILE column should become summary cleanly');
   assert.ok(!JSON.stringify(parsed.skills['Languages'] || []).includes('Enthusiastic'), 'Languages must NOT swallow PROFILE summary');
   assert.strictEqual(parsed.experience.length, 1);
@@ -592,7 +592,7 @@ test('Canva 2-col sidebar PDF splits padded boxes, never uses CONTACTPROFILE as 
 // 17. Direct Guard Against Glued CONTACTPROFILE + Embedded Tracked Header Inside Plain Text
 test('Guards against CONTACTPROFILE blob and embedded K E Y S K I L L S header even without coordinate split', () => {
   const fusedText = `CONTACTPROFILE
-+91 9148202275 | gaganasm192001@gmail.com | linkedin.com/in/gagana-mattad-s-50891b25b
++91 9000000006 | candidate6@example.com | linkedin.com/in/candidate-4
 SKILLS
 Languages: ENGLISH, HINDI, KANNADA
 Enthusiastic and motivated tech fresher with a creative mindset and strong willingness to learn.
@@ -602,7 +602,7 @@ Radial1   NOV 2024 - JUL 2025
 • Led standardization across production lines. K E Y S K I L L S LINUX: Configured Virtual machines, Monitoring server`;
 
   const parsed = parser.parseText(fusedText);
-  assert.strictEqual(parsed.name, 'Gagana Mattad S');
+  assert.strictEqual(parsed.name, 'Candidate 4');
   assert.ok(parsed.summary.includes('Enthusiastic and motivated'));
   assert.ok(!JSON.stringify(parsed.skills['Languages'] || []).includes('Enthusiastic'));
   assert.ok(!parsed.experience[0].bullets[0].includes('LINUX:'));
@@ -619,9 +619,9 @@ test('Full Gagana Mattad Canva 2-col resume parses top banner, all 3 education d
 
     // Left Column (x: 50..185)
     { str: 'C O N T A C T', transform: [1, 0, 0, 12, 50, 705], width: 120 },
-    { str: '+91 9148202275', transform: [1, 0, 0, 9.5, 65, 685], width: 95 },
-    { str: 'gaganasm192001@gmail.com', transform: [1, 0, 0, 9.5, 65, 668], width: 120 },
-    { str: 'linkedin.com/in/gagana-mattad-s-50891b25b', transform: [1, 0, 0, 8.5, 65, 650], width: 125 },
+    { str: '+91 9000000006', transform: [1, 0, 0, 9.5, 65, 685], width: 95 },
+    { str: 'candidate6@example.com', transform: [1, 0, 0, 9.5, 65, 668], width: 120 },
+    { str: 'linkedin.com/in/candidate-4', transform: [1, 0, 0, 8.5, 65, 650], width: 125 },
     { str: 'Bangalore, Karnataka', transform: [1, 0, 0, 9.5, 65, 632], width: 105 },
     { str: 'S K I L L S', transform: [1, 0, 0, 11, 50, 600], width: 80 },
     { str: '• OS : Linux (RedHat), Windows, MAC', transform: [1, 0, 0, 9.5, 50, 582], width: 130 },
@@ -691,8 +691,8 @@ test('Full Gagana Mattad Canva 2-col resume parses top banner, all 3 education d
 
   assert.strictEqual(parsed.name, 'GAGANA MATTAD S');
   assert.ok(parsed.targetTitle.includes('Linux Admin'), `Expected Linux Admin headline, got: ${parsed.targetTitle}`);
-  assert.strictEqual(parsed.phone, '+91 9148202275');
-  assert.strictEqual(parsed.email, 'gaganasm192001@gmail.com');
+  assert.strictEqual(parsed.phone, '+91 9000000006');
+  assert.strictEqual(parsed.email, 'candidate6@example.com');
   assert.strictEqual(parsed.location, 'Bangalore, Karnataka');
   assert.ok(parsed.summary.includes('Enthusiastic and motivated tech fresher'));
 
@@ -731,7 +731,7 @@ test('Full Gagana Mattad Canva 2-col resume parses top banner, all 3 education d
   assert.strictEqual(parsed.projects[2].role, 'JUN-2025');
 
   // Verify tracked-caps collapse works identically on pasted plain text
-  const pasteTest = parser.parseText(`G A G A N A  M A T T A D  S\nL I N U X  A D M I N ,  C L O U D  I N F R A ,  D E V O P S\nC O N T A C T\ngaganasm192001@gmail.com`);
+  const pasteTest = parser.parseText(`G A G A N A  M A T T A D  S\nL I N U X  A D M I N ,  C L O U D  I N F R A ,  D E V O P S\nC O N T A C T\candidate7@example.com`);
   assert.strictEqual(pasteTest.name, 'GAGANA MATTAD S');
   assert.strictEqual(pasteTest.targetTitle, 'Linux Admin, Cloud Infra, DevOps');
 });
@@ -754,9 +754,9 @@ test('Handles wide whitespace spans across column gutters, U+FFFD ligatures, and
     { str: 'C O N T A C T', transform: [1, 0, 0, 12, 50.4, 768.4], width: 70.4 },
     { str: ' ', transform: [1, 0, 0, 12, 120.8, 768.4], width: 147.4 },
     { str: 'P R O F I L E', transform: [1, 0, 0, 12, 231.3, 765.4], width: 61.7 },
-    { str: '+91 9148202275', transform: [1, 0, 0, 8, 72.4, 744.4], width: 60.4 },
-    { str: 'gaganasm192001@gmail.com', transform: [1, 0, 0, 8, 72.4, 722.5], width: 109.4 },
-    { str: 'linkedin.com/in/gagana-mattad-s-50891b25b', transform: [1, 0, 0, 7, 72.4, 701.6], width: 141.2 },
+    { str: '+91 9000000006', transform: [1, 0, 0, 8, 72.4, 744.4], width: 60.4 },
+    { str: 'candidate6@example.com', transform: [1, 0, 0, 8, 72.4, 722.5], width: 109.4 },
+    { str: 'linkedin.com/in/candidate-4', transform: [1, 0, 0, 7, 72.4, 701.6], width: 141.2 },
     { str: 'S K I L L S', transform: [1, 0, 0, 12, 50.4, 648.7], width: 49.8 },
     { str: 'Tools: Git\ufffdGitHub, Docker', transform: [1, 0, 0, 8, 60.2, 625.0], width: 120.0 },
     // Right column content
@@ -802,7 +802,7 @@ test('Handles wide whitespace spans across column gutters, U+FFFD ligatures, and
 test('Word-tokenized 1-column PDF with small inter-word gaps stays single-column without splitting titles or education', async () => {
   const oneColWordRuns = [
     { str: 'Arlin Joshua', transform: [1, 0, 0, 18, 265, 741], width: 81 },
-    { str: 'arlinjosh1402@gmail.com | +91 6364541431 | Bengaluru, Karnataka', transform: [1, 0, 0, 10, 170, 726], width: 270 },
+    { str: 'candidate4@example.com | +91 9000000004 | Bengaluru, Karnataka', transform: [1, 0, 0, 10, 170, 726], width: 270 },
     { str: 'PROFILE SUMMARY', transform: [1, 0, 0, 11, 36, 690], width: 97 },
     { str: 'Self-motivated', transform: [1, 0, 0, 10, 43, 675], width: 65 },
     { str: 'data', transform: [1, 0, 0, 10, 111, 675], width: 22 },
@@ -864,7 +864,7 @@ test('Word-tokenized 1-column PDF with small inter-word gaps stays single-column
 // 21. Unbulleted Project Action Sentences Attach Cleanly Under Parent Project
 test('Unbulleted project bullets starting with Completed/Applied attach to parent project instead of creating fake projects', () => {
   const projText = `DINESHKUMAR R
-dineshkumardkd26@gmail.com | +91 8072093965
+candidate3@example.com | +91 9000000003
 
 PROJECTS & VIRTUAL EXPERIENCE
 Deloitte Australia – Data Analytics Job Simulation (Forage)
@@ -884,7 +884,7 @@ Applied structured problem-solving and communicated insights in a stakeholder-fr
 test('Normalizes Gemini skill labels, dedupes education locations, compacts long project URLs, lists certs, and bounds outcome bolding', () => {
   const aiPayload = {
     name: 'SIDDHANT PASTAPURE',
-    linkedin: 'https://linkedin.com/in/siddhant-pastapure-68a9b4322/',
+    linkedin: 'https://linkedin.com/in/candidate-5/',
     skills: { technical: ['Python', 'PyTorch'], tools: ['Git'], soft: ['Leadership'] },
     experience: [{
       title: 'Machine Learning Research Intern',
@@ -895,7 +895,7 @@ test('Normalizes Gemini skill labels, dedupes education locations, compacts long
     }],
     projects: [{
       name: 'Market Sentiment & Trader Performance Analysis',
-      link: 'https://github.com/sid-42-d/Data-Science-Analytics-Intern-Round-0-Assignment-Trader-Performance-vs-Market-Sentiment-',
+      link: 'https://github.com/candidate-5/Data-Science-Analytics-Intern-Round-0-Assignment-Trader-Performance-vs-Market-Sentiment-',
       techStack: 'Python, XGBoost',
       bullets: ['Achieved 76.58% accuracy.']
     }],
@@ -925,7 +925,7 @@ test('Normalizes Gemini skill labels, dedupes education locations, compacts long
   assert.ok(!html.includes('Raipur &bull; Raipur') && !html.includes('Maharashtra &bull; Maharashtra'), 'Rendered HTML must never repeat education location');
   assert.ok(html.includes('GitHub Repo ↗') && html.includes('Data-Science-Analytics-Intern-Round-0-Assignment'), 'Long GitHub URL renders compact label with full href intact');
   assert.ok(html.includes('<ul class="classic-bullets">') && html.includes('NTSE Scholar'), 'Multi-certifications must render as crisp bullet list items');
-  assert.ok(!html.includes('siddhant-pastapure-68a9b4322/</a>'), 'Trailing slash on LinkedIn handle display must be stripped');
+  assert.ok(!html.includes('candidate-5/</a>'), 'Trailing slash on LinkedIn handle display must be stripped');
   assert.ok(html.includes('<strong class="phrase-bold">20% improvement in communication efficiency</strong> over the FedAvg baseline'), 'Outcome bolding must stop before trailing clause prepositions');
 });
 
@@ -934,7 +934,7 @@ test('Recursive X-Y Cut segments hybrid top banner + 2-col body + full-width bot
   const hybridItems = [
     // Top full-width banner
     { str: 'PRIYA NAIR', transform: [1, 0, 0, 18, 220, 770], width: 120 },
-    { str: 'priya@eng.io | +91 9876543210', transform: [1, 0, 0, 10, 180, 754], width: 200 },
+    { str: 'candidate8@example.com | +91 9000000002', transform: [1, 0, 0, 10, 180, 754], width: 200 },
     // Left column (x: 40..175, y: 500..700)
     { str: 'SKILLS', transform: [1, 0, 0, 11, 40, 700], width: 55 },
     { str: 'Core: Rust, Go, C++', transform: [1, 0, 0, 10, 40, 682], width: 110 },
@@ -1007,7 +1007,7 @@ test('AWS keyword neutrality never injects Redshift and reconcileWithFallback pr
 
   const merged = parser.reconcileWithFallback(
     { name: 'Sid', email: '', projects: [{ name: 'Telco Customer Churn Analysis', link: '', tech: 'Python', bullets: ['Built model.'] }], skills: { 'Technical Skills': ['Python'] } },
-    { name: 'Sid', email: 'sid@example.com', linkedin: 'linkedin.com/in/sid', projects: [{ name: 'Telco Customer Churn Analysis', link: 'https://github.com/sid/churn', bullets: [] }], education: [{ degree: 'B.Tech', institution: 'NIT Raipur', year: '2024' }] }
+    { name: 'Sid', email: 'sid@example.com', linkedin: 'linkedin.com/in/candidate-6', projects: [{ name: 'Telco Customer Churn Analysis', link: 'https://github.com/sid/churn', bullets: [] }], education: [{ degree: 'B.Tech', institution: 'NIT Raipur', year: '2024' }] }
   );
   assert.strictEqual(merged.email, 'sid@example.com');
   assert.strictEqual(merged.projects[0].link, 'https://github.com/sid/churn', 'Missing AI project URL must be recovered from local parse');
@@ -1017,7 +1017,7 @@ test('AWS keyword neutrality never injects Redshift and reconcileWithFallback pr
 // 26. Zero-Trimming Integrity Guard: Partial AI omissions never drop bullets, projects, degrees, full dates, skills, or certs
 test('Anti-trimming reconciliation preserves all bullets, projects, full year ranges, skills, certs, and un-colonized headings', () => {
   const fullResumeText = `TAFEEM IMTIYAZ SHAIKH
-tafeemshaikh25@gmail.com | +91 9449422418
+candidate9@example.com | +91 9000000007
 SUMMARY
 Analytical and detail-oriented professional with 3+ years of experience seeking role as a data or business analyst. Skilled in leveraging data insights to improve operational efficiency and deliver impactful data-driven solutions.
 SKILLS
@@ -1059,7 +1059,7 @@ CERTIFICATIONS & ACHIEVEMENTS
   // Simulate an AI response that trimmed half the resume
   const partialAiParsed = {
     name: 'TAFEEM IMTIYAZ SHAIKH',
-    email: 'tafeemshaikh25@gmail.com',
+    email: 'candidate9@example.com',
     summary: 'Analytical professional with 3+ years of experience.',
     skills: { 'Technical Skills': ['SQL', 'Python'] },
     experience: [{
@@ -1081,7 +1081,7 @@ CERTIFICATIONS & ACHIEVEMENTS
   assert.strictEqual(reconciled.projects.length, 2, 'Must recover 2nd omitted project without duplicating');
 
   // Comma-separated tech stack line under project title attaches to project.tech without creating fake project
-  const techProjLocal = parser.parseText(`CANDIDATE NAME\ncand@test.io\nPROJECTS\nAI Based Proctoring System for Online Test\nPython, OpenCV, TensorFlow\n• Built real-time AI proctoring system.`);
+  const techProjLocal = parser.parseText(`CANDIDATE NAME\candidate10@example.com\nPROJECTS\nAI Based Proctoring System for Online Test\nPython, OpenCV, TensorFlow\n• Built real-time AI proctoring system.`);
   assert.strictEqual(techProjLocal.projects.length, 1, 'Comma tech stack line below project name must attach as proj.tech');
   assert.strictEqual(techProjLocal.projects[0].tech, 'Python, OpenCV, TensorFlow');
   assert.strictEqual(reconciled.education.length, 2, 'Must recover omitted 12th education entry');
@@ -1095,7 +1095,7 @@ CERTIFICATIONS & ACHIEVEMENTS
 test('DOCX convertToHtml preserves column reading order in layout tables and bullet prefixes', async () => {
   const docxHtml = `
     <p><strong>ROHAN SHARMA</strong></p>
-    <p>rohan@dev.io | +91 9876543210</p>
+    <p>candidate11@example.com | +91 9000000002</p>
     <table>
       <tr>
         <td>
@@ -1418,5 +1418,168 @@ test('33. AI JD scoring (buildJDAnalysisFromAI), serverless modes & Vercel maxDu
   assert.ok(fnSrc.includes("payload.mode === 'jd'") && fnSrc.includes("payload.mode === 'tailor_full'"), 'Serverless endpoint must support AI jd and tailor_full modes');
   assert.ok(fnSrc.indexOf('gemini-3-flash-preview:generateContent') < fnSrc.indexOf('gemini-3.5-flash-lite:generateContent'), 'Live-verified full Flash must be prioritized ahead of flash-lite');
 });
+
+test('34. Security: templates escape XSS payloads and reject unsafe links', () => {
+  const payload = '<img src=x onerror=alert(1)>';
+  const out = templates.render({
+    name: payload,
+    targetTitle: payload,
+    email: 'candidate@example.com',
+    phone: '+91 9000000001',
+    location: payload,
+    linkedin: 'javascript:alert(1)//example.com',
+    github: 'github.com/candidate-1',
+    portfolio: 'javascript:alert(1)//example.com',
+    summary: payload,
+    skills: { [payload]: [payload] },
+    experience: [{ title: payload, company: payload, period: '2024', location: payload, bullets: [payload] }],
+    projects: [{ name: payload, role: payload, tech: payload, link: 'javascript:alert(1)//example.com', bullets: [payload] }],
+    education: [{ degree: payload, institution: payload, location: payload, year: '2024' }],
+    certifications: [{ name: payload, issuer: 'Issuer', year: '2024' }]
+  }, [{ term: payload, aliases: [] }]);
+  assert.ok(!out.includes('<img src=x'), 'Template must not emit unescaped HTML payloads');
+  assert.ok(!out.includes('href="javascript:'), 'Template must not emit javascript: links');
+  assert.ok(!out.includes('[object Object]'), 'Object certifications must render as text');
+});
+
+test('35. Security: serverless proxy rejects bad origins and oversized/invalid payloads', async () => {
+  delete require.cache[require.resolve('../netlify/functions/parse-resume')];
+  const fn = require('../netlify/functions/parse-resume');
+  fn._security.resetRateLimit();
+  const badOrigin = await fn.handler({
+    httpMethod: 'POST',
+    headers: { origin: 'https://evil.example', 'x-forwarded-for': '203.0.113.10' },
+    body: JSON.stringify({ text: 'x'.repeat(100) })
+  }, {});
+  assert.strictEqual(badOrigin.statusCode, 403);
+  assert.ok(!badOrigin.headers['Access-Control-Allow-Origin'], 'Bad origin must not receive CORS approval');
+
+  fn._security.resetRateLimit();
+  const invalid = await fn.handler({
+    httpMethod: 'POST',
+    headers: { origin: 'https://resucraftaai.netlify.app', 'x-forwarded-for': '203.0.113.11' },
+    body: JSON.stringify({ text: 'x'.repeat(120001) })
+  }, {});
+  assert.strictEqual(invalid.statusCode, 400);
+
+  fn._security.resetRateLimit();
+  const tooLarge = await fn.handler({
+    httpMethod: 'POST',
+    headers: { origin: 'https://resucraftaai.netlify.app', 'x-forwarded-for': '203.0.113.12' },
+    body: 'x'.repeat(4000001)
+  }, {});
+  assert.strictEqual(tooLarge.statusCode, 413);
+  assert.ok(fn._security.isAllowedOrigin('http://localhost:3000'));
+  assert.ok(!fn._security.isAllowedOrigin('https://evil.example'));
+});
+
+test('36. Security: serverless proxy rate-limits repeated AI requests', async () => {
+  const fn = require('../netlify/functions/parse-resume');
+  fn._security.resetRateLimit();
+  const previousLimit = process.env.AI_RATE_LIMIT_PER_10_MIN;
+  process.env.AI_RATE_LIMIT_PER_10_MIN = '2';
+  try {
+    const event = {
+      httpMethod: 'POST',
+      headers: { origin: 'https://resucraftaai.netlify.app', 'x-forwarded-for': '203.0.113.99' },
+      body: JSON.stringify({ text: '' })
+    };
+    assert.notStrictEqual((await fn.handler(event, {})).statusCode, 429);
+    assert.notStrictEqual((await fn.handler(event, {})).statusCode, 429);
+    assert.strictEqual((await fn.handler(event, {})).statusCode, 429);
+  } finally {
+    if (previousLimit === undefined) delete process.env.AI_RATE_LIMIT_PER_10_MIN;
+    else process.env.AI_RATE_LIMIT_PER_10_MIN = previousLimit;
+    fn._security.resetRateLimit();
+  }
+});
+
+test('37. Privacy: AI is opt-in and API keys are session-only/header-only', () => {
+  const index = fs.readFileSync('index.html', 'utf8');
+  const app = fs.readFileSync('js/app.js', 'utf8');
+  const parserSrc = fs.readFileSync('js/resume-parser.js', 'utf8');
+  const fnSrc = fs.readFileSync('netlify/functions/parse-resume.js', 'utf8');
+  assert.ok(index.includes('id="ai-consent-toggle"'), 'Scanner must expose explicit AI consent');
+  assert.ok(index.includes('Local mode is on by default'), 'Privacy copy must state local default');
+  assert.ok(!index.includes('100% private') && !index.includes('Your resume data remains in your browser'), 'Misleading absolute privacy claims must be removed');
+  assert.ok(parserSrc.includes('AI_CONSENT_REQUIRED'), 'Parser must enforce AI consent');
+  assert.ok(parserSrc.includes("sessionStorage.getItem('resucraft_gemini_key')"), 'Gemini key must be session-only');
+  assert.ok(!parserSrc.includes('?key=') && !fnSrc.includes('?key='), 'Gemini key must not be sent in URL query strings');
+  assert.ok(!fnSrc.includes('payload.apiKey'), 'Serverless proxy must accept keys by header only');
+  assert.ok(app.includes('isAiEnabled()'), 'App flows must check AI consent');
+});
+
+test('38. Deployment: clean public build excludes non-production files', () => {
+  execSync('node scripts/build-public.js', { stdio: 'pipe' });
+  const built = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(full);
+      else built.push(full.replace(/^public\//, ''));
+    }
+  };
+  walk('public');
+  assert.ok(built.includes('index.html') && built.includes('og-preview.png'));
+  assert.ok(!built.some(f => f.startsWith('scratch/') || f.startsWith('tests/') || f.endsWith('.pdf') || f === 'server.py'), 'Public build must not expose scratch/tests/personal files');
+  const netlify = fs.readFileSync('netlify.toml', 'utf8');
+  const vercel = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+  assert.ok(netlify.includes('publish = "public"') && netlify.includes('Content-Security-Policy'));
+  assert.strictEqual(vercel.outputDirectory, 'public');
+});
+
+
+test('39. Patch 2: evidence classification distinguishes evidenced, adjacent and gap skills', () => {
+  const resume = {
+    summary: 'Analyst using MySQL and Power BI.',
+    skills: { 'Data': ['MySQL', 'Power BI'] },
+    experience: [{ title: 'Analyst', company: 'Acme', bullets: ['Built MySQL reports improving accuracy by 20%.'] }]
+  };
+  assert.strictEqual(engine.classifyKeywordEvidence(resume, 'SQL').status, 'evidenced');
+  assert.ok(['adjacent', 'gap'].includes(engine.classifyKeywordEvidence(resume, 'Tableau').status));
+  assert.strictEqual(engine.classifyKeywordEvidence(resume, 'Underwater Basket Weaving').status, 'gap');
+  const index = fs.readFileSync('index.html', 'utf8');
+  const app = fs.readFileSync('js/app.js', 'utf8');
+  assert.ok(index.includes('Resume–JD Match Estimate') && index.includes('How the match estimate works'));
+  assert.ok(!index.includes('Top 5% Applicant') && !app.includes('Top 5% Applicant'));
+  assert.ok(app.includes('showAITailoringPreview') && app.includes('applySelectedAITailoring'));
+  assert.ok(app.includes('Do you actually have experience with'));
+});
+
+test('40. Features: cover letter and interview questions generate locally', () => {
+  const resume = {
+    name: 'Candidate One', targetTitle: 'Data Analyst', email: 'candidate@example.com',
+    skills: { 'Data': ['SQL', 'Power BI'] },
+    experience: [{ title: 'Analyst', company: 'Acme', bullets: ['Automated reporting reducing manual effort by 35%.'] }]
+  };
+  const ats = { foundKeywords: [{ term: 'SQL' }, { term: 'Power BI' }], missingKeywords: [{ term: 'Snowflake' }] };
+  const letter = engine.generateCoverLetter(resume, 'Job Title: Senior Data Analyst\nCompany: Example Fintech', ats);
+  assert.ok(letter.includes('Senior Data Analyst') && letter.includes('Example Fintech') && letter.includes('35%'));
+  const questions = engine.generateInterviewQuestions(resume, 'Senior Data Analyst', ats);
+  assert.ok(questions.some(q => q.includes('SQL')) && questions.some(q => q.includes('Snowflake')));
+});
+
+test('41. Features/UI: versions, tracker, DOCX and tools are wired', () => {
+  const index = fs.readFileSync('index.html', 'utf8');
+  const app = fs.readFileSync('js/app.js', 'utf8');
+  for (const id of ['btn-open-cover-letter', 'btn-open-versions', 'btn-open-tracker', 'btn-open-interview', 'btn-export-docx', 'modal-tools', 'modal-ai-diff']) {
+    assert.ok(index.includes(`id="${id}"`), `Missing UI element ${id}`);
+  }
+  assert.ok(app.includes("resucraft_versions") && app.includes("resucraft_applications"));
+  assert.ok(app.includes('createStoredZipBlob') && app.includes('word/document.xml'));
+});
+
+test('42. Patch 3: lazy document libraries and accessibility hooks', () => {
+  const index = fs.readFileSync('index.html', 'utf8');
+  const parserSrc = fs.readFileSync('js/resume-parser.js', 'utf8');
+  const app = fs.readFileSync('js/app.js', 'utf8');
+  const css = fs.readFileSync('css/styles.css', 'utf8');
+  assert.ok(!index.includes('cdnjs.cloudflare.com/ajax/libs/pdf.js'), 'PDF.js must not load eagerly');
+  assert.ok(!index.includes('cdnjs.cloudflare.com/ajax/libs/mammoth'), 'Mammoth must not load eagerly');
+  assert.ok(parserSrc.includes('ensurePdfJs') && parserSrc.includes('ensureMammoth'));
+  assert.ok(app.includes('initAccessibility') && app.includes('aria-modal') && app.includes('aria-expanded'));
+  assert.ok(css.includes(':focus-visible') && css.includes('prefers-reduced-motion'));
+});
+
 
 runAll();

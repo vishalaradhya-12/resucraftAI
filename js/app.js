@@ -13,12 +13,14 @@ class ResuCraftApp {
     this.activeTab = 'jd-analyzer';
     this.zoomLevel = 100;
     this.lastReplacedBullet = null;
+    try { this.aiConsent = localStorage.getItem('resucraft_ai_consent') === 'true'; } catch (e) { this.aiConsent = false; }
+    if (window.resumeParser && typeof window.resumeParser.migrateLegacyGeminiKey === 'function') window.resumeParser.migrateLegacyGeminiKey();
 
     // Always start with a clean empty scanner on page launch (no old JD pre-filled).
     // Clear legacy 'resucraft_session' so stale JDs from earlier sessions never reappear on startup.
     try {
       localStorage.removeItem('resucraft_session');
-    } catch(e) {}
+    } catch (e) { }
 
     this.init();
   }
@@ -27,8 +29,33 @@ class ResuCraftApp {
     // Keep current work in-memory during active session; do not persist stale JDs across fresh launches.
   }
 
+  isAiEnabled() {
+    return this.aiConsent === true;
+  }
+
+  setAiEnabled(enabled) {
+    this.aiConsent = enabled === true;
+    try { localStorage.setItem('resucraft_ai_consent', this.aiConsent ? 'true' : 'false'); } catch (e) { }
+    const toggle = document.getElementById('ai-consent-toggle');
+    if (toggle) toggle.checked = this.aiConsent;
+    const engineAi = document.getElementById('engine-card-ai');
+    const engineLocal = document.getElementById('engine-card-local');
+    if (engineAi && engineLocal) {
+      engineAi.classList.toggle('active', this.aiConsent);
+      engineLocal.classList.toggle('active', !this.aiConsent);
+    }
+    if (!this.aiConsent) {
+      clearTimeout(this._jdAiTimer);
+      this._jdAiCache = {};
+      try { localStorage.removeItem('resucraft_jd_ai_cache'); } catch (e) { }
+    }
+  }
+
   init() {
     this.bindEvents();
+    this.initAccessibility();
+    this.bindTools();
+    this.setAiEnabled(this.aiConsent);
 
     // Restore UI fields from session (if auto-restored)
     const jdField = document.getElementById('jd-input-text');
@@ -57,6 +84,10 @@ class ResuCraftApp {
   }
 
   bindEvents() {
+    ['btn-ai-summary', 'btn-add-experience', 'btn-add-project', 'btn-add-education', 'btn-add-cert'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', (e) => e.stopPropagation());
+    });
     // Navigation Tabs (Left Sidebar)
     document.querySelectorAll('.nav-tab').forEach(tab => {
       tab.addEventListener('click', (e) => {
@@ -470,18 +501,23 @@ class ResuCraftApp {
       });
     }
 
+    const aiConsentToggle = document.getElementById('ai-consent-toggle');
+    if (aiConsentToggle) {
+      aiConsentToggle.checked = this.isAiEnabled();
+      aiConsentToggle.addEventListener('change', () => {
+        this.setAiEnabled(aiConsentToggle.checked);
+        this.showToast(this.isAiEnabled()
+          ? 'Gemini AI enabled. Resume/JD content may be sent to Google for AI actions.'
+          : 'Gemini AI disabled. Local-only mode is active.', 'info');
+      });
+    }
+
     // Modal Engine Selector Radio Cards
     const engineAi = document.getElementById('engine-card-ai');
     const engineLocal = document.getElementById('engine-card-local');
     if (engineAi && engineLocal) {
-      engineAi.addEventListener('click', () => {
-        engineAi.classList.add('active');
-        engineLocal.classList.remove('active');
-      });
-      engineLocal.addEventListener('click', () => {
-        engineLocal.classList.add('active');
-        engineAi.classList.remove('active');
-      });
+      engineAi.addEventListener('click', () => this.setAiEnabled(true));
+      engineLocal.addEventListener('click', () => this.setAiEnabled(false));
     }
 
     // ================= OPTION A: 2-BOX SCANNER CONTROLLER =================
@@ -574,20 +610,25 @@ class ResuCraftApp {
         const rawText = isImageResume ? '' : await window.resumeParser.extractTextFromFile(file).catch(() => '');
         if (seq !== this._scannerParseSeq) return;
         this._lastExtractedRawText = rawText;
-        setStatus(`AI is reading ${file.name} (layout, sections, every bullet)... this takes ~10-20s`);
+        setStatus(this.isAiEnabled() ? `AI is reading ${file.name} (layout, sections, every bullet)... this takes ~10-20s` : `Reading ${file.name} locally...`);
 
         // AI-first: Gemini reads page images + extracted text; heuristic parser is only a safety net
         let images = [];
-        try {
-          if (typeof window.resumeParser.extractVisualParts === 'function') {
-            images = await window.resumeParser.extractVisualParts(file);
-          }
-        } catch (imgErr) { images = []; }
+        if (this.isAiEnabled()) {
+          try {
+            if (typeof window.resumeParser.extractVisualParts === 'function') {
+              images = await window.resumeParser.extractVisualParts(file);
+            }
+          } catch (imgErr) { images = []; }
+        }
 
         const localParsed = rawText && rawText.trim().length >= 20 ? window.resumeParser.parseText(rawText) : null;
         let finalParsed = null;
-        let sourceLabel = 'Gemini AI Verified';
-        try {
+        let sourceLabel = this.isAiEnabled() ? 'Gemini AI' : 'Parsed Locally';
+        if (!this.isAiEnabled()) {
+          if (!localParsed) throw new Error('This file needs Gemini AI visual parsing. Enable Gemini AI processing explicitly, or upload a text-based PDF/DOCX for local parsing.');
+          finalParsed = localParsed;
+        } else try {
           const aiParsed = await window.resumeParser.parseWithGemini(rawText || '', { images });
           if (seq !== this._scannerParseSeq) return;
           const aiHasBody = aiParsed && ((aiParsed.experience?.length || 0) + (aiParsed.education?.length || 0) + (aiParsed.projects?.length || 0)) > 0;
@@ -599,8 +640,8 @@ class ResuCraftApp {
           if (seq !== this._scannerParseSeq) return;
           if (!localParsed) throw new Error(aiErr.message || 'Could not read this file. Try a text-based PDF or DOCX.');
           finalParsed = localParsed;
-          sourceLabel = 'Instant Scan (AI unavailable)';
-          this.showToast('AI reader is unavailable right now, so a basic parser was used. Please review your sections in "Edit Resume Content".', 'info');
+          sourceLabel = 'Parsed Locally (AI unavailable)';
+          this.showToast('AI reader is unavailable right now, so the local parser was used. Please review your sections in "Edit Resume Content".', 'info');
         }
 
         applyParsedToScanner(finalParsed, sourceLabel);
@@ -656,17 +697,19 @@ class ResuCraftApp {
         this._resumeParsing = true;
         const origLabel = scannerParsePasteBtn.innerHTML;
         scannerParsePasteBtn.disabled = true;
-        scannerParsePasteBtn.innerHTML = 'AI is reading your resume...';
+        scannerParsePasteBtn.innerHTML = this.isAiEnabled() ? 'AI is reading your resume...' : 'Reading your resume locally...';
         const localParsed = window.resumeParser.parseText(txt);
         let finalParsed = localParsed;
-        let label = 'Gemini AI Verified';
+        let label = this.isAiEnabled() ? 'Gemini AI' : 'Parsed Locally';
         try {
-          const aiParsed = await window.resumeParser.parseWithGemini(txt, {});
-          if (seq !== this._scannerParseSeq) return;
-          finalParsed = window.resumeParser.reconcileWithFallback(aiParsed, localParsed);
+          if (this.isAiEnabled()) {
+            const aiParsed = await window.resumeParser.parseWithGemini(txt, {});
+            if (seq !== this._scannerParseSeq) return;
+            finalParsed = window.resumeParser.reconcileWithFallback(aiParsed, localParsed);
+          }
         } catch (e) {
-          label = 'Instant Scan (AI unavailable)';
-          this.showToast('AI reader is unavailable right now, so a basic parser was used. Please review your sections.', 'info');
+          label = 'Parsed Locally (AI unavailable)';
+          this.showToast('AI reader is unavailable right now, so the local parser was used. Please review your sections.', 'info');
         } finally {
           scannerParsePasteBtn.disabled = false;
           scannerParsePasteBtn.innerHTML = origLabel;
@@ -750,16 +793,18 @@ class ResuCraftApp {
           this._matchBtnBusy = true;
           const origBtnHtml = btnMatchTailor.innerHTML;
           btnMatchTailor.disabled = true;
-          btnMatchTailor.innerHTML = 'AI is reading your resume...';
+          btnMatchTailor.innerHTML = this.isAiEnabled() ? 'AI is reading your resume...' : 'Reading your resume locally...';
           try {
             const localParsed = window.resumeParser.parseText(txt);
             let finalParsed = localParsed;
-            let label = 'Gemini AI Verified';
+            let label = this.isAiEnabled() ? 'Gemini AI' : 'Parsed Locally';
             try {
-              const aiParsed = await window.resumeParser.parseWithGemini(txt, {});
-              finalParsed = window.resumeParser.reconcileWithFallback(aiParsed, localParsed);
+              if (this.isAiEnabled()) {
+                const aiParsed = await window.resumeParser.parseWithGemini(txt, {});
+                finalParsed = window.resumeParser.reconcileWithFallback(aiParsed, localParsed);
+              }
             } catch (e) {
-              label = 'Instant Scan (AI unavailable)';
+              label = 'Parsed Locally (AI unavailable)';
             }
             applyParsedToScanner(finalParsed, label);
           } finally {
@@ -797,7 +842,7 @@ class ResuCraftApp {
         if (rJd) rJd.value = this.jdText;
 
         // 4. Run AI JD extraction up-front (up to 12s wait so Results opens with clean AI requirements)
-        if (!this.getCachedJDKeywords(this.jdText) && this.jdText.length >= 40) {
+        if (this.isAiEnabled() && !this.getCachedJDKeywords(this.jdText) && this.jdText.length >= 40) {
           this._matchBtnBusy = true;
           const origBtnHtml = btnMatchTailor.innerHTML;
           btnMatchTailor.disabled = true;
@@ -823,11 +868,11 @@ class ResuCraftApp {
         this.loadSampleProfile('vishal_aradhya');
         this.loadBenchmarkJd();
         this.runATSAnalysis();
-        this.autoTailorAll();
+        if (this.isAiEnabled()) this.autoTailorAll();
 
         if (resultsScoreBadge) {
           const score = this.atsResult && this.atsResult.overallScore ? this.atsResult.overallScore : 97;
-          resultsScoreBadge.innerText = `${score}% Match • ATS Ready`;
+          resultsScoreBadge.innerText = `${score}% Match Estimate`;
         }
 
         transitionToResults();
@@ -837,10 +882,14 @@ class ResuCraftApp {
     // Privacy Modal & 1-Click Erase Local Data
     const eraseAllLocalData = () => {
       try {
-        localStorage.removeItem('resucraft_session');
-        localStorage.removeItem('resucraft_gemini_key');
-        localStorage.removeItem('resucraft_welcome_seen');
-      } catch (e) {}
+        ['resucraft_session', 'resucraft_gemini_key', 'resucraft_welcome_seen', 'resucraft_ai_consent',
+          'resucraft_jd_ai_cache', 'resucraft_color_theme', 'resucraft_font_family', 'resucraft_onboarded_v1', 'resucraft_versions', 'resucraft_applications']
+          .forEach(k => localStorage.removeItem(k));
+        sessionStorage.removeItem('resucraft_gemini_key');
+        this.aiConsent = false;
+        this._jdAiCache = {};
+        this.setAiEnabled(false);
+      } catch (e) { }
       this.hasUserLoadedResume = false;
       this.isCustomResume = false;
       this.currentProfileId = 'vishal_aradhya';
@@ -912,7 +961,9 @@ class ResuCraftApp {
   switchTab(tabId) {
     this.activeTab = tabId;
     document.querySelectorAll('.nav-tab').forEach(tab => {
-      tab.classList.toggle('active', tab.getAttribute('data-tab') === tabId);
+      const active = tab.getAttribute('data-tab') === tabId;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
     });
     document.querySelectorAll('.tab-panel').forEach(panel => {
       panel.classList.toggle('active', panel.id === `panel-${tabId}`);
@@ -959,7 +1010,7 @@ class ResuCraftApp {
     if (!SAMPLE_PROFILES[profileKey]) return;
     this.currentProfileId = profileKey;
     this.resumeData = JSON.parse(JSON.stringify(SAMPLE_PROFILES[profileKey]));
-    
+
     // Update JD input
     if (this.resumeData.matchingJD) {
       this.jdText = this.resumeData.matchingJD.text;
@@ -1013,19 +1064,19 @@ class ResuCraftApp {
     this._jdAiCache[key] = keywords;
     const keys = Object.keys(this._jdAiCache);
     if (keys.length > 15) delete this._jdAiCache[keys[0]];
-    try { localStorage.setItem('resucraft_jd_ai_cache', JSON.stringify(this._jdAiCache)); } catch (e) {}
+    try { localStorage.setItem('resucraft_jd_ai_cache', JSON.stringify(this._jdAiCache)); } catch (e) { }
   }
 
   scheduleJDAnalysis() {
     const jd = this.jdText || '';
-    if (jd.trim().length < 40 || !window.resumeParser || typeof window.resumeParser.analyzeJDWithAI !== 'function') return;
+    if (!this.isAiEnabled() || jd.trim().length < 40 || !window.resumeParser || typeof window.resumeParser.analyzeJDWithAI !== 'function') return;
     clearTimeout(this._jdAiTimer);
-    this._jdAiTimer = setTimeout(() => { this.ensureJDAnalysis().catch(() => {}); }, 900);
+    this._jdAiTimer = setTimeout(() => { this.ensureJDAnalysis().catch(() => { }); }, 900);
   }
 
   async ensureJDAnalysis() {
     const jd = this.jdText || '';
-    if (jd.trim().length < 40) return null;
+    if (!this.isAiEnabled() || jd.trim().length < 40) return null;
     const cached = this.getCachedJDKeywords(jd);
     if (cached) return cached;
     const key = this.jdCacheKey(jd);
@@ -1074,7 +1125,7 @@ class ResuCraftApp {
       scoreValElem.innerText = `${score}%`;
     }
     if (resultsScoreBadge) {
-      resultsScoreBadge.innerText = score >= 85 ? `${score}% Match • ATS Ready` : `${score}% Match`;
+      resultsScoreBadge.innerText = `${score}% Match Estimate`;
     }
 
     if (scoreCircle) {
@@ -1095,20 +1146,20 @@ class ResuCraftApp {
 
     if (scoreBadge) {
       if (score >= 85) {
-        scoreBadge.innerHTML = '<span class="badge badge-success">ATS Ready • Top 5% Applicant</span>';
+        scoreBadge.innerHTML = '<span class="badge badge-success">Strong Match Estimate</span>';
       } else if (score >= 70) {
-        scoreBadge.innerHTML = '<span class="badge badge-primary">High Match • Recommended to Apply</span>';
+        scoreBadge.innerHTML = '<span class="badge badge-primary">Good Match Estimate</span>';
       } else if (score >= 50) {
-        scoreBadge.innerHTML = '<span class="badge badge-warning">Moderate Match • Needs Keywords</span>';
+        scoreBadge.innerHTML = '<span class="badge badge-warning">Moderate Match Estimate</span>';
       } else {
-        scoreBadge.innerHTML = '<span class="badge badge-danger">Low ATS Score • Missing Key Terms</span>';
+        scoreBadge.innerHTML = '<span class="badge badge-danger">Low Match Estimate</span>';
       }
     }
 
     const mobileBadge = document.getElementById('mobile-badge-score');
     if (mobileBadge) mobileBadge.innerText = `${score}%`;
     const mobileCtaTag = document.getElementById('mobile-cta-score-tag');
-    if (mobileCtaTag) mobileCtaTag.innerText = `ATS Score: ${score}%`;
+    if (mobileCtaTag) mobileCtaTag.innerText = `Match Estimate: ${score}%`;
   }
 
   renderKeywordBadges() {
@@ -1123,9 +1174,9 @@ class ResuCraftApp {
         foundContainer.innerHTML = '<p class="empty-state-text">No matched keywords yet. Paste a JD or add relevant skills.</p>';
       } else {
         foundContainer.innerHTML = this.atsResult.foundKeywords.map(k => `
-          <span class="kw-tag matched" title="${k.priorityLabel || 'Matched Skill'}">
+          <span class="kw-tag matched" title="${this.escapeHtml(k.priorityLabel || 'Matched Skill')}">
             <span class="kw-dot"></span>
-            <strong>${k.term}</strong>
+            <strong>${this.escapeHtml(k.term)}</strong>
             <span class="kw-freq">${k.priorityTier === 'knockout' ? 'Must-Have' : 'Matched'}</span>
           </span>
         `).join('');
@@ -1140,14 +1191,15 @@ class ResuCraftApp {
         missingContainer.innerHTML = this.atsResult.missingKeywords.map(k => `
           <div class="missing-kw-card">
             <div class="missing-kw-info">
-              <span class="missing-badge ${k.priorityTier || ''}">${k.priorityLabel || 'Missing'}</span>
-              <strong class="missing-term">${k.term}</strong>
-              <span class="missing-cat">${k.category}</span>
+              <span class="missing-badge ${['knockout','high','valued'].includes(k.priorityTier) ? k.priorityTier : ''}">${this.escapeHtml(k.priorityLabel || 'Missing')}</span>
+              <strong class="missing-term">${this.escapeHtml(k.term)}</strong>
+              <span class="missing-cat">${this.escapeHtml(k.category)}</span>
+              <span class="missing-cat">${this.escapeHtml(window.resumeEngine && window.resumeEngine.classifyKeywordEvidence ? window.resumeEngine.classifyKeywordEvidence(this.resumeData, k).label : 'Confirm first')}</span>
             </div>
             <div class="missing-actions">
-              <button class="btn-micro btn-success btn-add-skill" data-kw="${k.term}" title="Add directly to Technical Skills Matrix">+ Add to Skills</button>
-              <button class="btn-micro btn-primary btn-weave-role" data-kw="${k.term}" title="Instantly weave into experience bullet with Google XYZ formula">Weave into Role</button>
-              <button class="btn-micro btn-tailor-kw" data-kw="${k.term}" title="Customize in Bullet Tailorer">Customize</button>
+              <button class="btn-micro btn-success btn-add-skill" data-kw="${this.escapeHtml(k.term)}" title="Add directly to Technical Skills Matrix">+ Add to Skills</button>
+              <button class="btn-micro btn-primary btn-weave-role" data-kw="${this.escapeHtml(k.term)}" title="Instantly weave into experience bullet with Google XYZ formula">Weave into Role</button>
+              <button class="btn-micro btn-tailor-kw" data-kw="${this.escapeHtml(k.term)}" title="Customize in Bullet Tailorer">Customize</button>
             </div>
           </div>
         `).join('');
@@ -1202,6 +1254,16 @@ class ResuCraftApp {
   /* ----------------- 1-CLICK AUTO TAILOR ACTIONS ----------------- */
 
   restoreOriginalResume() {
+    if (this._preTailorSnapshot) {
+      this.resumeData = JSON.parse(JSON.stringify(this._preTailorSnapshot));
+      this._preTailorSnapshot = null;
+      this.populateEditor();
+      this.runATSAnalysis();
+      this.renderResumePreview();
+      this.resetCanvasScroll();
+      this.showToast('Undid the last tailoring changes.', 'info');
+      return;
+    }
     const original = (this.isCustomResume && this.originalResumeSnapshot)
       ? this.originalResumeSnapshot
       : (SAMPLE_PROFILES[this.currentProfileId] || SAMPLE_PROFILES.vishal_aradhya);
@@ -1216,13 +1278,11 @@ class ResuCraftApp {
   }
 
   async polishTailoredTargetsWithAI(targets, jdText = '') {
-    if (!Array.isArray(targets) || targets.length === 0) return;
+    if (!this.isAiEnabled() || !Array.isArray(targets) || targets.length === 0) return;
     const seq = (this._tailorSeq = (this._tailorSeq || 0) + 1);
     try {
-      const apiKey = (typeof localStorage !== 'undefined' ? localStorage.getItem('resucraft_gemini_key') : '') || '';
       const payload = {
         mode: 'tailor',
-        apiKey: apiKey || undefined,
         jdText: jdText || this.jdText || '',
         keywords: Array.from(new Set(targets.flatMap(t => t.keywords || []))).slice(0, 4),
         bullets: targets.map(t => ({
@@ -1233,16 +1293,8 @@ class ResuCraftApp {
           text: t.origBullet
         }))
       };
-      const headers = { 'Content-Type': 'application/json' };
-      if (apiKey) headers['x-gemini-key'] = apiKey;
-
-      let res = await fetch('/api/parse-resume', { method: 'POST', headers, body: JSON.stringify(payload) });
-      if (res.status === 404) {
-        res = await fetch('/.netlify/functions/parse-resume', { method: 'POST', headers, body: JSON.stringify(payload) });
-      }
-      if (!res || !res.ok) return;
-      const json = await res.json();
-      const tailoredList = json && json.data && Array.isArray(json.data.tailoredBullets) ? json.data.tailoredBullets : [];
+      const data = await window.resumeParser.postAI(payload, 45000);
+      const tailoredList = data && Array.isArray(data.tailoredBullets) ? data.tailoredBullets : [];
       if (seq !== this._tailorSeq || tailoredList.length === 0) return;
 
       let applied = 0;
@@ -1275,7 +1327,7 @@ class ResuCraftApp {
    * Validates and applies an AI tailoring plan. Rejects any edit that drops or invents metrics,
    * touches out-of-range bullets, or adds keywords the AI judged unsupported.
    */
-  applyAITailoring(plan, missingKeywords) {
+  applyAITailoring(plan, missingKeywords, selected = null) {
     const result = { skillsAdded: [], bulletsUpdated: 0, summaryUpdated: false, gaps: [] };
     if (!plan || typeof plan !== 'object') return result;
     const data = this.resumeData;
@@ -1325,6 +1377,7 @@ class ResuCraftApp {
       const term = String((s && s.term) || '').trim();
       const low = term.toLowerCase();
       if (!term || !missingLow.has(low) || unsupported.has(low) || existingAll.has(low)) continue;
+      if (selected && !selected.has(`skill:${low}`)) continue;
       const wanted = String(s.targetCategory || '').trim();
       let cat = Object.keys(data.skills).find(c => c.toLowerCase() === wanted.toLowerCase());
       if (!cat) {
@@ -1346,6 +1399,7 @@ class ResuCraftApp {
     const perRole = {};
     for (const ed of (Array.isArray(plan.bulletEdits) ? plan.bulletEdits : []).slice(0, 6)) {
       if (result.bulletsUpdated >= 4) break;
+      if (selected && !selected.has(`bullet:${ed.expIdx}:${ed.bIdx}`)) continue;
       const exp = data.experience && data.experience[ed.expIdx];
       const orig = exp && Array.isArray(exp.bullets) ? exp.bullets[ed.bIdx] : null;
       if (typeof orig !== 'string' || typeof ed.text !== 'string') continue;
@@ -1364,7 +1418,7 @@ class ResuCraftApp {
     }
 
     // 3. Summary (keeps all original numbers, invents none)
-    if (typeof plan.summary === 'string') {
+    if (typeof plan.summary === 'string' && (!selected || selected.has('summary'))) {
       const newSum = plan.summary.replace(/\s+/g, ' ').trim();
       const origSum = String(data.summary || '');
       const resumeNums = new Set(nums(JSON.stringify(data)));
@@ -1380,11 +1434,15 @@ class ResuCraftApp {
   }
 
   async autoTailorAll() {
+    if (!this.isAiEnabled()) {
+      this.showToast('Gemini AI is off. Enable “Allow Gemini AI processing” before using AI tailoring, or edit/add skills manually.', 'info');
+      return;
+    }
     if (this._tailorInFlight) return;
     this._tailorInFlight = true;
     const btn = document.getElementById('btn-auto-tailor-all');
     const btnLabel = btn ? btn.innerHTML : '';
-    if (btn) { btn.disabled = true; btn.innerHTML = 'AI is tailoring...'; }
+    if (btn) { btn.disabled = true; btn.innerHTML = 'Preparing preview...'; }
     try {
       // Make sure the JD has been analyzed by AI so we only target real requirements
       if (!this.getCachedJDKeywords(this.jdText)) {
@@ -1398,33 +1456,20 @@ class ResuCraftApp {
       const missing = [...this.atsResult.missingKeywords];
       this._preTailorSnapshot = JSON.parse(JSON.stringify(this.resumeData));
 
-      let applied = null;
+      let plan = null;
       let lastTailorErr = null;
-      for (let attempt = 0; attempt < 2 && !applied; attempt++) {
+      for (let attempt = 0; attempt < 2 && !plan; attempt++) {
         try {
           if (attempt > 0) await new Promise(r => setTimeout(r, 1500));
-          const plan = await window.resumeParser.tailorWithAI(this.resumeData, missing, this.jdText);
-          applied = this.applyAITailoring(plan, missing);
+          plan = await window.resumeParser.tailorWithAI(this.resumeData, missing, this.jdText);
         } catch (aiErr) {
           lastTailorErr = aiErr;
-          applied = null;
+          plan = null;
         }
       }
 
-      if (applied) {
-        this.populateEditor();
-        this.runATSAnalysis();
-        this.renderResumePreview();
-        this.saveSession();
-        const changed = applied.skillsAdded.length + applied.bulletsUpdated + (applied.summaryUpdated ? 1 : 0);
-        if (changed > 0) {
-          this.showToast(`Tailored with AI: ${applied.skillsAdded.length} skill${applied.skillsAdded.length === 1 ? '' : 's'}, ${applied.bulletsUpdated} bullet${applied.bulletsUpdated === 1 ? '' : 's'}${applied.summaryUpdated ? ', summary' : ''} updated.`, 'success');
-        } else {
-          this.showToast('No truthful edits were possible — your resume has no evidence for the missing requirements.', 'info');
-        }
-        if (applied.gaps.length > 0) {
-          setTimeout(() => this.showToast(`Not added (no evidence in your resume): ${applied.gaps.slice(0, 6).join(', ')}. Add them in Edit Resume Content only if you really have them.`, 'info'), 1200);
-        }
+      if (plan) {
+        this.showAITailoringPreview(plan, missing);
         return;
       }
 
@@ -1442,10 +1487,15 @@ class ResuCraftApp {
       return;
     }
 
+    const candidates = this.atsResult.missingKeywords.slice(0, 4);
+    const unconfirmed = candidates.filter(k => window.resumeEngine.classifyKeywordEvidence(this.resumeData, k).status !== 'evidenced');
+    if (unconfirmed.length && !window.confirm(`Confirm truthfully: do you actually have experience with ${unconfirmed.map(k => k.term).join(', ')}? Only add skills you can defend in an interview.`)) {
+      this.showToast('No skills added. Add only skills you genuinely have.', 'info');
+      return;
+    }
     let addedCount = 0;
-    // Cap at top 4 high-value concrete skills
-    this.atsResult.missingKeywords.slice(0, 4).forEach(k => {
-      this.addKeywordToSkills(k.term, false);
+    candidates.forEach(k => {
+      this.addKeywordToSkills(k.term, false, true);
       addedCount++;
     });
 
@@ -1466,6 +1516,12 @@ class ResuCraftApp {
 
   weaveKeywordIntoExperience(keyword) {
     if (!keyword) return;
+    const evidence = window.resumeEngine.classifyKeywordEvidence(this.resumeData, keyword);
+    if (evidence.status !== 'evidenced' && !window.confirm(`Do you actually have experience with ${keyword}? ${evidence.reason} Only weave it into a bullet if the underlying work is true.`)) {
+      this.showToast('Not added. Only claim experience you can defend.', 'info');
+      return;
+    }
+    this._preTailorSnapshot = JSON.parse(JSON.stringify(this.resumeData));
     if (!this.resumeData.experience || this.resumeData.experience.length === 0) return;
 
     const woven = window.resumeEngine ? window.resumeEngine.weaveKeywordIntoExperience(this.resumeData, keyword) : false;
@@ -1484,8 +1540,16 @@ class ResuCraftApp {
     this.showToast(`Integrated "${keyword}" cleanly into experience!`);
   }
 
-  addKeywordToSkills(keyword, triggerUpdate = true) {
+  addKeywordToSkills(keyword, triggerUpdate = true, confirmed = false) {
     if (!keyword) return;
+    if (triggerUpdate && !confirmed) {
+      const evidence = window.resumeEngine.classifyKeywordEvidence(this.resumeData, keyword);
+      if (evidence.status !== 'evidenced' && !window.confirm(`Do you actually have experience with ${keyword}? ${evidence.reason} Only add it if you can defend it in an interview.`)) {
+        this.showToast('Skill not added. Only claim skills you genuinely have.', 'info');
+        return;
+      }
+      this._preTailorSnapshot = JSON.parse(JSON.stringify(this.resumeData));
+    }
     const cleanKw = keyword.trim();
     if (!cleanKw) return;
 
@@ -1515,7 +1579,7 @@ class ResuCraftApp {
     }
 
     // Check if duplicate or already present in any category
-    const exists = Object.values(this.resumeData.skills).some(list => 
+    const exists = Object.values(this.resumeData.skills).some(list =>
       Array.isArray(list) && list.some(s => s.toLowerCase() === formattedTerm.toLowerCase())
     );
 
@@ -1606,19 +1670,19 @@ class ResuCraftApp {
     resultsContainer.innerHTML = `
       <div class="tailor-results-header">
         <h4>AI-Optimized Google XYZ Variations wrt Target JD:</h4>
-        <span class="target-kw-badge">Targeting: <strong>${targetKeywords.join(', ')}</strong></span>
+        <span class="target-kw-badge">Targeting: <strong>${this.escapeHtml(targetKeywords.join(', '))}</strong></span>
       </div>
       <div class="variations-grid">
         ${variations.map(v => `
           <div class="variation-card">
             <div class="var-header">
-              <span class="var-label">${v.label}</span>
-              <span class="var-boost">${v.metricBoost}</span>
+              <span class="var-label">${this.escapeHtml(v.label)}</span>
+              <span class="var-boost">${this.escapeHtml(v.metricBoost)}</span>
             </div>
-            <p class="var-text" id="text-${v.id}">${v.text}</p>
+            <p class="var-text" id="text-${this.escapeHtml(v.id)}">${this.escapeHtml(v.text)}</p>
             <div class="var-footer">
-              <span class="var-keywords">Keywords included: ${v.addedKeywords.join(', ')}</span>
-              <button class="btn btn-secondary btn-sm btn-accept-bullet" data-var="${v.id}">
+              <span class="var-keywords">Keywords included: ${this.escapeHtml((v.addedKeywords || []).join(', '))}</span>
+              <button class="btn btn-secondary btn-sm btn-accept-bullet" data-var="${this.escapeHtml(v.id)}">
                 Accept & Replace in Resume
               </button>
             </div>
@@ -1656,6 +1720,8 @@ class ResuCraftApp {
     if (this.resumeData.experience[expIdx] && this.resumeData.experience[expIdx].bullets) {
       this.resumeData.experience[expIdx].bullets[bIdx] = previousText;
       this.lastReplacedBullet = null;
+    try { this.aiConsent = localStorage.getItem('resucraft_ai_consent') === 'true'; } catch (e) { this.aiConsent = false; }
+    if (window.resumeParser && typeof window.resumeParser.migrateLegacyGeminiKey === 'function') window.resumeParser.migrateLegacyGeminiKey();
       this.populateEditor();
       this.runATSAnalysis();
       this.renderResumePreview();
@@ -1665,7 +1731,7 @@ class ResuCraftApp {
   }
 
   generateSmartSummary() {
-    const topKeywords = this.atsResult && this.atsResult.missingKeywords && this.atsResult.missingKeywords.length > 0 ? 
+    const topKeywords = this.atsResult && this.atsResult.missingKeywords && this.atsResult.missingKeywords.length > 0 ?
       this.atsResult.missingKeywords : (this.atsResult && this.atsResult.foundKeywords ? this.atsResult.foundKeywords : []);
 
     const summaries = window.resumeEngine.generateTailoredSummaries(
@@ -1946,11 +2012,12 @@ class ResuCraftApp {
     const saveKeyBtn = document.getElementById('btn-save-gemini-key');
 
     if (userKeyInput) {
-      const storedKey = localStorage.getItem('resucraft_gemini_key') || '';
+      const storedKey = window.resumeParser && typeof window.resumeParser.getStoredGeminiKey === 'function' ? window.resumeParser.getStoredGeminiKey() : '';
       userKeyInput.value = storedKey;
     }
 
     const runAiDeepParse = async (customKey = '') => {
+      this.setAiEnabled(true); // Clicking an explicit AI action is the opt-in.
       const textToParse = lastExtractedRawText || this._lastExtractedRawText || (pasteTextarea ? pasteTextarea.value.trim() : '');
       const hasVisualFile = Boolean(this._lastUploadedFile && this._lastUploadedFile.name && /\.(?:pdf|png|jpe?g|webp)$/i.test(this._lastUploadedFile.name));
       if ((!textToParse || textToParse.length < 20) && !hasVisualFile) {
@@ -2072,7 +2139,7 @@ class ResuCraftApp {
       saveKeyBtn.addEventListener('click', () => {
         const key = userKeyInput.value.trim();
         if (key) {
-          localStorage.setItem('resucraft_gemini_key', key);
+          if (window.resumeParser && typeof window.resumeParser.setStoredGeminiKey === 'function') window.resumeParser.setStoredGeminiKey(key);
           runAiDeepParse(key);
         }
       });
@@ -2099,7 +2166,7 @@ class ResuCraftApp {
       this._lastUploadedFile = file;
       const isImageResume = /\.(?:png|jpe?g|webp)$/i.test(file.name || '');
       if (submitBtn) submitBtn.disabled = true;
-      const readingMsg = `AI is reading <strong>${this.escapeHtml(file.name)}</strong> (layout, sections, every bullet)...`;
+      const readingMsg = this.isAiEnabled() ? `AI is reading <strong>${this.escapeHtml(file.name)}</strong> (layout, sections, every bullet)...` : `Reading <strong>${this.escapeHtml(file.name)}</strong> locally...`;
       if (fileStatus) fileStatus.innerHTML = readingMsg;
       if (scannerDropStatus) scannerDropStatus.innerHTML = readingMsg;
       try {
@@ -2111,9 +2178,12 @@ class ResuCraftApp {
         this._lastExtractedRawText = text;
         const localFallback = text && text.trim().length >= 20 ? window.resumeParser.parseText(text) : null;
         const engineCardAi = document.getElementById('engine-card-ai');
-        const isAiActive = !engineCardAi || engineCardAi.classList.contains('active');
+        const isAiActive = this.isAiEnabled() && engineCardAi && engineCardAi.classList.contains('active');
 
-        if (isAiActive || isImageResume || !localFallback) {
+        if (isImageResume && !this.isAiEnabled()) {
+          throw new Error('Image resumes need Gemini AI visual parsing. Select AI Deep Parse to opt in, or upload a text-based PDF/DOCX for local parsing.');
+        }
+        if (isAiActive || (isImageResume && this.isAiEnabled()) || (!localFallback && this.isAiEnabled())) {
           let images = [];
           try {
             if (typeof window.resumeParser.extractVisualParts === 'function') {
@@ -2145,12 +2215,12 @@ class ResuCraftApp {
           }
         }
 
-        const successMsg = `Extracted text from <strong>${this.escapeHtml(file.name)}</strong> (basic parser - AI unavailable).`;
+        const successMsg = `Extracted text from <strong>${this.escapeHtml(file.name)}</strong> with the local parser.`;
         if (fileStatus) fileStatus.innerHTML = successMsg;
         if (scannerDropStatus) scannerDropStatus.innerHTML = successMsg;
         const badge = document.getElementById('preview-status-badge');
         if (badge) {
-          badge.innerHTML = 'Basic Scan (AI unavailable)';
+          badge.innerHTML = 'Parsed Locally';
           badge.style.color = '#e5e5e5';
         }
         showParsedPreview(localFallback, false);
@@ -2211,14 +2281,14 @@ class ResuCraftApp {
           const parsed = window.resumeParser.parseText(text);
           const badge = document.getElementById('preview-status-badge');
           if (badge) {
-            badge.innerHTML = 'Waiting for AI verification...';
+            badge.innerHTML = this.isAiEnabled() ? 'Waiting for AI verification...' : 'Parsed Locally';
             badge.style.color = '#e5e5e5';
           }
           if (aiStatus) aiStatus.style.display = 'none';
           if (aiKeyBox) aiKeyBox.style.display = 'none';
           showParsedPreview(parsed);
           const engineCardAi = document.getElementById('engine-card-ai');
-          const isAiActive = !engineCardAi || engineCardAi.classList.contains('active');
+          const isAiActive = this.isAiEnabled() && engineCardAi && engineCardAi.classList.contains('active');
           if (isAiActive) {
             modalPasteTimer = setTimeout(() => runAiDeepParse(), 700);
           }
@@ -2280,7 +2350,7 @@ class ResuCraftApp {
     container.innerHTML = this.resumeData.experience.map((exp, expIdx) => `
       <div class="editor-card" data-exp-index="${expIdx}">
         <div class="editor-card-header">
-          <strong>${exp.title || 'Untitled Role'} @ ${exp.company || 'Company'}</strong>
+          <strong>${this.escapeHtml(exp.title || 'Untitled Role')} @ ${this.escapeHtml(exp.company || 'Company')}</strong>
           <button class="btn-micro btn-danger btn-delete-exp" data-index="${expIdx}">✕ Remove</button>
         </div>
         <div class="editor-card-grid">
@@ -2432,7 +2502,7 @@ class ResuCraftApp {
     container.innerHTML = this.resumeData.projects.map((proj, pIdx) => `
       <div class="editor-card" data-proj-index="${pIdx}">
         <div class="editor-card-header">
-          <strong>${proj.name || 'Project Name'}</strong>
+          <strong>${this.escapeHtml(proj.name || 'Project Name')}</strong>
           <button class="btn-micro btn-danger btn-delete-proj" data-index="${pIdx}">✕ Remove</button>
         </div>
         <div class="editor-card-grid">
@@ -2644,7 +2714,7 @@ class ResuCraftApp {
   copyAtsPlaintext() {
     let plain = `${this.resumeData.name}\n${this.resumeData.targetTitle}\n`;
     plain += `Contact: ${[this.resumeData.email, this.resumeData.phone, this.resumeData.location, this.resumeData.linkedin].filter(Boolean).join(' | ')}\n\n`;
-    
+
     if (this.resumeData.summary) {
       plain += `PROFESSIONAL SUMMARY\n${this.resumeData.summary}\n\n`;
     }
@@ -2719,12 +2789,19 @@ class ResuCraftApp {
   importJson(e) {
     const file = e.target.files[0];
     if (!file) return;
+    if (file.size > 2_000_000) {
+      this.showToast('Resume JSON is too large (maximum 2 MB).', 'error');
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const parsed = JSON.parse(event.target.result);
-        if (parsed.name && (parsed.experience || parsed.skills)) {
+        const rawParsed = JSON.parse(event.target.result);
+        const parsed = window.resumeParser && typeof window.resumeParser.normalizeGeminiOutput === 'function'
+          ? window.resumeParser.normalizeGeminiOutput(rawParsed)
+          : rawParsed;
+        if (parsed && typeof parsed.name === 'string' && parsed.name && (Array.isArray(parsed.experience) || parsed.skills)) {
           this.resumeData = parsed;
           this.populateEditor();
           this.runATSAnalysis();
@@ -2935,12 +3012,13 @@ class ResuCraftApp {
     }
 
     const toast = document.createElement('div');
-    toast.className = `toast toast-${type}`;
+    const safeType = ['success', 'info', 'error', 'warning'].includes(type) ? type : 'info';
+    toast.className = `toast toast-${safeType}`;
     toast.innerHTML = `
-      <span>${message}</span>
+      <span>${this.escapeHtml(message)}</span>
       ${canUndo && this.lastReplacedBullet ? `<button id="toast-undo-btn" class="btn-micro" style="margin-left: 8px; font-weight: 700; color: #38bdf8; border-color: rgba(56,189,248,0.4);">↺ Undo</button>` : ''}
     `;
-    
+
     container.appendChild(toast);
 
     const undoBtn = toast.querySelector('#toast-undo-btn');
@@ -3184,7 +3262,7 @@ class ResuCraftApp {
 
     const closeWelcome = () => {
       if (welcomeModal) welcomeModal.style.display = 'none';
-      try { localStorage.setItem('resucraft_onboarded_v1', 'true'); } catch(e) {}
+      try { localStorage.setItem('resucraft_onboarded_v1', 'true'); } catch (e) { }
     };
 
     if (btnUpload) {
@@ -3222,9 +3300,336 @@ class ResuCraftApp {
     // Option A: 2-Box Scanner is self-explanatory, no popup modal needed on first visit
   }
 
+
+  initAccessibility() {
+    document.querySelectorAll('.modal-backdrop').forEach(modal => {
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      const title = modal.querySelector('h2, h3');
+      if (title) modal.setAttribute('aria-label', title.textContent.trim());
+    });
+    document.addEventListener('keydown', (e) => {
+      const visible = Array.from(document.querySelectorAll('.modal-backdrop')).filter(m => m.style.display !== 'none' && m.offsetParent !== null);
+      const modal = visible[visible.length - 1];
+      if (!modal) return;
+      if (e.key === 'Escape') {
+        modal.style.display = 'none';
+        if (this._lastFocusedElement) this._lastFocusedElement.focus();
+      }
+      if (e.key === 'Tab') {
+        const focusable = Array.from(modal.querySelectorAll('button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])')).filter(el => !el.disabled && el.offsetParent !== null);
+        if (!focusable.length) return;
+        const first = focusable[0], last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
+    document.querySelectorAll('.accordion-header').forEach(header => {
+      header.setAttribute('role', 'button');
+      header.setAttribute('tabindex', '0');
+      const target = document.getElementById(header.getAttribute('data-target'));
+      const sync = () => header.setAttribute('aria-expanded', target && target.classList.contains('open') ? 'true' : 'false');
+      sync();
+      header.addEventListener('click', () => setTimeout(sync, 0));
+      header.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); header.click(); }
+      });
+    });
+    document.querySelectorAll('.nav-tab, .modal-tab-btn').forEach(tab => {
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', tab.classList.contains('active') ? 'true' : 'false');
+      tab.addEventListener('click', () => {
+        tab.parentElement.querySelectorAll('[role="tab"]').forEach(t => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+      });
+    });
+    document.querySelectorAll('.engine-radio-card').forEach(card => {
+      card.setAttribute('role', 'radio');
+      card.setAttribute('tabindex', '0');
+      const sync = () => document.querySelectorAll('.engine-radio-card').forEach(c => c.setAttribute('aria-checked', c.classList.contains('active') ? 'true' : 'false'));
+      sync();
+      card.addEventListener('click', () => setTimeout(sync, 0));
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); }
+      });
+    });
+  }
+
+  openModal(modal) {
+    if (!modal) return;
+    this._lastFocusedElement = document.activeElement;
+    modal.style.display = 'flex';
+    const first = modal.querySelector('button, input, textarea, select, a[href]');
+    if (first) first.focus();
+  }
+
+  bindTools() {
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    bind('btn-open-cover-letter', () => this.openCoverLetter());
+    bind('btn-open-versions', () => this.openVersions());
+    bind('btn-open-tracker', () => this.openTracker());
+    bind('btn-open-interview', () => this.openInterviewPrep());
+    bind('btn-export-docx', () => this.exportDocx());
+    bind('btn-close-tools-modal', () => { document.getElementById('modal-tools').style.display = 'none'; });
+    bind('btn-close-ai-diff', () => { document.getElementById('modal-ai-diff').style.display = 'none'; });
+    bind('btn-cancel-ai-diff', () => { document.getElementById('modal-ai-diff').style.display = 'none'; });
+    bind('btn-apply-ai-diff', () => this.applySelectedAITailoring());
+  }
+
+  openTools(title, subtitle, html) {
+    document.getElementById('tools-modal-title').textContent = title;
+    document.getElementById('tools-modal-subtitle').textContent = subtitle || '';
+    document.getElementById('tools-modal-body').innerHTML = html;
+    this.openModal(document.getElementById('modal-tools'));
+  }
+
+  downloadText(filename, text, type = 'text/plain') {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  openCoverLetter() {
+    const letter = window.resumeEngine.generateCoverLetter(this.resumeData, this.jdText, this.atsResult);
+    this.openTools('Cover Letter', 'Generated locally from your resume and job description. Edit before sending.', `
+      <textarea id="cover-letter-text" class="form-textarea" rows="18" style="width:100%;">${this.escapeHtml(letter)}</textarea>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-copy-cover-letter">Copy Cover Letter</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-download-cover-letter">Download .txt</button>
+      </div>`);
+    document.getElementById('btn-copy-cover-letter').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(document.getElementById('cover-letter-text').value);
+      this.showToast('Cover letter copied.', 'success');
+    });
+    document.getElementById('btn-download-cover-letter').addEventListener('click', () => {
+      this.downloadText('cover-letter.txt', document.getElementById('cover-letter-text').value);
+    });
+  }
+
+  readLocalList(key) {
+    try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; } catch (e) { return []; }
+  }
+
+  writeLocalList(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { this.showToast('Local storage is full or unavailable.', 'error'); }
+  }
+
+  openVersions() {
+    const versions = this.readLocalList('resucraft_versions');
+    const rows = versions.length ? versions.map(v => `
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #E2E8F0;">
+        <div><strong>${this.escapeHtml(v.name)}</strong><div style="font-size:12px;color:var(--text-muted);">${this.escapeHtml(new Date(v.createdAt).toLocaleString())}</div></div>
+        <div style="display:flex;gap:6px;"><button type="button" class="btn btn-secondary btn-sm" data-load-version="${this.escapeHtml(v.id)}">Load</button><button type="button" class="btn btn-secondary btn-sm" data-delete-version="${this.escapeHtml(v.id)}">Delete</button></div>
+      </div>`).join('') : '<p>No saved versions yet.</p>';
+    this.openTools('Saved Resume Versions', 'Stored only in this browser. Erase Local Data removes them.', `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;"><input id="version-name" class="form-input" style="flex:1;min-width:220px;" placeholder="Version name, e.g. Data Analyst — Fintech"><button type="button" class="btn btn-primary btn-sm" id="btn-save-version">Save Current Version</button></div>
+      <div style="margin-top:14px;">${rows}</div>`);
+    document.getElementById('btn-save-version').addEventListener('click', () => {
+      const name = document.getElementById('version-name').value.trim() || `${this.resumeData.name || 'Resume'} — ${new Date().toLocaleDateString()}`;
+      const list = this.readLocalList('resucraft_versions');
+      list.unshift({ id: String(Date.now()), name, createdAt: new Date().toISOString(), jdText: this.jdText || '', resumeData: JSON.parse(JSON.stringify(this.resumeData)) });
+      this.writeLocalList('resucraft_versions', list.slice(0, 30));
+      this.openVersions();
+      this.showToast('Resume version saved locally.', 'success');
+    });
+    document.querySelectorAll('[data-load-version]').forEach(btn => btn.addEventListener('click', () => {
+      const version = this.readLocalList('resucraft_versions').find(v => v.id === btn.getAttribute('data-load-version'));
+      if (!version) return;
+      this._preTailorSnapshot = JSON.parse(JSON.stringify(this.resumeData));
+      this.resumeData = JSON.parse(JSON.stringify(version.resumeData));
+      this.jdText = version.jdText || this.jdText;
+      const jd = document.getElementById('jd-input-text'); if (jd) jd.value = this.jdText;
+      this.populateEditor(); this.runATSAnalysis(); this.renderResumePreview();
+      document.getElementById('modal-tools').style.display = 'none';
+      this.showToast(`Loaded version: ${version.name}`, 'success');
+    }));
+    document.querySelectorAll('[data-delete-version]').forEach(btn => btn.addEventListener('click', () => {
+      this.writeLocalList('resucraft_versions', this.readLocalList('resucraft_versions').filter(v => v.id !== btn.getAttribute('data-delete-version')));
+      this.openVersions();
+    }));
+  }
+
+  openTracker() {
+    const inferred = window.resumeEngine.extractRoleAndCompany(this.jdText);
+    const apps = this.readLocalList('resucraft_applications');
+    const rows = apps.length ? apps.map(app => `
+      <div style="display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid #E2E8F0;">
+        <div><strong>${this.escapeHtml(app.role)}</strong><div style="font-size:12px;color:var(--text-muted);">${this.escapeHtml(app.company)} · ${this.escapeHtml(app.date || '')}</div></div>
+        <select class="form-select" data-app-status="${this.escapeHtml(app.id)}">${['Saved','Applied','Interview','Offer','Rejected'].map(status => `<option ${status === app.status ? 'selected' : ''}>${status}</option>`).join('')}</select>
+        <button type="button" class="btn btn-secondary btn-sm" data-delete-app="${this.escapeHtml(app.id)}">Delete</button>
+      </div>`).join('') : '<p>No applications tracked yet.</p>';
+    this.openTools('Application Tracker', 'Stored only in this browser.', `
+      <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;">
+        <input id="tracker-role" class="form-input" placeholder="Role" value="${this.escapeHtml(inferred.role === 'the advertised role' ? '' : inferred.role)}">
+        <input id="tracker-company" class="form-input" placeholder="Company" value="${this.escapeHtml(inferred.company === 'your organisation' ? '' : inferred.company)}">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-add-application">Add</button>
+      </div><div style="margin-top:14px;">${rows}</div>`);
+    document.getElementById('btn-add-application').addEventListener('click', () => {
+      const role = document.getElementById('tracker-role').value.trim();
+      const company = document.getElementById('tracker-company').value.trim();
+      if (!role || !company) { this.showToast('Enter role and company.', 'error'); return; }
+      const list = this.readLocalList('resucraft_applications');
+      list.unshift({ id: String(Date.now()), role, company, status: 'Saved', date: new Date().toISOString().slice(0, 10) });
+      this.writeLocalList('resucraft_applications', list.slice(0, 200));
+      this.openTracker();
+    });
+    document.querySelectorAll('[data-app-status]').forEach(select => select.addEventListener('change', () => {
+      const list = this.readLocalList('resucraft_applications');
+      const app = list.find(a => a.id === select.getAttribute('data-app-status'));
+      if (app) app.status = select.value;
+      this.writeLocalList('resucraft_applications', list);
+    }));
+    document.querySelectorAll('[data-delete-app]').forEach(btn => btn.addEventListener('click', () => {
+      this.writeLocalList('resucraft_applications', this.readLocalList('resucraft_applications').filter(a => a.id !== btn.getAttribute('data-delete-app')));
+      this.openTracker();
+    }));
+  }
+
+  openInterviewPrep() {
+    const questions = window.resumeEngine.generateInterviewQuestions(this.resumeData, this.jdText, this.atsResult);
+    this.openTools('Interview Preparation', 'Generated locally from your matched skills, gaps and experience.', `
+      <ol style="padding-left:22px;line-height:1.7;">${questions.map(q => `<li>${this.escapeHtml(q)}</li>`).join('')}</ol>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-copy-interview" style="margin-top:14px;">Copy Questions</button>`);
+    document.getElementById('btn-copy-interview').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(questions.map((q, i) => `${i + 1}. ${q}`).join('\n'));
+      this.showToast('Interview questions copied.', 'success');
+    });
+  }
+
+  showAITailoringPreview(plan, missing) {
+    this._pendingAIPlan = plan;
+    this._pendingAIMissing = missing;
+    const items = [];
+    (plan.skillsToAdd || []).forEach(skill => {
+      const term = String(skill.term || '').trim();
+      if (term) items.push({ id: `skill:${term.toLowerCase()}`, title: `Add skill: ${term}`, body: skill.targetCategory ? `Category: ${skill.targetCategory}` : '' });
+    });
+    (plan.bulletEdits || []).forEach(edit => {
+      const exp = (this.resumeData.experience || [])[edit.expIdx] || {};
+      const original = (exp.bullets || [])[edit.bIdx] || '';
+      items.push({ id: `bullet:${edit.expIdx}:${edit.bIdx}`, title: `Rewrite bullet — ${exp.title || 'Experience'}${exp.company ? ` at ${exp.company}` : ''}`, body: `Before: ${original}\nAfter: ${edit.text || ''}` });
+    });
+    if (plan.summary) items.push({ id: 'summary', title: 'Replace professional summary', body: `Before: ${this.resumeData.summary || ''}\nAfter: ${plan.summary}` });
+    const gaps = Array.from(new Set([...(plan.gaps || []), ...((plan.decisions || []).filter(d => d.status === 'unsupported').map(d => d.term))].filter(Boolean)));
+    const body = document.getElementById('ai-diff-body');
+    body.innerHTML = `
+      ${items.length ? items.map(item => `
+        <label style="display:block;padding:12px;border:1px solid #E2E8F0;border-radius:10px;margin-bottom:10px;cursor:pointer;">
+          <span style="display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" class="ai-diff-choice" value="${this.escapeHtml(item.id)}" checked><strong>${this.escapeHtml(item.title)}</strong></span>
+          ${item.body ? `<span style="display:block;white-space:pre-wrap;margin:8px 0 0 24px;font-size:13px;line-height:1.5;color:var(--text-muted);">${this.escapeHtml(item.body)}</span>` : ''}
+        </label>`).join('') : '<p>No truthful AI edits were proposed.</p>'}
+      ${gaps.length ? `<div style="padding:12px;border-radius:10px;background:#FFFBEB;color:#92400E;"><strong>Not added — no evidence:</strong> ${this.escapeHtml(gaps.join(', '))}. Add these only if you genuinely have them.</div>` : ''}
+      <p style="font-size:12px;color:var(--text-muted);margin-top:12px;">Final validation still blocks invented metrics and unsupported named tools.</p>`;
+    this.openModal(document.getElementById('modal-ai-diff'));
+  }
+
+  applySelectedAITailoring() {
+    if (!this._pendingAIPlan) return;
+    const selected = new Set(Array.from(document.querySelectorAll('.ai-diff-choice:checked')).map(input => input.value));
+    this._preTailorSnapshot = JSON.parse(JSON.stringify(this.resumeData));
+    const applied = this.applyAITailoring(this._pendingAIPlan, this._pendingAIMissing || [], selected);
+    this._pendingAIPlan = null;
+    document.getElementById('modal-ai-diff').style.display = 'none';
+    this.populateEditor(); this.runATSAnalysis(); this.renderResumePreview();
+    const changed = applied.skillsAdded.length + applied.bulletsUpdated + (applied.summaryUpdated ? 1 : 0);
+    this.showToast(changed ? `Applied ${changed} selected change${changed === 1 ? '' : 's'}. Use Undo Changes to revert.` : 'No selected changes passed truthfulness validation.', changed ? 'success' : 'info');
+  }
+
+  exportDocx() {
+    const data = this.resumeData || {};
+    const paragraphs = [];
+    const add = (text, style = '') => { if (String(text || '').trim()) paragraphs.push({ text: String(text).trim(), style }); };
+    add(data.name || 'Resume', 'Title');
+    add(data.targetTitle, 'Heading1');
+    add([data.email, data.phone, data.location, data.linkedin, data.github, data.portfolio].filter(Boolean).join(' | '));
+    if (data.summary) { add('Summary', 'Heading1'); add(data.summary); }
+    if (data.skills) {
+      add('Skills', 'Heading1');
+      if (Array.isArray(data.skills)) add(data.skills.join(', '));
+      else Object.entries(data.skills).forEach(([category, list]) => add(`${category}: ${(list || []).join(', ')}`));
+    }
+    if ((data.experience || []).length) {
+      add('Experience', 'Heading1');
+      data.experience.forEach(exp => {
+        add(`${exp.title || ''}${exp.company ? ` — ${exp.company}` : ''}${exp.period ? ` (${exp.period})` : ''}`, 'Heading2');
+        (exp.bullets || []).forEach(bullet => add(`• ${bullet}`));
+      });
+    }
+    if ((data.projects || []).length) {
+      add('Projects', 'Heading1');
+      data.projects.forEach(project => {
+        add(project.name, 'Heading2');
+        if (project.tech) add(project.tech);
+        (project.bullets || []).forEach(bullet => add(`• ${bullet}`));
+      });
+    }
+    if ((data.education || []).length) {
+      add('Education', 'Heading1');
+      data.education.forEach(edu => add([edu.degree, edu.institution, edu.location, edu.year].filter(Boolean).join(' — ')));
+    }
+    if ((data.certifications || []).length) {
+      add('Certifications', 'Heading1');
+      data.certifications.forEach(cert => add(`• ${typeof cert === 'object' ? [cert.name, cert.issuer, cert.year].filter(Boolean).join(' — ') : cert}`));
+    }
+    const xmlEscape = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs.map(p => `<w:p>${p.style ? `<w:pPr><w:pStyle w:val="${p.style}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${xmlEscape(p.text)}</w:t></w:r></w:p>`).join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr></w:body></w:document>`;
+    const files = {
+      '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+      '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+      'word/document.xml': documentXml
+    };
+    const blob = this.createStoredZipBlob(files, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${String(data.name || 'Resume').replace(/[^A-Za-z0-9]+/g, '_')}_Resume.docx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.showToast('DOCX downloaded.', 'success');
+  }
+
+  createStoredZipBlob(files, type) {
+    const encoder = new TextEncoder();
+    const chunks = [], central = [];
+    let offset = 0;
+    const crcTable = this._crcTable || (this._crcTable = Array.from({ length: 256 }, (_, n) => {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      return c >>> 0;
+    }));
+    const crc32 = (bytes) => {
+      let crc = 0xFFFFFFFF;
+      for (const byte of bytes) crc = crcTable[(crc ^ byte) & 0xFF] ^ (crc >>> 8);
+      return (crc ^ 0xFFFFFFFF) >>> 0;
+    };
+    Object.entries(files).forEach(([name, content]) => {
+      const nameBytes = encoder.encode(name);
+      const data = encoder.encode(content);
+      const crc = crc32(data);
+      const local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(8, 0, true);
+      local.setUint32(14, crc, true); local.setUint32(18, data.length, true); local.setUint32(22, data.length, true);
+      local.setUint16(26, nameBytes.length, true);
+      chunks.push(new Uint8Array(local.buffer), nameBytes, data);
+      const centralHeader = new DataView(new ArrayBuffer(46));
+      centralHeader.setUint32(0, 0x02014b50, true); centralHeader.setUint16(4, 20, true); centralHeader.setUint16(6, 20, true);
+      centralHeader.setUint32(16, crc, true); centralHeader.setUint32(20, data.length, true); centralHeader.setUint32(24, data.length, true);
+      centralHeader.setUint16(28, nameBytes.length, true); centralHeader.setUint32(42, offset, true);
+      central.push(new Uint8Array(centralHeader.buffer), nameBytes);
+      offset += 30 + nameBytes.length + data.length;
+    });
+    const centralSize = central.reduce((sum, chunk) => sum + chunk.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, Object.keys(files).length, true); end.setUint16(10, Object.keys(files).length, true);
+    end.setUint32(12, centralSize, true); end.setUint32(16, offset, true);
+    return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type });
+  }
+
   escapeHtml(str) {
-    if (!str) return '';
-    return str
+    if (str === null || str === undefined) return '';
+    if (typeof str === 'object') str = [str.name, str.issuer, str.year].filter(Boolean).join(' — ');
+    return String(str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')

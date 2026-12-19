@@ -23,3 +23,7 @@ npm-debug.log*
 # Python
 __pycache__/
 *.py[cod]
+public/
+*.zip
+*Astrology*.pdf
+*_raw_text.txt

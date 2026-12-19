@@ -1294,6 +1294,73 @@ class ResumeEngine {
     return false;
   }
 
+
+  classifyKeywordEvidence(resumeData, keyword) {
+    const term = String((keyword && keyword.term) || keyword || '').trim();
+    if (!term) return { status: 'gap', label: 'Gap', reason: 'No keyword supplied.' };
+    const flat = this.flattenResumeText(resumeData || {}).toLowerCase();
+    const low = term.toLowerCase();
+    const entry = this.ontology.find(e => e.canonical.toLowerCase() === low || (e.aliases || []).includes(low));
+    const probes = entry ? [entry.canonical, ...(entry.aliases || [])] : [term, ...((keyword && keyword.aliases) || [])];
+    const present = probes.some(probe => {
+      const esc = String(probe).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(^|[^a-zA-Z0-9])${esc}([^a-zA-Z0-9]|$)`, 'i').test(flat);
+    });
+    if (present) return { status: 'evidenced', label: 'Evidenced', reason: 'This skill or a direct synonym already appears in your resume.' };
+    if (entry) {
+      const related = this.ontology.filter(e => e !== entry && e.category === entry.category)
+        .filter(e => flat.includes(e.canonical.toLowerCase()) || (e.aliases || []).some(a => flat.includes(String(a).toLowerCase())));
+      if (related.length) return { status: 'adjacent', label: 'Adjacent experience', reason: `Related experience found: ${related.slice(0, 3).map(e => e.canonical).join(', ')}. Confirm before claiming ${term}.` };
+    }
+    return { status: 'gap', label: 'Gap — confirm first', reason: `No clear evidence for ${term} was found in your resume.` };
+  }
+
+  extractRoleAndCompany(jdText) {
+    const text = String(jdText || '');
+    const role = (text.match(/(?:job title|role|position)\s*[:\-]\s*([^\n]{3,80})/i) || [])[1]
+      || (text.match(/\b(?:hiring|seeking|looking for)\s+(?:an?\s+)?([A-Z][A-Za-z/&\- ]{2,60}?)(?:\s+to\b|\s+at\b|\n)/) || [])[1]
+      || 'the advertised role';
+    const company = (text.match(/(?:company|organisation|organization)\s*[:\-]\s*([^\n]{2,80})/i) || [])[1]
+      || (text.match(/\bat\s+([A-Z][A-Za-z0-9&.\- ]{2,50}?)(?:,|\.|\n)/) || [])[1]
+      || 'your organisation';
+    return { role: role.trim(), company: company.trim() };
+  }
+
+  generateCoverLetter(resumeData, jdText, atsResult) {
+    const data = resumeData || {};
+    const { role, company } = this.extractRoleAndCompany(jdText);
+    const matched = ((atsResult && atsResult.foundKeywords) || []).slice(0, 5).map(k => k.term || k).filter(Boolean);
+    const skills = matched.length ? matched : Object.values(data.skills || {}).flat().slice(0, 5);
+    const latest = (data.experience || [])[0] || {};
+    const bullet = (latest.bullets || []).find(b => /\d/.test(b)) || (latest.bullets || [])[0] || '';
+    const name = data.name || 'Candidate';
+    return [
+      `Dear Hiring Team,`,
+      ``,
+      `I am excited to apply for ${role} at ${company}. My background${data.targetTitle ? ` as a ${data.targetTitle}` : ''} aligns closely with the role, particularly through my experience with ${skills.join(', ') || 'the core requirements in the job description'}.`,
+      bullet ? `\nIn my recent work${latest.company ? ` at ${latest.company}` : ''}, I ${bullet.replace(/^[•\-*]\s*/, '').replace(/^I\s+/i, '').replace(/\.*$/, '')}. This experience has strengthened my ability to deliver measurable outcomes while collaborating with cross-functional stakeholders.` : '',
+      `\nI would welcome the opportunity to discuss how my experience can contribute to ${company}. Thank you for your time and consideration.`,
+      ``,
+      `Sincerely,`,
+      name,
+      [data.email, data.phone, data.location].filter(Boolean).join(' | ')
+    ].filter(Boolean).join('\n');
+  }
+
+  generateInterviewQuestions(resumeData, jdText, atsResult) {
+    const matched = ((atsResult && atsResult.foundKeywords) || []).slice(0, 5).map(k => k.term || k);
+    const missing = ((atsResult && atsResult.missingKeywords) || []).slice(0, 5).map(k => k.term || k);
+    const questions = [
+      'Tell me about yourself and why this role is the right next step.',
+      ...matched.map(term => `Walk me through a project where you used ${term}. What was the outcome and how did you measure it?`),
+      ...missing.map(term => `The role asks for ${term}. What is your current level, what adjacent experience transfers, and how would you ramp up in the first 30 days?`),
+      'Describe a difficult stakeholder or ambiguity problem you solved. What trade-offs did you make?',
+      'Which achievement on your resume are you most proud of, and what would you do differently now?',
+      'What questions do you have about the team, success metrics and first 90 days?'
+    ];
+    return Array.from(new Set(questions));
+  }
+
   formatTermCase(term) {
     if (!term) return "";
     const clean = term.trim();

@@ -5,15 +5,105 @@
  * Canva, or scanned resumes into ResuCraft's high-precision JSON schema.
  * 
  * Environment Variable: GEMINI_API_KEY (configured in Netlify Site Configuration)
- * Also supports client-supplied key via 'x-gemini-key' header or body 'apiKey' for local/self-hosted use.
+ * Also supports a client-supplied key via the 'x-gemini-key' header only.
+ * Requests are origin-checked, rate-limited and payload-limited to protect the owner's quota.
  */
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'Content-Type, x-gemini-key',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Content-Type': 'application/json'
-};
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://resucraftaai.netlify.app',
+  'https://resucraft.ai',
+  'https://www.resucraft.ai'
+];
+const MAX_BODY_BYTES = 4_000_000;
+const MAX_TEXT_CHARS = 120_000;
+const MAX_JD_CHARS = 30_000;
+const MAX_IMAGES = 5;
+const MAX_IMAGE_BASE64_CHARS = 1_500_000;
+const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const rateLimitBuckets = new Map();
+
+function configuredAllowedOrigins() {
+  const extra = String(process.env.ALLOWED_ORIGINS || '')
+    .split(',').map(v => v.trim()).filter(Boolean);
+  return new Set([...DEFAULT_ALLOWED_ORIGINS, ...extra]);
+}
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true; // Non-browser clients do not send Origin; rate limits still apply.
+  if (configuredAllowedOrigins().has(origin)) return true;
+  try {
+    const url = new URL(origin);
+    return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  } catch (e) {
+    return false;
+  }
+}
+
+function corsHeaders(event) {
+  const origin = event && event.headers ? (event.headers.origin || event.headers.Origin || '') : '';
+  const headers = {
+    'Access-Control-Allow-Headers': 'Content-Type, x-gemini-key',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Vary': 'Origin'
+  };
+  if (origin && isAllowedOrigin(origin)) headers['Access-Control-Allow-Origin'] = origin;
+  return headers;
+}
+
+function clientIp(event) {
+  const h = (event && event.headers) || {};
+  const forwarded = String(h['x-forwarded-for'] || h['X-Forwarded-For'] || '').split(',')[0].trim();
+  return h['x-nf-client-connection-ip'] || h['x-real-ip'] || forwarded || 'unknown';
+}
+
+function checkRateLimit(event) {
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  const configured = Number.parseInt(process.env.AI_RATE_LIMIT_PER_10_MIN || '30', 10);
+  const limit = Number.isFinite(configured) && configured > 0 ? Math.min(configured, 300) : 30;
+  const key = clientIp(event);
+  const recent = (rateLimitBuckets.get(key) || []).filter(ts => now - ts < windowMs);
+  if (recent.length >= limit) {
+    rateLimitBuckets.set(key, recent);
+    return false;
+  }
+  recent.push(now);
+  rateLimitBuckets.set(key, recent);
+  if (rateLimitBuckets.size > 5000) {
+    for (const [bucketKey, timestamps] of rateLimitBuckets) {
+      if (!timestamps.some(ts => now - ts < windowMs)) rateLimitBuckets.delete(bucketKey);
+    }
+  }
+  return true;
+}
+
+function validatePayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return 'Request body must be a JSON object.';
+  if (payload.mode !== undefined && !['tailor', 'jd', 'tailor_full'].includes(payload.mode)) return 'Unsupported AI mode.';
+  if (payload.text !== undefined && (typeof payload.text !== 'string' || payload.text.length > MAX_TEXT_CHARS)) return 'Resume text is invalid or too large.';
+  if (payload.jdText !== undefined && (typeof payload.jdText !== 'string' || payload.jdText.length > MAX_JD_CHARS)) return 'Job description is invalid or too large.';
+  if (payload.resume !== undefined && JSON.stringify(payload.resume).length > 150_000) return 'Resume payload is too large.';
+  if (payload.bullets !== undefined) {
+    if (!Array.isArray(payload.bullets) || payload.bullets.length > 4) return 'Too many bullets.';
+    for (const bullet of payload.bullets) {
+      const text = typeof bullet === 'string' ? bullet : bullet && bullet.text;
+      if (typeof text !== 'string' || text.length > 2_000) return 'Bullet payload is invalid or too large.';
+    }
+  }
+  if (payload.images !== undefined) {
+    if (!Array.isArray(payload.images) || payload.images.length > MAX_IMAGES) return 'Too many images.';
+    for (const image of payload.images) {
+      if (!image || !ALLOWED_IMAGE_MIME_TYPES.has(image.mimeType) || typeof image.data !== 'string') return 'Unsupported image payload.';
+      const base64 = image.data.replace(/^data:[^;]+;base64,/, '');
+      if (base64.length > MAX_IMAGE_BASE64_CHARS || !/^[A-Za-z0-9+/=\s]+$/.test(base64)) return 'Image payload is invalid or too large.';
+    }
+  }
+  return null;
+}
 
 const SYSTEM_INSTRUCTION = `You are an expert ATS Resume Parsing Engine. Your job is to extract all information from the provided raw resume into a strictly structured, clean JSON object.
 
@@ -125,33 +215,81 @@ Step 2 - Produce edits ONLY from evidenced/adjacent keywords:
 
 Return ONLY raw JSON: {"decisions": [{"term": "...", "status": "evidenced|adjacent|unsupported", "reason": "short"}], "skillsToAdd": [{"term": "...", "targetCategory": "..."}], "bulletEdits": [{"expIdx": 0, "bIdx": 0, "text": "..."}], "summary": "...", "gaps": ["..."]}`;
 
-exports.handler = async function(event, context) {
+exports.handler = async function (event, context) {
+  const headers = corsHeaders(event);
+  const origin = event.headers ? (event.headers.origin || event.headers.Origin || '') : '';
+  if (origin && !isAllowedOrigin(origin)) {
+    return {
+      statusCode: 403,
+      headers,
+      body: JSON.stringify({ success: false, error: 'ORIGIN_NOT_ALLOWED', message: 'Origin not allowed.' })
+    };
+  }
+
   // Handle CORS preflight
   if (event.httpMethod === 'OPTIONS') {
-    return {
-      statusCode: 200,
-      headers: CORS_HEADERS,
-      body: ''
-    };
+    return { statusCode: 200, headers, body: '' };
   }
 
   // Only allow POST
   if (event.httpMethod !== 'POST') {
     return {
       statusCode: 405,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({ success: false, error: 'METHOD_NOT_ALLOWED', message: 'Method Not Allowed' })
     };
   }
 
+  if (!checkRateLimit(event)) {
+    return {
+      statusCode: 429,
+      headers: { ...headers, 'Retry-After': '600' },
+      body: JSON.stringify({ success: false, error: 'RATE_LIMITED', message: 'Too many AI requests. Please wait and try again.' })
+    };
+  }
+
+  const rawBody = event.body || '{}';
+  if (Buffer.byteLength(rawBody, 'utf8') > MAX_BODY_BYTES) {
+    return {
+      statusCode: 413,
+      headers,
+      body: JSON.stringify({ success: false, error: 'PAYLOAD_TOO_LARGE', message: 'Request payload is too large.' })
+    };
+  }
+
   try {
-    const payload = JSON.parse(event.body || '{}');
-    const apiKey = payload.apiKey || event.headers['x-gemini-key'] || process.env.GEMINI_API_KEY;
+    let payload;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch (parseError) {
+      return {
+        statusCode: 400,
+        headers,
+        body: JSON.stringify({ success: false, error: 'INVALID_JSON', message: 'Request body must be valid JSON.' })
+      };
+    }
+    const validationError = validatePayload(payload);
+    if (validationError) {
+      return {
+        statusCode: 400,
+        headers,
+        body: JSON.stringify({ success: false, error: 'INVALID_PAYLOAD', message: validationError })
+      };
+    }
+    const suppliedKey = event.headers ? (event.headers['x-gemini-key'] || event.headers['X-Gemini-Key'] || '') : '';
+    const apiKey = String(suppliedKey || process.env.GEMINI_API_KEY || '').trim();
+    if (apiKey && (apiKey.length > 256 || /\s/.test(apiKey))) {
+      return {
+        statusCode: 400,
+        headers,
+        body: JSON.stringify({ success: false, error: 'INVALID_API_KEY', message: 'Invalid Gemini API key format.' })
+      };
+    }
 
     if (!apiKey || apiKey.trim() === '') {
       return {
         statusCode: 401,
-        headers: CORS_HEADERS,
+        headers,
         body: JSON.stringify({
           success: false,
           error: 'NO_API_KEY',
@@ -168,7 +306,7 @@ exports.handler = async function(event, context) {
     if (!isAuxMode && !text && (!images || images.length === 0)) {
       return {
         statusCode: 400,
-        headers: CORS_HEADERS,
+        headers,
         body: JSON.stringify({
           success: false,
           error: 'EMPTY_INPUT',
@@ -180,11 +318,11 @@ exports.handler = async function(event, context) {
     // Build Gemini multimodal parts (extraction mode or semantic bullet tailoring mode)
     const parts = isJdMode
       ? [
-          { text: JD_SYSTEM_INSTRUCTION },
-          { text: `JOB DESCRIPTION:\n\n${String(payload.jdText).slice(0, 12000)}` }
-        ]
+        { text: JD_SYSTEM_INSTRUCTION },
+        { text: `JOB DESCRIPTION:\n\n${String(payload.jdText).slice(0, 12000)}` }
+      ]
       : isTailorFullMode
-      ? [
+        ? [
           { text: TAILOR_FULL_SYSTEM_INSTRUCTION },
           {
             text: JSON.stringify({
@@ -194,20 +332,20 @@ exports.handler = async function(event, context) {
             })
           }
         ]
-      : isTailorMode
-      ? [
-          { text: TAILOR_SYSTEM_INSTRUCTION },
-          {
-            text: JSON.stringify({
-              targetKeywords: Array.isArray(payload.keywords) ? payload.keywords.slice(0, 6) : [],
-              jobDescriptionContext: String(payload.jdText || '').slice(0, 1400),
-              bullets: payload.bullets.slice(0, 4)
-            })
-          }
-        ]
-      : [
-          { text: SYSTEM_INSTRUCTION }
-        ];
+        : isTailorMode
+          ? [
+            { text: TAILOR_SYSTEM_INSTRUCTION },
+            {
+              text: JSON.stringify({
+                targetKeywords: Array.isArray(payload.keywords) ? payload.keywords.slice(0, 6) : [],
+                jobDescriptionContext: String(payload.jdText || '').slice(0, 1400),
+                bullets: payload.bullets.slice(0, 4)
+              })
+            }
+          ]
+          : [
+            { text: SYSTEM_INSTRUCTION }
+          ];
 
     if (!isAuxMode && text) {
       parts.push({ text: `RAW RESUME CONTENT TO EXTRACT:\n\n${text}` });
@@ -245,7 +383,7 @@ exports.handler = async function(event, context) {
     const perModelTimeoutMs = isAuxMode ? 14000 : 22000;
 
     const postToGemini = async (url, thinkingMode) => {
-      const geminiUrl = `${url}?key=${encodeURIComponent(apiKey.trim())}`;
+      const geminiUrl = url;
       const genConfig = {
         temperature: isAuxMode ? 0.2 : 0.1,
         maxOutputTokens: isAuxMode ? 8192 : 16384,
@@ -258,7 +396,7 @@ exports.handler = async function(event, context) {
       }
       const fetchOpts = {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
           contents: [{ parts }],
           generationConfig: genConfig
@@ -296,7 +434,7 @@ exports.handler = async function(event, context) {
         if (parsedErr.error && parsedErr.error.message) {
           errMsg = parsedErr.error.message;
         }
-      } catch (e) {}
+      } catch (e) { }
       attempts.push({ model: modelName, status: res.status, ms: Date.now() - t0, err: errMsg.slice(0, 140) });
       return { ok: false, status: res.status, errMsg };
     };
@@ -319,7 +457,7 @@ exports.handler = async function(event, context) {
         if (result.status === 401 || result.status === 403) {
           return {
             statusCode: result.status,
-            headers: CORS_HEADERS,
+            headers,
             body: JSON.stringify({
               success: false,
               error: 'GEMINI_API_ERROR',
@@ -337,7 +475,8 @@ exports.handler = async function(event, context) {
     // Dynamic ListModels fallback ONLY if all hardcoded candidate models failed (skipping already-tried URLs)
     if (!response && Date.now() - startedAt < TOTAL_BUDGET_MS - 6000) {
       try {
-        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`, {
+        const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+          headers: { 'x-goog-api-key': apiKey },
           signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(6000) : undefined
         });
         if (listRes.ok) {
@@ -384,13 +523,13 @@ exports.handler = async function(event, context) {
             }
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (!response || !response.ok) {
       return {
         statusCode: 502,
-        headers: CORS_HEADERS,
+        headers,
         body: JSON.stringify({
           success: false,
           error: 'GEMINI_API_ERROR',
@@ -407,7 +546,7 @@ exports.handler = async function(event, context) {
     if (!outputText) {
       return {
         statusCode: 500,
-        headers: CORS_HEADERS,
+        headers,
         body: JSON.stringify({
           success: false,
           error: 'NO_RESPONSE',
@@ -419,7 +558,7 @@ exports.handler = async function(event, context) {
     if (candidate && candidate.finishReason === 'MAX_TOKENS') {
       return {
         statusCode: 502,
-        headers: CORS_HEADERS,
+        headers,
         body: JSON.stringify({
           success: false,
           error: 'MAX_TOKENS',
@@ -438,12 +577,11 @@ exports.handler = async function(event, context) {
       } catch (e2) {
         return {
           statusCode: 500,
-          headers: CORS_HEADERS,
+          headers,
           body: JSON.stringify({
             success: false,
             error: 'JSON_PARSE_ERROR',
-            message: 'Failed to parse Gemini output as structured JSON.',
-            raw: outputText
+            message: 'Failed to parse Gemini output as structured JSON.'
           })
         };
       }
@@ -452,7 +590,7 @@ exports.handler = async function(event, context) {
     // Return successfully extracted structured resume
     return {
       statusCode: 200,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({
         success: true,
         model: usedModel,
@@ -463,7 +601,7 @@ exports.handler = async function(event, context) {
   } catch (error) {
     return {
       statusCode: 500,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({
         success: false,
         error: 'INTERNAL_ERROR',
@@ -472,3 +610,5 @@ exports.handler = async function(event, context) {
     };
   }
 };
+
+exports._security = { isAllowedOrigin, validatePayload, resetRateLimit: () => rateLimitBuckets.clear() };

@@ -1,21 +1,21 @@
 # ⚡ ResuCraft AI — NextGen ATS Resume Optimizer
 
-**A free, privacy-first resume optimization engine that scores your resume against any Job Description in real time.**
+**A free, local-first resume optimization engine that estimates resume-to-job-description match in real time. Gemini AI processing is optional and off until the user opts in.**
 
-🌐 **[Live Demo →](https://resucraft.ai)**
+🌐 **[Live Demo →](https://resucraftaai.netlify.app)**
 
 ---
 
 ## What it does
 
-ResuCraft AI reverse-engineers how corporate ATS systems (Workday, Taleo, SAP SuccessFactors, Greenhouse, Lever) evaluate candidates — and helps you beat them:
+ResuCraft AI estimates how well a resume matches a job description using transparent keyword, quantification and action-verb heuristics. It does not reproduce any specific ATS vendor's proprietary ranking:
 
-- **📊 Real-Time ATS Score** — Section-weighted keyword matching, knockout competency detection, quantification analysis, and action verb scoring.
+- **📊 Real-Time Match Estimate** — Section-weighted keyword matching, knockout competency detection, quantification analysis, and action verb scoring.
 - **🔍 Keyword Gap Radar** — Instantly identifies which must-have skills from the Job Description are missing from your resume.
-- **⚡ 1-Click Auto-Tailor** — Automatically injects missing canonical skills into your Skills Matrix and rewrites experience bullets using the **Google XYZ Formula** (*"Accomplished [X] as measured by [Y] by doing [Z]"*).
+- **⚡ Assisted Tailoring** — Suggests evidenced skills and rewrites experience bullets using the **Google XYZ Formula** (*"Accomplished [X] as measured by [Y] by doing [Z]"*). Review every change for truthfulness before applying.
 - **✏️ Full Resume Editor** — Edit every section: Personal Details, Summary, Experience, Skills, Projects, Education, and Certifications.
 - **🖨️ ATS-Compliant PDF Export** — 5 professional resume templates with live keyword highlighting and A4 print engine.
-- **🔒 100% Private** — Everything runs in your browser. No data is ever sent to any server.
+- **🔒 Local-first** — Local parsing, scoring and PDF export run in your browser. Optional Gemini AI parsing, JD analysis and tailoring send the required resume/JD content to Google only after explicit opt-in.
 
 ## Benchmark Personas Included
 
@@ -42,18 +42,39 @@ open http://localhost:3000
 
 ## Tech Stack
 
-- **Zero dependencies** — Pure HTML5, Vanilla ES6+, and CSS3
-- **No build tools** — No Webpack, Vite, React, or npm required
-- **No backend** — Fully static, deployable to any CDN
+- **No framework** — HTML5, Vanilla ES6+, and CSS3
+- **Browser libraries** — PDF.js and Mammoth are loaded from a CDN for local document extraction
+- **Optional serverless AI proxy** — Netlify/Vercel functions call Gemini only for opted-in AI requests; there is no resume database
 
 ## Deploy (Free)
 
 | Platform | Steps |
 |---|---|
 | **GitHub Pages** | Settings → Pages → Deploy from branch `main` |
-| **Netlify** | Drag & drop the folder at [app.netlify.com/drop](https://app.netlify.com/drop) |
-| **Cloudflare Pages** | Connect GitHub repo, root directory `/`, no build command |
+| **Netlify** | Connect the repo; `netlify.toml` builds a clean `public/` directory and deploys the function |
+| **Vercel** | Connect the repo; `vercel.json` builds `public/` and deploys `api/parse-resume.js` |
 
 ## License
 
 MIT License — Free to use, modify, and distribute.
+
+## Privacy and AI mode
+
+AI processing is off by default. Enabling Gemini AI sends the resume/JD text—and rendered page images for visual parsing—needed for that request to Google through a stateless serverless proxy, or directly from the browser when the user supplies their own key. Do not enable AI mode for content you are not permitted to share with Google.
+
+## Production build
+
+```bash
+npm run build
+npm test
+```
+
+The build copies only production assets into `public/`. Tests, scratch files, raw resumes and personal documents are not published.
+
+## New tools
+
+- Transparent Resume–JD Match Estimate with evidence labels and AI change preview/accept-reject.
+- Local cover-letter generator and interview preparation questions.
+- Multiple locally saved resume versions and a local application tracker.
+- DOCX export in addition to PDF/print and plain-text copy.
+- Lazy-loaded PDF/DOCX readers, keyboard-accessible modals/tabs/accordions and reduced-motion support.

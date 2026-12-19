@@ -1,13 +1,53 @@
 /**
  * ResuCraft Universal Client-Side Resume Parser
- * Parses plain text, PDF, and DOCX resumes into structured candidate data
- * with 0 server dependency (100% client-side privacy).
+ * Parses plain text, PDF, and DOCX resumes into structured candidate data.
+ * Local parsing is the default; Gemini calls require explicit user opt-in.
  */
 
 class ResumeParser {
   constructor() {
     this.pdfjsLib = window.pdfjsLib || null;
     this.mammoth = window.mammoth || null;
+    this.migrateLegacyGeminiKey();
+  }
+
+  migrateLegacyGeminiKey() {
+    try {
+      const legacy = localStorage.getItem('resucraft_gemini_key');
+      if (legacy) {
+        if (!sessionStorage.getItem('resucraft_gemini_key')) {
+          sessionStorage.setItem('resucraft_gemini_key', legacy);
+        }
+        localStorage.removeItem('resucraft_gemini_key');
+      }
+    } catch (e) { }
+  }
+
+  getStoredGeminiKey() {
+    this.migrateLegacyGeminiKey();
+    try { return sessionStorage.getItem('resucraft_gemini_key') || ''; } catch (e) { return ''; }
+  }
+
+  setStoredGeminiKey(key) {
+    try {
+      if (key) sessionStorage.setItem('resucraft_gemini_key', key);
+      else sessionStorage.removeItem('resucraft_gemini_key');
+      localStorage.removeItem('resucraft_gemini_key');
+    } catch (e) { }
+  }
+
+  assertAiConsent() {
+    // In a browser, AI is opt-in. Node-based unit tests inject their own fetch mocks
+    // and have no localStorage, so they are not treated as user sessions.
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage.getItem('resucraft_ai_consent') !== 'true') {
+        const err = new Error('Gemini AI processing is off. Enable it explicitly before sending resume or job-description content to Google.');
+        err.code = 'AI_CONSENT_REQUIRED';
+        throw err;
+      }
+    } catch (e) {
+      if (e && e.code === 'AI_CONSENT_REQUIRED') throw e;
+    }
   }
 
   /**
@@ -86,14 +126,43 @@ class ResumeParser {
     });
   }
 
-  async extractFromPDF(file) {
-    if (!window.pdfjsLib) {
-      throw new Error('PDF reader engine is still loading. Please try again in 2 seconds.');
+  loadExternalScript(src) {
+    if (typeof document === 'undefined') return Promise.reject(new Error('Document reader unavailable.'));
+    this._scriptPromises = this._scriptPromises || {};
+    if (!this._scriptPromises[src]) {
+      this._scriptPromises[src] = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.async = true;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('Could not load the document reader. Check your connection and try again.'));
+        document.head.appendChild(script);
+      });
     }
+    return this._scriptPromises[src];
+  }
 
+  async ensurePdfJs() {
+    if (!window.pdfjsLib) {
+      await this.loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    }
+    if (!window.pdfjsLib) throw new Error('PDF reader could not be loaded.');
     if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
+    return window.pdfjsLib;
+  }
+
+  async ensureMammoth() {
+    if (!window.mammoth) {
+      await this.loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js');
+    }
+    if (!window.mammoth) throw new Error('Word document reader could not be loaded.');
+    return window.mammoth;
+  }
+
+  async extractFromPDF(file) {
+    await this.ensurePdfJs();
 
     const arrayBuffer = await file.arrayBuffer();
     const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
@@ -489,7 +558,7 @@ class ResumeParser {
         if (doc.body) outLines.push(...extractBlockLines(doc.body));
         const joined = outLines.join('\n').trim();
         if (joined) return joined;
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // Non-DOM fallback: reorder multi-block layout tables column-by-column before flattening HTML
@@ -522,9 +591,7 @@ class ResumeParser {
   }
 
   async extractFromDOCX(file) {
-    if (!window.mammoth) {
-      throw new Error('Word document reader is still loading. Please try again in 2 seconds.');
-    }
+    await this.ensureMammoth();
     const arrayBuffer = await file.arrayBuffer();
     if (typeof window.mammoth.convertToHtml === 'function') {
       try {
@@ -1592,8 +1659,8 @@ class ResumeParser {
       // Comma-separated tech stack line immediately below a project title (e.g. "Python, OpenCV, TensorFlow")
       const commaTechItems = line.includes(',') && !line.endsWith('.') ? line.split(',').map(p => p.trim()).filter(Boolean) : [];
       if (currentProj && currentProj.name && currentProj.name !== 'Key Project' && !currentProj.tech && currentProj.bullets.length === 0 &&
-          commaTechItems.length >= 2 && commaTechItems.length <= 7 && line.length < 75 &&
-          commaTechItems.every(it => it.length >= 1 && it.length <= 24 && it.split(/\s+/).length <= 3)) {
+        commaTechItems.length >= 2 && commaTechItems.length <= 7 && line.length < 75 &&
+        commaTechItems.every(it => it.length >= 1 && it.length <= 24 && it.split(/\s+/).length <= 3)) {
         currentProj.tech = this.cleanText(line);
         continue;
       }
@@ -1825,8 +1892,9 @@ class ResumeParser {
    * Renders up to maxPages pages of a PDF to compact JPEG base64 images for scanned/image PDF Vision AI fallback
    */
   async renderPDFPageImages(file, maxPages = 2, scale = 0.95, quality = 0.72) {
-    if (!window.pdfjsLib || !file || !file.name.toLowerCase().endsWith('.pdf')) return [];
+    if (!file || !file.name.toLowerCase().endsWith('.pdf')) return [];
     try {
+      await this.ensurePdfJs();
       const arrayBuffer = await file.arrayBuffer();
       const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       const images = [];
@@ -1905,9 +1973,9 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       const genConfig = { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 16384 };
       if (thinkingMode === 'minimal') genConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
       else if (thinkingMode === 'budget0') genConfig.thinkingConfig = { thinkingBudget: 0 };
-      return fetch(`${url}?key=${encodeURIComponent(apiKey)}`, {
+      return fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: genConfig })
       });
     };
@@ -1936,7 +2004,7 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     // Dynamic ListModels fallback if hardcoded model names rotate
     if (!resp) {
       try {
-        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models', { headers: { 'x-goog-api-key': apiKey } });
         if (listRes.ok) {
           const listData = await listRes.json();
           const scoreModel = (m) => {
@@ -2001,7 +2069,8 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
       throw new Error('Resume content is too short for AI parsing.');
     }
 
-    const apiKey = options.apiKey || (typeof localStorage !== 'undefined' ? localStorage.getItem('resucraft_gemini_key') : '') || '';
+    this.assertAiConsent();
+    const apiKey = options.apiKey || this.getStoredGeminiKey();
 
     // Direct Client-Side First: If user entered an API key, call Gemini directly (0 Netlify credits used!)
     if (apiKey) {
@@ -2015,7 +2084,6 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     let imgs = Array.isArray(options.images) ? options.images : [];
     let payload = {
       text: rawText,
-      apiKey: apiKey || undefined,
       images: imgs
     };
     // Guard against Vercel serverless 4.5MB body limit on multi-page visual payloads
@@ -2104,10 +2172,11 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
    * Shared POST to the serverless Gemini endpoint (Vercel /api first, Netlify fallback), with timeout.
    */
   async postAI(payload, timeoutMs = 45000) {
-    const apiKey = (typeof localStorage !== 'undefined' ? localStorage.getItem('resucraft_gemini_key') : '') || '';
+    this.assertAiConsent();
+    const apiKey = this.getStoredGeminiKey();
     const headers = { 'Content-Type': 'application/json' };
     if (apiKey) headers['x-gemini-key'] = apiKey;
-    const body = JSON.stringify({ ...payload, apiKey: apiKey || undefined });
+    const body = JSON.stringify(payload);
     const withTimeout = (url) => {
       const opts = { method: 'POST', headers, body };
       if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {

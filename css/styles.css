@@ -4221,3 +4221,39 @@ body {
       #view-results #font-size-select {
         max-width: 105px;
       }
+/* Patch 2/3: accessibility, tools and responsive header */
+:focus-visible {
+  outline: 3px solid #0284C7;
+  outline-offset: 2px;
+}
+.accordion-header,
+.engine-radio-card {
+  cursor: pointer;
+}
+.rhb-right {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (max-width: 992px) {
+  .rhb-right {
+    justify-content: flex-start;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+  }
+  .rhb-right .btn {
+    flex: 0 0 auto;
+  }
+  .modal-dialog {
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -14,7 +14,7 @@ class ResumeTemplates {
         savedTheme = stored;
       }
     } catch(e) {}
-    this.colorTheme = savedTheme;
+    this.colorTheme = ['black', 'monochrome', 'navy', 'indigo', 'emerald', 'cyan', 'purple', 'slate'].includes(savedTheme) ? savedTheme : 'black';
     this.highlightKeywords = true;
     this.fontSize = 'medium'; // small, medium, large
     let savedFont = 'sora';
@@ -24,25 +24,25 @@ class ResumeTemplates {
         savedFont = storedFont;
       }
     } catch(e) {}
-    this.fontFamily = savedFont; // sora, space, garamond, playfair, merriweather, inter
+    this.fontFamily = ['sora', 'space', 'garamond', 'playfair', 'merriweather', 'inter'].includes(savedFont) ? savedFont : 'sora';
   }
 
   setTemplate(templateName) {
-    this.currentTemplate = templateName;
+    this.currentTemplate = ['classic-ats', 'tech', 'executive', 'minimal', 'nordic'].includes(templateName) ? templateName : 'classic-ats';
   }
 
   setColorTheme(themeName) {
-    this.colorTheme = themeName || 'black';
+    this.colorTheme = ['black', 'monochrome', 'navy', 'indigo', 'emerald', 'cyan', 'purple', 'slate'].includes(themeName) ? themeName : 'black';
     try { localStorage.setItem('resucraft_color_theme', this.colorTheme); } catch(e) {}
   }
 
   setFontSize(size) {
-    this.fontSize = size;
+    this.fontSize = ['small', 'medium', 'large'].includes(size) ? size : 'medium';
   }
 
   setFontFamily(family) {
-    this.fontFamily = family;
-    try { localStorage.setItem('resucraft_font_family', family); } catch(e) {}
+    this.fontFamily = ['sora', 'space', 'garamond', 'playfair', 'merriweather', 'inter'].includes(family) ? family : 'sora';
+    try { localStorage.setItem('resucraft_font_family', this.fontFamily); } catch(e) {}
   }
 
   toggleHighlight(enabled) {
@@ -200,8 +200,11 @@ class ResumeTemplates {
   }
 
   escapeHtml(str) {
-    if (!str) return '';
-    return str
+    if (str === null || str === undefined) return '';
+    if (typeof str === 'object') {
+      str = [str.name, str.issuer, str.year].filter(Boolean).join(' — ');
+    }
+    return String(str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -223,10 +226,27 @@ class ResumeTemplates {
     return String(rawLocation || '').trim();
   }
 
+  safeUrl(rawLink) {
+    const raw = String(rawLink || '').trim();
+    if (!raw || /[\s<>"']/.test(raw)) return null;
+    const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    if (typeof URL === 'undefined') {
+      return /^https?:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:[/?#][^\s<>"']*)?$/i.test(candidate) ? candidate : null;
+    }
+    try {
+      const url = new URL(candidate);
+      if (!['http:', 'https:'].includes(url.protocol) || !url.hostname.includes('.')) return null;
+      return url.href;
+    } catch (e) {
+      return null;
+    }
+  }
+
   formatProjectLink(rawLink) {
     const raw = String(rawLink || '').trim();
     if (!raw || !/\.[a-z]{2,}/i.test(raw)) return null;
-    const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const href = this.safeUrl(raw);
+    if (!href) return null;
     const compact = raw.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/+$/, '');
     if (compact.length <= 36) return { href, label: compact };
     if (/github\.com/i.test(compact)) return { href, label: 'GitHub Repo ↗' };
@@ -276,17 +296,17 @@ class ResumeTemplates {
             ${data.linkedin ? `
               <span class="classic-contact-item">
                 <svg class="classic-icon" viewBox="0 0 24 24" width="13" height="13" fill="#0077b5"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.25c-.9 0-1.63.73-1.63 1.63s.73 1.63 1.63 1.63 1.63-.73 1.63-1.63-.73-1.63-1.63-1.63z"/></svg>
-                <a href="https://${this.escapeHtml(data.linkedin.replace(/^https?:\/\//, '').replace(/\/+$/, ''))}" target="_blank">${this.escapeHtml(data.linkedin.replace(/^https?:\/\/(www\.)?linkedin\.com\/in\//, '').replace(/\/+$/, ''))}</a>
+                <a href="${this.escapeHtml(this.safeUrl(data.linkedin) || '#')}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(data.linkedin.replace(/^https?:\/\/(www\.)?linkedin\.com\/in\//, '').replace(/\/+$/, ''))}</a>
               </span>
             ` : ''}
             ${data.github ? `
               <span class="classic-contact-item">
-                <a href="https://${this.escapeHtml(data.github.replace(/^https?:\/\//, ''))}" target="_blank">${this.escapeHtml(data.github.replace(/^https?:\/\//, ''))}</a>
+                <a href="${this.escapeHtml(this.safeUrl(data.github) || '#')}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(data.github.replace(/^https?:\/\//, ''))}</a>
               </span>
             ` : ''}
             ${data.portfolio ? `
               <span class="classic-contact-item">
-                <a href="${this.escapeHtml(data.portfolio.match(/^https?:\/\//) ? data.portfolio : 'https://' + data.portfolio)}" target="_blank">${this.escapeHtml(data.portfolio.replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, ''))}</a>
+                <a href="${this.escapeHtml(this.safeUrl(data.portfolio) || '#')}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(data.portfolio.replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, ''))}</a>
               </span>
             ` : ''}
           </div>
@@ -389,7 +409,7 @@ class ResumeTemplates {
           <div class="classic-exp-item">
             <div class="classic-exp-title-row">
               <strong class="classic-exp-title">${this.escapeHtml(proj.name || '')}</strong>
-              ${linkMeta ? `<span class="classic-exp-period classic-proj-link"><a href="${this.escapeHtml(linkMeta.href)}" title="${this.escapeHtml(linkMeta.href)}" target="_blank">${this.escapeHtml(linkMeta.label)}</a></span>` : ''}
+              ${linkMeta ? `<span class="classic-exp-period classic-proj-link"><a href="${this.escapeHtml(linkMeta.href)}" title="${this.escapeHtml(linkMeta.href)}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(linkMeta.label)}</a></span>` : ''}
             </div>
             ${(proj.role || proj.tech) ? `
             <div class="classic-exp-company-row">
@@ -607,7 +627,7 @@ class ResumeTemplates {
 
     return `
       <section class="resume-section section-skills">
-        <h2 class="section-title">${title}</h2>
+        <h2 class="section-title">${this.escapeHtml(title)}</h2>
         <div class="skills-container">${content}</div>
       </section>
     `;
@@ -639,7 +659,7 @@ class ResumeTemplates {
 
     return `
       <section class="resume-section section-experience">
-        <h2 class="section-title">${title}</h2>
+        <h2 class="section-title">${this.escapeHtml(title)}</h2>
         ${experience.map(exp => `
           <div class="exp-item">
             <div class="exp-header">
@@ -673,7 +693,7 @@ class ResumeTemplates {
 
     return `
       <section class="resume-section section-projects">
-        <h2 class="section-title">${title}</h2>
+        <h2 class="section-title">${this.escapeHtml(title)}</h2>
         ${projects.map(proj => {
           const linkMeta = this.formatProjectLink(proj.link);
           return `
@@ -685,7 +705,7 @@ class ResumeTemplates {
               </div>
               ${linkMeta ? `
                 <div class="proj-meta">
-                  <a href="${this.escapeHtml(linkMeta.href)}" title="${this.escapeHtml(linkMeta.href)}" target="_blank" class="proj-link">${this.escapeHtml(linkMeta.label)}</a>
+                  <a href="${this.escapeHtml(linkMeta.href)}" title="${this.escapeHtml(linkMeta.href)}" target="_blank" rel="noopener noreferrer" class="proj-link">${this.escapeHtml(linkMeta.label)}</a>
                 </div>
               ` : ''}
             </div>
@@ -713,7 +733,7 @@ class ResumeTemplates {
 
     return `
       <section class="resume-section section-education ${isSidebar ? 'sidebar-block' : ''}">
-        <${isSidebar ? 'h3 class="sidebar-heading"' : 'h2 class="section-title"'}>${title}</${isSidebar ? 'h3' : 'h2'}>
+        <${isSidebar ? 'h3 class="sidebar-heading"' : 'h2 class="section-title"'}>${this.escapeHtml(title)}</${isSidebar ? 'h3' : 'h2'}>
         ${education.map(edu => {
           const cleanLoc = this.formatCleanLocation(edu.institution, edu.location);
           return `
@@ -735,7 +755,7 @@ class ResumeTemplates {
 
     return `
       <section class="resume-section section-certifications ${isSidebar ? 'sidebar-block' : ''}">
-        <${isSidebar ? 'h3 class="sidebar-heading"' : 'h2 class="section-title"'}>${title}</${isSidebar ? 'h3' : 'h2'}>
+        <${isSidebar ? 'h3 class="sidebar-heading"' : 'h2 class="section-title"'}>${this.escapeHtml(title)}</${isSidebar ? 'h3' : 'h2'}>
         <ul class="cert-list">
           ${certifications.map(cert => `
             <li class="cert-item">${this.escapeHtml(cert)}</li>

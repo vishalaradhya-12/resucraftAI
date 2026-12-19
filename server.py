@@ -5,8 +5,15 @@ import json
 import urllib.request
 import urllib.parse
 import urllib.error
+import time
+from collections import defaultdict, deque
 
 PORT = 3000
+MAX_BODY_BYTES = 4_000_000
+MAX_TEXT_CHARS = 120_000
+MAX_IMAGES = 5
+ALLOWED_IMAGE_MIME_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
+_rate_buckets = defaultdict(deque)
 
 SYSTEM_INSTRUCTION = """You are an expert ATS Resume Parsing Engine. Your job is to extract all information from the provided raw resume into a strictly structured, clean JSON object.
 
@@ -81,32 +88,89 @@ Follow these critical extraction rules:
 }"""
 
 class ResuCraftHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
+    def _allowed_origin(self):
+        origin = self.headers.get('Origin', '')
+        if not origin:
+            return ''
+        parsed = urllib.parse.urlparse(origin)
+        if parsed.scheme == 'http' and parsed.hostname in ('localhost', '127.0.0.1', '::1'):
+            return origin
+        return None
+
     def end_headers(self):
         self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
         self.send_header('Pragma', 'no-cache')
         self.send_header('Expires', '0')
-        self.send_header('Access-Control-Allow-Origin', '*')
+        origin = self._allowed_origin()
+        if origin:
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Vary', 'Origin')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type, x-gemini-key')
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
         super().end_headers()
+
+    def list_directory(self, path):
+        self.send_error(404, 'Not found')
+        return None
+
+    def do_GET(self):
+        path = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
+        blocked_prefixes = ('/.git/', '/scratch/', '/tests/', '/netlify/', '/api/')
+        if path.startswith(blocked_prefixes) or path in ('/server.py', '/package.json'):
+            self.send_error(404, 'Not found')
+            return
+        return super().do_GET()
+
+    def _rate_limited(self):
+        now = time.time()
+        bucket = _rate_buckets[self.client_address[0]]
+        while bucket and now - bucket[0] > 600:
+            bucket.popleft()
+        if len(bucket) >= 30:
+            return True
+        bucket.append(now)
+        return False
+
+    def _send_json(self, status, payload):
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps(payload).encode('utf-8'))
 
     def do_OPTIONS(self):
         self.send_response(200)
         self.end_headers()
 
     def do_POST(self):
+        if self._allowed_origin() is None:
+            self._send_json(403, {"success": False, "error": "ORIGIN_NOT_ALLOWED", "message": "Origin not allowed."})
+            return
+        if self._rate_limited():
+            self._send_json(429, {"success": False, "error": "RATE_LIMITED", "message": "Too many AI requests."})
+            return
         # Support both Netlify function path and /api redirect
         path = self.path.split('?')[0]
         if path in ('/.netlify/functions/parse-resume', '/api/parse-resume'):
-            content_length = int(self.headers.get('Content-Length', 0))
+            try:
+                content_length = int(self.headers.get('Content-Length', 0))
+            except ValueError:
+                content_length = -1
+            if content_length < 0 or content_length > MAX_BODY_BYTES:
+                self._send_json(413, {"success": False, "error": "PAYLOAD_TOO_LARGE", "message": "Request payload is too large."})
+                return
             post_body = self.rfile.read(content_length)
             
             try:
                 data = json.loads(post_body.decode('utf-8'))
+                if not isinstance(data, dict):
+                    raise ValueError('object required')
             except Exception:
-                data = {}
+                self._send_json(400, {"success": False, "error": "INVALID_JSON", "message": "Request body must be a JSON object."})
+                return
 
-            api_key = data.get('apiKey') or self.headers.get('x-gemini-key') or os.environ.get('GEMINI_API_KEY')
+            api_key = (self.headers.get('x-gemini-key') or os.environ.get('GEMINI_API_KEY') or '').strip()
             if not api_key or not api_key.strip():
                 self.send_response(401)
                 self.send_header('Content-Type', 'application/json')
@@ -121,6 +185,13 @@ class ResuCraftHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
             text = data.get('text', '')
             images = data.get('images', [])
+            if not isinstance(text, str) or len(text) > MAX_TEXT_CHARS or not isinstance(images, list) or len(images) > MAX_IMAGES:
+                self._send_json(400, {"success": False, "error": "INVALID_PAYLOAD", "message": "Resume payload is invalid or too large."})
+                return
+            for img in images:
+                if not isinstance(img, dict) or img.get('mimeType') not in ALLOWED_IMAGE_MIME_TYPES or not isinstance(img.get('data'), str) or len(img['data']) > 1_500_000:
+                    self._send_json(400, {"success": False, "error": "INVALID_PAYLOAD", "message": "Image payload is invalid or too large."})
+                    return
 
             parts = [{"text": SYSTEM_INSTRUCTION}]
             if text:
@@ -152,8 +223,11 @@ class ResuCraftHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent'
             ]
             try:
-                list_url = f"https://generativelanguage.googleapis.com/v1beta/models?key={urllib.parse.quote(api_key.strip())}"
-                with urllib.request.urlopen(list_url, timeout=10) as lr:
+                list_req = urllib.request.Request(
+                    "https://generativelanguage.googleapis.com/v1beta/models",
+                    headers={'x-goog-api-key': api_key}
+                )
+                with urllib.request.urlopen(list_req, timeout=10) as lr:
                     ldata = json.loads(lr.read().decode('utf-8'))
                     for m in ldata.get('models', []):
                         mname = m.get('name', '').lower()
@@ -170,11 +244,10 @@ class ResuCraftHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             last_status = 502
 
             for base_url in candidate_endpoints:
-                url = f"{base_url}?key={urllib.parse.quote(api_key.strip())}"
                 req = urllib.request.Request(
-                    url,
+                    base_url,
                     data=json.dumps(gemini_payload).encode('utf-8'),
-                    headers={'Content-Type': 'application/json'}
+                    headers={'Content-Type': 'application/json', 'x-goog-api-key': api_key}
                 )
                 try:
                     with urllib.request.urlopen(req, timeout=30) as resp:
@@ -230,8 +303,10 @@ class ResuCraftHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == '__main__':
     socketserver.TCPServer.allow_reuse_address = True
-    os.chdir(os.path.dirname(os.path.abspath(__file__)))
-    with socketserver.TCPServer(("", PORT), ResuCraftHTTPRequestHandler) as httpd:
+    root = os.path.dirname(os.path.abspath(__file__))
+    public = os.path.join(root, 'public')
+    os.chdir(public if os.path.isdir(public) else root)
+    with socketserver.TCPServer(("127.0.0.1", PORT), ResuCraftHTTPRequestHandler) as httpd:
         print(f"ResuCraft AI server running at http://localhost:{PORT} (No-Cache + Serverless Functions Proxy)")
         try:
             httpd.serve_forever()

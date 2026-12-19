@@ -1,9 +1,10 @@
 {
   "name": "resucraft-ai-engine",
   "version": "1.0.0",
-  "description": "NextGen ATS Resume Creation and Optimization Engine wrt Job Description",
+  "description": "Local-first ATS resume creation and optimization engine with optional Gemini AI",
   "main": "index.html",
   "scripts": {
+    "build": "node scripts/build-public.js",
     "start": "python3 server.py",
     "dev": "python3 server.py",
     "test": "node tests/run_tests.js"
