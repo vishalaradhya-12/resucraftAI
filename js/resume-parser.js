@@ -55,19 +55,111 @@ class ResumeParser {
    * @param {File} file - PDF, DOCX, TXT, or MD file
    * @returns {Promise<string>} Extracted plain text
    */
-  async extractTextFromFile(file) {
-    const fileName = file.name.toLowerCase();
+  detectResumeFormat(file) {
+    const name = String((file && file.name) || '').toLowerCase();
+    const type = String((file && file.type) || '').toLowerCase();
+    const ext = (name.match(/\.([a-z0-9]+)$/) || [])[1] || '';
+    if (ext === 'pdf' || type === 'application/pdf') return 'pdf';
+    if (ext === 'docx' || type.includes('wordprocessingml')) return 'docx';
+    if (ext === 'doc' || type === 'application/msword') return 'doc';
+    if (ext === 'odt' || type.includes('opendocument.text')) return 'odt';
+    if (ext === 'rtf' || type.includes('rtf')) return 'rtf';
+    if (['html', 'htm'].includes(ext) || type === 'text/html') return 'html';
+    if (ext === 'json' || type === 'application/json') return 'json';
+    if (['txt', 'md', 'markdown', 'csv', 'tsv', 'xml'].includes(ext) || type.startsWith('text/')) return ext || 'text';
+    if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'heic', 'heif', 'tif', 'tiff'].includes(ext) || type.startsWith('image/')) return 'image';
+    return ext || 'unknown';
+  }
 
-    if (fileName.endsWith('.pdf')) {
-      return await this.extractFromPDF(file);
-    } else if (fileName.endsWith('.docx')) {
-      return await this.extractFromDOCX(file);
-    } else if (/\.(?:png|jpe?g|webp)$/i.test(fileName)) {
-      return '';
-    } else {
-      // Plain text, markdown, rtf
-      return await this.readTextFile(file);
+  extractRtfText(rtf) {
+    return String(rtf || '')
+      .replace(/\'([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+      .replace(/\u(-?\d+)\??/g, (_, code) => String.fromCharCode(Number(code) < 0 ? Number(code) + 65536 : Number(code)))
+      .replace(/\par[d]?\b/g, '\n')
+      .replace(/\tab\b/g, '\t')
+      .replace(/\bullet\b/g, '• ')
+      .replace(/\{\\\*[^}]*\}/g, '')
+      .replace(/\\[a-z]+-?\d* ?/gi, '')
+      .replace(/[{}]/g, '')
+      .replace(/\r/g, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  extractHtmlText(html) {
+    let text = String(html || '')
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<li[^>]*>/gi, '\n• ')
+      .replace(/<\/(?:p|div|section|article|header|footer|h[1-6]|li|tr)>/gi, '\n')
+      .replace(/<\/(?:td|th)>/gi, ' | ')
+      .replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, '$2 ($1)')
+      .replace(/<[^>]+>/g, ' ');
+    const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+    text = text.replace(/&(#\d+|[a-z]+);/gi, (_, entity) => entity[0] === '#'
+      ? String.fromCharCode(Number(entity.slice(1)))
+      : (entities[entity.toLowerCase()] || ' '));
+    return text.split('\n').map(line => line.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n');
+  }
+
+  async extractOdtText(file) {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const view = new DataView(buffer);
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
     }
+    if (eocd < 0) throw new Error('Invalid ODT file.');
+    const count = view.getUint16(eocd + 10, true);
+    let offset = view.getUint32(eocd + 16, true);
+    const decoder = new TextDecoder();
+    for (let i = 0; i < count; i++) {
+      if (view.getUint32(offset, true) !== 0x02014b50) break;
+      const method = view.getUint16(offset + 10, true);
+      const compressedSize = view.getUint32(offset + 20, true);
+      const nameLength = view.getUint16(offset + 28, true);
+      const extraLength = view.getUint16(offset + 30, true);
+      const commentLength = view.getUint16(offset + 32, true);
+      const localOffset = view.getUint32(offset + 42, true);
+      const name = decoder.decode(bytes.slice(offset + 46, offset + 46 + nameLength));
+      if (name === 'content.xml') {
+        const localNameLength = view.getUint16(localOffset + 26, true);
+        const localExtraLength = view.getUint16(localOffset + 28, true);
+        const start = localOffset + 30 + localNameLength + localExtraLength;
+        const compressed = bytes.slice(start, start + compressedSize);
+        let xmlBytes = compressed;
+        if (method === 8) {
+          if (typeof DecompressionStream === 'undefined') throw new Error('ODT decompression is not supported in this browser.');
+          const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+          xmlBytes = new Uint8Array(await new Response(stream).arrayBuffer());
+        } else if (method !== 0) {
+          throw new Error('Unsupported ODT compression method.');
+        }
+        const xml = decoder.decode(xmlBytes)
+          .replace(/<text:list-item[^>]*>/g, '\n• ')
+          .replace(/<\/text:(?:p|h|list-item)>/g, '\n')
+          .replace(/<text:tab\/>/g, '\t')
+          .replace(/<text:s(?:\s+text:c="(\d+)")?\/>/g, (_, n) => ' '.repeat(Number(n || 1)));
+        return this.extractHtmlText(xml);
+      }
+      offset += 46 + nameLength + extraLength + commentLength;
+    }
+    throw new Error('ODT content.xml was not found.');
+  }
+
+  async extractTextFromFile(file) {
+    const format = this.detectResumeFormat(file);
+    if (format === 'pdf') return await this.extractFromPDF(file);
+    if (format === 'docx') return await this.extractFromDOCX(file);
+    if (format === 'odt') return await this.extractOdtText(file);
+    if (format === 'doc') throw new Error('Legacy .doc files cannot be read reliably in the browser. Please save it as .docx or PDF and upload again.');
+    if (format === 'image') return '';
+    const raw = await this.readTextFile(file);
+    if (format === 'rtf') return this.extractRtfText(raw);
+    if (format === 'html' || format === 'xml') return this.extractHtmlText(raw);
+    return raw;
   }
 
   readImageFileAsPart(file, maxWidth = 1400, quality = 0.78) {
@@ -1931,7 +2023,215 @@ class ResumeParser {
     return [];
   }
 
-  async parseDirectWithGemini(rawText, apiKey, images = []) {
+
+  async fileAsBase64Part(file, mimeType) {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return { mimeType, data: btoa(binary) };
+  }
+
+  async extractPdfLayout(file) {
+    try {
+      await this.ensurePdfJs();
+      const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const pages = [];
+      for (let pageNum = 1; pageNum <= Math.min(pdf.numPages, 8); pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const viewport = page.getViewport({ scale: 1 });
+        const content = await page.getTextContent();
+        const annotations = await page.getAnnotations().catch(() => []);
+        const lines = new Map();
+        for (const item of content.items || []) {
+          const text = String(item.str || '').trim();
+          if (!text) continue;
+          const x = Math.round(item.transform?.[4] || 0);
+          const y = Math.round(viewport.height - (item.transform?.[5] || 0));
+          const fontSize = Math.round(Math.abs(item.transform?.[3] || item.height || 0) * 10) / 10;
+          const key = `${Math.round(y / 4) * 4}`;
+          if (!lines.has(key)) lines.set(key, []);
+          lines.get(key).push({ text, x, y, width: Math.round(item.width || 0), fontSize, font: item.fontName || '' });
+        }
+        const blocks = Array.from(lines.values())
+          .map(parts => {
+            parts.sort((a, b) => a.x - b.x);
+            return {
+              text: parts.map(part => part.text).join(' ').replace(/\s+/g, ' ').trim(),
+              x: Math.min(...parts.map(part => part.x)),
+              y: parts[0].y,
+              width: Math.max(...parts.map(part => part.x + part.width)) - Math.min(...parts.map(part => part.x)),
+              fontSize: Math.max(...parts.map(part => part.fontSize)),
+              fonts: Array.from(new Set(parts.map(part => part.font).filter(Boolean))).slice(0, 3)
+            };
+          })
+          .filter(block => block.text)
+          .sort((a, b) => a.y - b.y || a.x - b.x)
+          .slice(0, 180);
+        const links = annotations.filter(a => a.url).map(a => a.url).slice(0, 30);
+        pages.push({ page: pageNum, width: Math.round(viewport.width), height: Math.round(viewport.height), blocks, links });
+      }
+      return { type: 'pdf-layout', pageCount: pdf.numPages, pages };
+    } catch (e) {
+      return { type: 'pdf-layout', pageCount: 0, pages: [], warning: 'PDF layout extraction unavailable.' };
+    }
+  }
+
+  async extractDocument(file) {
+    const format = this.detectResumeFormat(file);
+    const warnings = [];
+    let text = '';
+    let images = [];
+    let document = null;
+    let layout = { type: format, lines: [] };
+    let structured = null;
+
+    if (format === 'json') {
+      text = await this.readTextFile(file);
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed === 'object' && (parsed.name || parsed.experience || parsed.skills)) {
+          structured = this.normalizeGeminiOutput(parsed);
+        }
+      } catch (e) { warnings.push('JSON could not be parsed locally; GenAI will interpret the raw content.'); }
+    } else if (format !== 'image') {
+      text = await this.extractTextFromFile(file);
+    }
+
+    if (format === 'pdf') {
+      layout = await this.extractPdfLayout(file);
+      images = await this.renderPDFPageImages(file, 5, 1.05, 0.72);
+      if (file.size <= 2_200_000) {
+        document = await this.fileAsBase64Part(file, 'application/pdf');
+      } else {
+        warnings.push('Original PDF is large, so GenAI receives extracted text, layout blocks and rendered pages instead.');
+      }
+      if (layout.pageCount > 5) warnings.push(`Resume has ${layout.pageCount} pages; visual parsing covers the first 5 pages and text/layout covers up to 8 pages.`);
+    } else if (format === 'image') {
+      const part = await this.readImageFileAsPart(file, 1600, 0.82);
+      if (part) images = [part];
+      else warnings.push('This image format could not be decoded by the browser. Try PNG, JPG or WebP.');
+      layout = { type: 'image', lines: [] };
+    } else {
+      layout = {
+        type: `${format}-structure`,
+        lines: String(text || '').split('\n').slice(0, 500).map((line, index) => ({
+          index,
+          text: line.slice(0, 500),
+          kind: /^•\s/.test(line) ? 'bullet' : (/^[A-Z][A-Z &/]{3,}$/.test(line.trim()) ? 'heading' : 'text')
+        }))
+      };
+    }
+
+    return { format, fileName: file.name || '', text: text || '', images, document, layout, warnings, structured };
+  }
+
+  assessParseQuality(parsed, sourceText = '') {
+    const issues = [];
+    let score = 0;
+    const data = parsed || {};
+    const source = String(sourceText || '');
+    if (data.name && !/^(resume|profile|contact|candidate)$/i.test(data.name)) score += 15; else issues.push('Candidate name is missing or looks like a heading.');
+    const sourceEmail = (source.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i) || [])[0];
+    if (!sourceEmail || String(data.email || '').toLowerCase() === sourceEmail.toLowerCase()) score += 10; else issues.push('Email in source was not preserved.');
+    if ((data.experience || []).length) score += 20; else issues.push('No experience entries were extracted.');
+    const bullets = (data.experience || []).reduce((sum, exp) => sum + (exp.bullets || []).length, 0)
+      + (data.projects || []).reduce((sum, project) => sum + (project.bullets || []).length, 0);
+    if (bullets >= 3) score += 20; else if (bullets > 0) { score += 10; issues.push('Very few bullets were extracted.'); } else issues.push('No accomplishment bullets were extracted.');
+    const skillCount = Array.isArray(data.skills) ? data.skills.length : Object.values(data.skills || {}).flat().length;
+    if (skillCount >= 5) score += 15; else if (skillCount > 0) { score += 8; issues.push('Skill extraction looks incomplete.'); } else issues.push('No skills were extracted.');
+    if ((data.education || []).length || !/education|degree|university|college|b\.?tech|bachelor|master/i.test(source)) score += 10;
+    else issues.push('Education appears in the source but was not extracted.');
+    const sourceYears = Array.from(new Set(source.match(/\b(?:19|20)\d{2}\b/g) || []));
+    const parsedText = JSON.stringify(data);
+    const preservedYears = sourceYears.filter(year => parsedText.includes(year)).length;
+    if (!sourceYears.length || preservedYears / sourceYears.length >= 0.7) score += 10;
+    else issues.push('Several dates from the source were not preserved.');
+    return { score, issues, bullets, skillCount };
+  }
+
+  async parseFileWithGenAI(file, options = {}) {
+    const bundle = await this.extractDocument(file);
+    if (bundle.structured && options.preferStructuredJson !== false) {
+      return { parsed: bundle.structured, bundle, quality: this.assessParseQuality(bundle.structured, bundle.text), repaired: false };
+    }
+    const localParsed = bundle.text && bundle.text.trim().length >= 20 ? this.parseText(bundle.text) : null;
+    let parsed = await this.parseWithGemini(bundle.text || '', {
+      images: bundle.images,
+      document: bundle.document,
+      layout: bundle.layout,
+      format: bundle.format,
+      warnings: bundle.warnings,
+      apiKey: options.apiKey
+    });
+    if (localParsed) parsed = this.reconcileWithFallback(parsed, localParsed);
+    let quality = this.assessParseQuality(parsed, bundle.text);
+    let repaired = false;
+    if (quality.score < 75 && (bundle.text || bundle.images.length || bundle.document)) {
+      try {
+        const repairedParsed = await this.parseWithGemini(bundle.text || '', {
+          images: bundle.images,
+          document: bundle.document,
+          layout: bundle.layout,
+          format: bundle.format,
+          warnings: bundle.warnings,
+          apiKey: options.apiKey,
+          repairContext: { previous: parsed, issues: quality.issues }
+        });
+        const candidate = localParsed ? this.reconcileWithFallback(repairedParsed, localParsed) : repairedParsed;
+        const candidateQuality = this.assessParseQuality(candidate, bundle.text);
+        if (candidateQuality.score >= quality.score) {
+          parsed = candidate;
+          quality = candidateQuality;
+          repaired = true;
+        }
+      } catch (e) { /* Keep first parse if repair is unavailable. */ }
+    }
+    parsed._parseMeta = {
+      ...(parsed._parseMeta || {}),
+      sourceFormat: bundle.format,
+      layoutType: bundle.layout?.type || bundle.format,
+      qualityScore: quality.score,
+      qualityIssues: quality.issues,
+      repaired,
+      warnings: bundle.warnings
+    };
+    return { parsed, bundle, quality, repaired };
+  }
+
+
+  resumeResponseSchema() {
+    const string = { type: 'STRING' };
+    const stringArray = { type: 'ARRAY', items: string };
+    return {
+      type: 'OBJECT',
+      properties: {
+        name: string, targetTitle: string, email: string, phone: string, location: string,
+        linkedin: string, github: string, portfolio: string, summary: string,
+        skills: { type: 'OBJECT', additionalProperties: stringArray },
+        experience: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+          title: string, company: string, location: string, period: string, bullets: stringArray
+        } } },
+        projects: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+          name: string, role: string, link: string, tech: string, techStack: string, description: string, bullets: stringArray
+        } } },
+        education: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+          degree: string, institution: string, location: string, year: string
+        } } },
+        certifications: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+          name: string, issuer: string, year: string
+        } } },
+        parseMeta: { type: 'OBJECT', properties: {
+          layoutType: string, confidence: { type: 'NUMBER' }, warnings: stringArray, uncertainFields: stringArray
+        } }
+      },
+      required: ['name', 'skills', 'experience', 'projects', 'education', 'certifications']
+    };
+  }
+
+  async parseDirectWithGemini(rawText, apiKey, images = [], options = {}) {
     const modelUrls = [
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent', thinkingMode: 'minimal' },
       { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'minimal' },
@@ -1949,12 +2249,17 @@ Rules:
 5. Group explicitly stated skills into clean Title Case category arrays (e.g., "Technical Skills", "Tools & Platforms", "Soft Skills", "Languages", never raw lowercase keys like "technical") without inventing tools or dropping skills.
 6. Extract ALL projects (name, role/date, link, tech, all bullets), ALL education entries (degrees, PUC/12th, high school, CGPA/percentage, full year range; omit location if already inside institution), and ALL certifications/awards.
 7. LAYOUT AWARENESS: Read 2-column/sidebar/Canva/table sections independently. NEVER merge Skills, Key Skills, Profile, Languages, Contact, Certifications, or Education text into an experience or project bullet. The name is the person's name, never "CONTACT", "PROFILE", or "RESUME".
-Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object of Title Case category arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, link, tech, bullets), education (array with degree, institution, location, year), certifications (array of strings or {name, issuer, year}).`;
+Use the supplied layout blocks and visual/document evidence to resolve columns, sidebars, tables, headers/footers, icons, skill bars, timelines and reading order. Include parseMeta with layoutType, confidence (0-1), warnings and uncertainFields. Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object of Title Case category arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, link, tech, bullets), education (array with degree, institution, location, year), certifications (array of strings or {name, issuer, year}), parseMeta ({layoutType, confidence, warnings, uncertainFields}).`;
 
     const parts = [
       { text: systemPrompt },
-      { text: `Resume content to parse:\n\n${rawText || ''}` }
+      { text: `Source format: ${options.format || 'unknown'}\nWarnings: ${JSON.stringify(options.warnings || [])}\n\nResume content to parse:\n\n${rawText || ''}` }
     ];
+    if (options.layout) parts.push({ text: `LAYOUT EVIDENCE (coordinates/structure; use for reading order, do not copy metadata into resume fields):\n${JSON.stringify(options.layout).slice(0, 60000)}` });
+    if (options.repairContext) parts.push({ text: `REPAIR PASS: The previous parse had these quality issues: ${JSON.stringify(options.repairContext.issues || [])}. Re-read the source and return a complete corrected resume, preserving every correct field and fixing omissions. Previous parse:\n${JSON.stringify(options.repairContext.previous || {}).slice(0, 60000)}` });
+    if (options.document && options.document.data) {
+      parts.push({ inline_data: { mime_type: options.document.mimeType || 'application/pdf', data: options.document.data.replace(/^data:[^;]+;base64,/, '') } });
+    }
 
     if (Array.isArray(images) && images.length > 0) {
       for (const img of images.slice(0, 5)) {
@@ -1970,7 +2275,7 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     }
 
     const postDirect = async (url, thinkingMode) => {
-      const genConfig = { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 16384 };
+      const genConfig = { responseMimeType: 'application/json', responseSchema: this.resumeResponseSchema(), temperature: 0.1, maxOutputTokens: 16384 };
       if (thinkingMode === 'minimal') genConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
       else if (thinkingMode === 'budget0') genConfig.thinkingConfig = { thinkingBudget: 0 };
       return fetch(url, {
@@ -2075,7 +2380,7 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     // Direct Client-Side First: If user entered an API key, call Gemini directly (0 Netlify credits used!)
     if (apiKey) {
       try {
-        return await this.parseDirectWithGemini(rawText, apiKey, options.images);
+        return await this.parseDirectWithGemini(rawText, apiKey, options.images, options);
       } catch (directErr) {
         console.warn('Direct client Gemini call failed, attempting serverless fallback:', directErr);
       }
@@ -2084,10 +2389,16 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     let imgs = Array.isArray(options.images) ? options.images : [];
     let payload = {
       text: rawText,
-      images: imgs
+      images: imgs,
+      document: options.document || null,
+      layout: options.layout || null,
+      format: options.format || 'unknown',
+      warnings: options.warnings || [],
+      repairContext: options.repairContext || null
     };
     // Guard against Vercel serverless 4.5MB body limit on multi-page visual payloads
-    while (imgs.length > 0 && JSON.stringify(payload).length > 3400000) {
+    while ((imgs.length > 0 || payload.document) && JSON.stringify(payload).length > 3400000) {
+      if (payload.document && JSON.stringify(payload).length > 3400000) payload.document = null;
       if (imgs.length === 1 && rawText && rawText.trim().length >= 200) {
         imgs = [];
       } else if (imgs.length > 1) {
@@ -2129,7 +2440,7 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
         });
       } catch (err2) {
         if (apiKey) {
-          return await this.parseDirectWithGemini(rawText, apiKey, options.images);
+          return await this.parseDirectWithGemini(rawText, apiKey, options.images, options);
         }
         throw new Error('Network error reaching resume parsing service. Please check your internet connection.');
       }
@@ -2138,7 +2449,7 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
     // If Netlify credit limit is reached (402 Payment Required or 429)
     if (response.status === 402 || response.status === 429) {
       if (apiKey) {
-        return await this.parseDirectWithGemini(rawText, apiKey, options.images);
+        return await this.parseDirectWithGemini(rawText, apiKey, options.images, options);
       }
       const customErr = new Error('Netlify credit limit reached. Please enter your free Google Gemini API key to parse resumes directly with 0 server costs.');
       customErr.code = 'NO_API_KEY';
@@ -2154,7 +2465,7 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
         throw customErr;
       }
       if (apiKey) {
-        return await this.parseDirectWithGemini(rawText, apiKey, options.images);
+        return await this.parseDirectWithGemini(rawText, apiKey, options.images, options);
       }
       throw new Error(result.message || `AI parsing failed (HTTP ${response.status}).`);
     }
@@ -2369,7 +2680,8 @@ Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, locati
           return this.cleanText([c.name, c.issuer, c.year].filter(Boolean).join(' - '));
         }
         return '';
-      }).filter(Boolean) : []
+      }).filter(Boolean) : [],
+      _parseMeta: (d.parseMeta && typeof d.parseMeta === 'object') ? d.parseMeta : (d._parseMeta || null)
     };
   }
 

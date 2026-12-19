@@ -241,7 +241,7 @@
 
         <!-- Initial Dropzone State -->
         <div class="scanner-dropzone-box" id="scanner-dropzone">
-          <input type="file" id="scanner-resume-file-input" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"
+          <input type="file" id="scanner-resume-file-input" accept=".pdf,.docx,.odt,.rtf,.txt,.md,.html,.htm,.json,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.heic,.heif,.tif,.tiff"
             style="display: none;">
           <div class="scanner-dropzone-icon">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
@@ -252,7 +252,7 @@
             </svg>
           </div>
           <div class="scanner-dropzone-title">Drop your resume here</div>
-          <div class="scanner-dropzone-desc">Supports PDF, Word (.docx), or Image (PNG/JPG)</div>
+          <div class="scanner-dropzone-desc">Supports PDF, DOCX, ODT, RTF, HTML, JSON, text and resume images</div>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-scanner-browse-file"
             style="margin-bottom: 8px;">
             Browse files
@@ -1139,7 +1139,7 @@
 
       <!-- Modal Tabs -->
       <div class="modal-tabs">
-        <button type="button" class="modal-tab-btn active" data-tab="file" id="modal-tab-file">Upload a File (PDF, Word,
+        <button type="button" class="modal-tab-btn active" data-tab="file" id="modal-tab-file">Upload a File (PDF, Word, ODT, RTF, HTML, JSON, Image,
           or TXT)</button>
         <button type="button" class="modal-tab-btn" data-tab="paste" id="modal-tab-paste">Paste Resume Text
           Instead</button>
@@ -1149,7 +1149,7 @@
         <!-- File Dropzone View -->
         <div class="modal-tab-content active" id="modal-content-file">
           <div class="file-dropzone" id="resume-file-dropzone">
-            <input type="file" id="resume-file-input" accept=".pdf,.docx,.txt,.md" style="display: none;">
+            <input type="file" id="resume-file-input" accept=".pdf,.docx,.odt,.rtf,.txt,.md,.html,.htm,.json,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.heic,.heif,.tif,.tiff" style="display: none;">
             <div class="dropzone-icon">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
                 stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); margin-bottom: 8px;">

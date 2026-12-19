@@ -598,7 +598,7 @@ class ResuCraftApp {
       const seq = (this._scannerParseSeq = (this._scannerParseSeq || 0) + 1);
       this._userEditedResume = false;
       this._lastUploadedFile = file;
-      const isImageResume = /\.(?:png|jpe?g|webp)$/i.test(file.name || '');
+      const isImageResume = window.resumeParser.detectResumeFormat(file) === 'image';
       const setStatus = (msg) => {
         if (!scannerDropStatus) return;
         scannerDropStatus.style.display = msg ? 'block' : 'none';
@@ -607,43 +607,33 @@ class ResuCraftApp {
       this._resumeParsing = true;
       setStatus(`Reading ${file.name}...`);
       try {
-        const rawText = isImageResume ? '' : await window.resumeParser.extractTextFromFile(file).catch(() => '');
-        if (seq !== this._scannerParseSeq) return;
-        this._lastExtractedRawText = rawText;
-        setStatus(this.isAiEnabled() ? `AI is reading ${file.name} (layout, sections, every bullet)... this takes ~10-20s` : `Reading ${file.name} locally...`);
-
-        // AI-first: Gemini reads page images + extracted text; heuristic parser is only a safety net
-        let images = [];
-        if (this.isAiEnabled()) {
-          try {
-            if (typeof window.resumeParser.extractVisualParts === 'function') {
-              images = await window.resumeParser.extractVisualParts(file);
-            }
-          } catch (imgErr) { images = []; }
-        }
-
-        const localParsed = rawText && rawText.trim().length >= 20 ? window.resumeParser.parseText(rawText) : null;
         let finalParsed = null;
-        let sourceLabel = this.isAiEnabled() ? 'Gemini AI' : 'Parsed Locally';
-        if (!this.isAiEnabled()) {
-          if (!localParsed) throw new Error('This file needs Gemini AI visual parsing. Enable Gemini AI processing explicitly, or upload a text-based PDF/DOCX for local parsing.');
-          finalParsed = localParsed;
-        } else try {
-          const aiParsed = await window.resumeParser.parseWithGemini(rawText || '', { images });
-          if (seq !== this._scannerParseSeq) return;
-          const aiHasBody = aiParsed && ((aiParsed.experience?.length || 0) + (aiParsed.education?.length || 0) + (aiParsed.projects?.length || 0)) > 0;
-          if (!aiHasBody) throw new Error('AI returned an empty resume');
-          finalParsed = (localParsed && typeof window.resumeParser.reconcileWithFallback === 'function')
-            ? window.resumeParser.reconcileWithFallback(aiParsed, localParsed)
-            : aiParsed;
-        } catch (aiErr) {
-          if (seq !== this._scannerParseSeq) return;
-          if (!localParsed) throw new Error(aiErr.message || 'Could not read this file. Try a text-based PDF or DOCX.');
-          finalParsed = localParsed;
-          sourceLabel = 'Parsed Locally (AI unavailable)';
-          this.showToast('AI reader is unavailable right now, so the local parser was used. Please review your sections in "Edit Resume Content".', 'info');
+        let sourceLabel = this.isAiEnabled() ? 'GenAI Layout Parser' : 'Parsed Locally';
+        if (this.isAiEnabled()) {
+          setStatus(`GenAI is reading ${file.name}: format, layout, sections and every bullet...`);
+          try {
+            const result = await window.resumeParser.parseFileWithGenAI(file);
+            if (seq !== this._scannerParseSeq) return;
+            finalParsed = result.parsed;
+            this._lastExtractedRawText = result.bundle.text || '';
+            sourceLabel = `GenAI ${result.bundle.format.toUpperCase()} · Quality ${result.quality.score}/100${result.repaired ? ' · Repaired' : ''}`;
+          } catch (aiErr) {
+            const bundle = await window.resumeParser.extractDocument(file).catch(() => null);
+            const localParsed = bundle?.structured || (bundle?.text?.trim().length >= 20 ? window.resumeParser.parseText(bundle.text) : null);
+            if (!localParsed) throw aiErr;
+            finalParsed = localParsed;
+            this._lastExtractedRawText = bundle.text || '';
+            sourceLabel = 'Parsed Locally (GenAI unavailable)';
+            this.showToast('GenAI reader is unavailable right now, so the local parser was used. Please review your sections.', 'info');
+          }
+        } else {
+          const bundle = await window.resumeParser.extractDocument(file);
+          this._lastExtractedRawText = bundle.text || '';
+          finalParsed = bundle.structured || (bundle.text?.trim().length >= 20 ? window.resumeParser.parseText(bundle.text) : null);
+          if (!finalParsed) throw new Error('This file needs GenAI visual/layout parsing. Enable Gemini AI processing explicitly, or upload a text-based PDF/DOCX/ODT/RTF for local parsing.');
         }
-
+        const aiHasBody = finalParsed && ((finalParsed.experience?.length || 0) + (finalParsed.education?.length || 0) + (finalParsed.projects?.length || 0)) > 0;
+        if (!aiHasBody) throw new Error('The parser could not find resume sections in this file. Try a clearer PDF/image or paste the resume text.');
         applyParsedToScanner(finalParsed, sourceLabel);
         setStatus('');
         this.showToast(`Loaded ${finalParsed.name || file.name}. Paste the job description and click "Evaluate & Tailor Resume".`, 'success');
@@ -2019,7 +2009,7 @@ class ResuCraftApp {
     const runAiDeepParse = async (customKey = '') => {
       this.setAiEnabled(true); // Clicking an explicit AI action is the opt-in.
       const textToParse = lastExtractedRawText || this._lastExtractedRawText || (pasteTextarea ? pasteTextarea.value.trim() : '');
-      const hasVisualFile = Boolean(this._lastUploadedFile && this._lastUploadedFile.name && /\.(?:pdf|png|jpe?g|webp)$/i.test(this._lastUploadedFile.name));
+      const hasVisualFile = Boolean(this._lastUploadedFile && this._lastUploadedFile.name);
       if ((!textToParse || textToParse.length < 20) && !hasVisualFile) {
         const msg = 'Please upload a resume file or paste resume text first.';
         if (aiStatus) {
@@ -2055,24 +2045,24 @@ class ResuCraftApp {
       }
 
       try {
-        const images = (hasVisualFile && typeof window.resumeParser.extractVisualParts === 'function')
-          ? await window.resumeParser.extractVisualParts(this._lastUploadedFile)
-          : [];
-        const rawGeminiParsed = await window.resumeParser.parseWithGemini(textToParse || '', {
-          apiKey: customKey || (userKeyInput ? userKeyInput.value.trim() : ''),
-          images
-        });
-        const localFallback = textToParse && textToParse.length >= 20 ? window.resumeParser.parseText(textToParse) : null;
-        const geminiParsed = (localFallback && typeof window.resumeParser.reconcileWithFallback === 'function')
-          ? window.resumeParser.reconcileWithFallback(rawGeminiParsed, localFallback)
-          : rawGeminiParsed;
-
+        let geminiParsed;
+        let parseQuality = null;
+        if (hasVisualFile) {
+          const result = await window.resumeParser.parseFileWithGenAI(this._lastUploadedFile, { apiKey: keyOverride || '' });
+          geminiParsed = result.parsed;
+          parseQuality = result.quality;
+          this._lastExtractedRawText = result.bundle.text || textToParse;
+        } else {
+          const rawGeminiParsed = await window.resumeParser.parseWithGemini(textToParse || '', { apiKey: keyOverride || '' });
+          const localFallback = textToParse && textToParse.length >= 20 ? window.resumeParser.parseText(textToParse) : null;
+          geminiParsed = localFallback ? window.resumeParser.reconcileWithFallback(rawGeminiParsed, localFallback) : rawGeminiParsed;
+        }
         if (aiKeyBox) aiKeyBox.style.display = 'none';
         showParsedPreview(geminiParsed, true);
 
         const badge = document.getElementById('preview-status-badge');
         if (badge) {
-          badge.innerHTML = 'AI Deep Parse Complete (Gemini Flash)';
+          badge.innerHTML = parseQuality ? `GenAI Layout Parse Complete · Quality ${parseQuality.score}/100` : 'GenAI Layout Parse Complete';
           badge.style.color = '#047857';
         }
 
@@ -2164,7 +2154,7 @@ class ResuCraftApp {
     const processFile = async (file) => {
       if (!file) return;
       this._lastUploadedFile = file;
-      const isImageResume = /\.(?:png|jpe?g|webp)$/i.test(file.name || '');
+      const isImageResume = window.resumeParser.detectResumeFormat(file) === 'image';
       if (submitBtn) submitBtn.disabled = true;
       const readingMsg = this.isAiEnabled() ? `AI is reading <strong>${this.escapeHtml(file.name)}</strong> (layout, sections, every bullet)...` : `Reading <strong>${this.escapeHtml(file.name)}</strong> locally...`;
       if (fileStatus) fileStatus.innerHTML = readingMsg;
@@ -2184,26 +2174,19 @@ class ResuCraftApp {
           throw new Error('Image resumes need Gemini AI visual parsing. Select AI Deep Parse to opt in, or upload a text-based PDF/DOCX for local parsing.');
         }
         if (isAiActive || (isImageResume && this.isAiEnabled()) || (!localFallback && this.isAiEnabled())) {
-          let images = [];
           try {
-            if (typeof window.resumeParser.extractVisualParts === 'function') {
-              images = await window.resumeParser.extractVisualParts(file);
-            }
-          } catch (e) { images = []; }
-          try {
-            const rawGeminiParsed = await window.resumeParser.parseWithGemini(text || '', {
-              apiKey: (userKeyInput ? userKeyInput.value.trim() : ''),
-              images
+            const result = await window.resumeParser.parseFileWithGenAI(file, {
+              apiKey: (userKeyInput ? userKeyInput.value.trim() : '')
             });
-            const finalParsed = (localFallback && typeof window.resumeParser.reconcileWithFallback === 'function')
-              ? window.resumeParser.reconcileWithFallback(rawGeminiParsed, localFallback)
-              : rawGeminiParsed;
+            const finalParsed = result.parsed;
+            lastExtractedRawText = result.bundle.text || text;
+            this._lastExtractedRawText = lastExtractedRawText;
             const successMsg = `<strong>Gemini AI read ${this.escapeHtml(file.name)} cleanly.</strong>`;
             if (fileStatus) fileStatus.innerHTML = successMsg;
             if (scannerDropStatus) scannerDropStatus.innerHTML = successMsg;
             const badge = document.getElementById('preview-status-badge');
             if (badge) {
-              badge.innerHTML = 'AI Deep Parse Complete (Gemini Flash)';
+              badge.innerHTML = `GenAI Layout Parse Complete · Quality ${result.quality.score}/100`;
               badge.style.color = '#047857';
             }
             if (aiStatus) aiStatus.style.display = 'none';

@@ -78,3 +78,7 @@ The build copies only production assets into `public/`. Tests, scratch files, ra
 - Multiple locally saved resume versions and a local application tracker.
 - DOCX export in addition to PDF/print and plain-text copy.
 - Lazy-loaded PDF/DOCX readers, keyboard-accessible modals/tabs/accordions and reduced-motion support.
+
+## GenAI layout parser
+
+With explicit Gemini opt-in, ResuCraft builds a layout-aware parsing bundle from PDF, DOCX, ODT, RTF, HTML, JSON, text/markdown and resume images. PDFs contribute extracted text, page-layout blocks/links, rendered pages and, when small enough, the original PDF. Gemini returns a structured schema with parse metadata; ResuCraft scores coverage and runs one repair pass when extraction quality is low. Legacy `.doc` files must be saved as `.docx` or PDF first.

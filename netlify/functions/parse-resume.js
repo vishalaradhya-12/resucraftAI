@@ -20,6 +20,8 @@ const MAX_TEXT_CHARS = 120_000;
 const MAX_JD_CHARS = 30_000;
 const MAX_IMAGES = 5;
 const MAX_IMAGE_BASE64_CHARS = 1_500_000;
+const MAX_DOCUMENT_BASE64_CHARS = 3_000_000;
+const MAX_LAYOUT_CHARS = 80_000;
 const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const rateLimitBuckets = new Map();
 
@@ -103,7 +105,35 @@ function validatePayload(payload) {
       if (base64.length > MAX_IMAGE_BASE64_CHARS || !/^[A-Za-z0-9+/=\s]+$/.test(base64)) return 'Image payload is invalid or too large.';
     }
   }
+  if (payload.document !== undefined && payload.document !== null) {
+    const doc = payload.document;
+    if (!doc || doc.mimeType !== 'application/pdf' || typeof doc.data !== 'string') return 'Unsupported document payload.';
+    const base64 = doc.data.replace(/^data:[^;]+;base64,/, '');
+    if (base64.length > MAX_DOCUMENT_BASE64_CHARS || !/^[A-Za-z0-9+/=\s]+$/.test(base64)) return 'Document payload is invalid or too large.';
+  }
+  if (payload.layout !== undefined && payload.layout !== null && JSON.stringify(payload.layout).length > MAX_LAYOUT_CHARS) return 'Layout payload is too large.';
+  if (payload.format !== undefined && (typeof payload.format !== 'string' || payload.format.length > 30)) return 'Invalid source format.';
+  if (payload.repairContext !== undefined && payload.repairContext !== null && JSON.stringify(payload.repairContext).length > 80_000) return 'Repair context is too large.';
   return null;
+}
+
+function resumeResponseSchema() {
+  const string = { type: 'STRING' };
+  const stringArray = { type: 'ARRAY', items: string };
+  return {
+    type: 'OBJECT',
+    properties: {
+      name: string, targetTitle: string, email: string, phone: string, location: string,
+      linkedin: string, github: string, portfolio: string, summary: string,
+      skills: { type: 'OBJECT', additionalProperties: stringArray },
+      experience: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title: string, company: string, location: string, period: string, bullets: stringArray } } },
+      projects: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: string, role: string, link: string, tech: string, techStack: string, description: string, bullets: stringArray } } },
+      education: { type: 'ARRAY', items: { type: 'OBJECT', properties: { degree: string, institution: string, location: string, year: string } } },
+      certifications: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: string, issuer: string, year: string } } },
+      parseMeta: { type: 'OBJECT', properties: { layoutType: string, confidence: { type: 'NUMBER' }, warnings: stringArray, uncertainFields: stringArray } }
+    },
+    required: ['name', 'skills', 'experience', 'projects', 'education', 'certifications']
+  };
 }
 
 const SYSTEM_INSTRUCTION = `You are an expert ATS Resume Parsing Engine. Your job is to extract all information from the provided raw resume into a strictly structured, clean JSON object.
@@ -119,7 +149,8 @@ Follow these critical extraction rules:
 7. Education: Extract degrees/certifications/schooling (including Engineering, PUC/12th, High School/10th, CGPA/percentage), institutions, locations, and graduation years. Only populate "location" if it is NOT already included inside "institution" (never duplicate the city/state).
 8. Certifications: Extract certification names, issuing bodies, courses, and training summaries without breaking multi-line sentences into fragments.
 8b. LAYOUT AWARENESS: Resumes may be 2-column (sidebar + main), Canva/graphic, tables, or scanned. Read each column/section independently. NEVER merge content from one section into another: Skills, Key Skills, Profile, Languages, Contact, Certifications, and Education text must NEVER appear inside an experience or project bullet, and section headings (e.g. "KEY SKILLS", "PROJECTS", "K E Y S K I L L S") must never appear in bullet text. The name is the person's name, never a heading like "CONTACT", "PROFILE", "RESUME" or "CURRICULUM VITAE". If a section has labeled paragraphs (e.g. "LINUX: Configured VMs..."), store the label as a skills category and split the paragraph into its individual comma/sentence-separated items verbatim.
-8c. MISSING OPTIONAL FIELDS: When an optional field (such as location, github, portfolio, project link, or project role) is not explicitly written in the resume, output "" (empty string). NEVER write placeholders like "Not Specified", "N/A", "None", or invent project roles like "Lead" or "Developer".
+8c. MULTIMODAL LAYOUT: Use original PDF/page images and layout coordinates/structure to resolve single-column, two-column, sidebar, table, timeline, icon, skill-bar, header/footer and scanned layouts. Determine reading order visually; do not let extracted-text order override the document layout. Include parseMeta.layoutType, confidence from 0 to 1, warnings and uncertainFields.
+8d. MISSING OPTIONAL FIELDS: When an optional field (such as location, github, portfolio, project link, or project role) is not explicitly written in the resume, output "" (empty string). NEVER write placeholders like "Not Specified", "N/A", "None", or invent project roles like "Lead" or "Developer".
 9. Output ONLY the raw JSON object matching this exact schema:
 {
   "name": "Candidate Full Name",
@@ -175,7 +206,13 @@ Follow these critical extraction rules:
       "issuer": "Issuing Body",
       "year": "Year"
     }
-  ]
+  ],
+  "parseMeta": {
+    "layoutType": "single-column|two-column|sidebar|table|timeline|scanned|image|other",
+    "confidence": 0.95,
+    "warnings": [],
+    "uncertainFields": []
+  }
 }`;
 
 const TAILOR_SYSTEM_INSTRUCTION = `You are a Principal Technical Resume Writer. Rewrite ONLY the provided resume bullet(s) so the specified target JD skills or tools weave naturally and credibly into the candidate's ACTUAL domain and role.
@@ -348,8 +385,16 @@ exports.handler = async function (event, context) {
             { text: SYSTEM_INSTRUCTION }
           ];
 
+    if (!isAuxMode) {
+      parts.push({ text: `SOURCE FORMAT: ${payload.format || 'unknown'}\nINGESTION WARNINGS: ${JSON.stringify(payload.warnings || [])}` });
+      if (payload.layout) parts.push({ text: `LAYOUT EVIDENCE (coordinates/structure; use for reading order, never copy metadata into resume fields):\n${JSON.stringify(payload.layout).slice(0, 60000)}` });
+      if (payload.repairContext) parts.push({ text: `REPAIR PASS: Previous parse quality issues: ${JSON.stringify(payload.repairContext.issues || [])}. Re-read all source evidence and return a complete corrected resume. Previous parse:\n${JSON.stringify(payload.repairContext.previous || {}).slice(0, 60000)}` });
+    }
     if (!isAuxMode && text) {
       parts.push({ text: `RAW RESUME CONTENT TO EXTRACT:\n\n${text}` });
+    }
+    if (!isAuxMode && payload.document && payload.document.data) {
+      parts.push({ inlineData: { mimeType: 'application/pdf', data: payload.document.data.replace(/^data:[^;]+;base64,/, '') } });
     }
 
     if (!isAuxMode && Array.isArray(images) && images.length > 0) {
@@ -388,7 +433,8 @@ exports.handler = async function (event, context) {
       const genConfig = {
         temperature: isAuxMode ? 0.2 : 0.1,
         maxOutputTokens: isAuxMode ? 8192 : 16384,
-        responseMimeType: 'application/json'
+        responseMimeType: 'application/json',
+        ...(isAuxMode ? {} : { responseSchema: resumeResponseSchema() })
       };
       if (thinkingMode === 'minimal') {
         genConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };

@@ -1582,4 +1582,35 @@ test('42. Patch 3: lazy document libraries and accessibility hooks', () => {
 });
 
 
+test('43. GenAI ingestion detects and extracts RTF, HTML, JSON, ODT and image formats', () => {
+  assert.strictEqual(parser.detectResumeFormat({ name: 'resume.odt', type: '' }), 'odt');
+  assert.strictEqual(parser.detectResumeFormat({ name: 'resume.rtf', type: '' }), 'rtf');
+  assert.strictEqual(parser.detectResumeFormat({ name: 'resume.html', type: '' }), 'html');
+  assert.strictEqual(parser.detectResumeFormat({ name: 'resume.json', type: '' }), 'json');
+  assert.strictEqual(parser.detectResumeFormat({ name: 'resume.heic', type: '' }), 'image');
+  assert.ok(parser.extractRtfText('{\\rtf1\\ansi Candidate\\par SQL\\par}').includes('Candidate'));
+  assert.ok(parser.extractHtmlText('<h1>Candidate</h1><ul><li>SQL</li></ul>').includes('• SQL'));
+  const index = fs.readFileSync('index.html', 'utf8');
+  assert.ok(index.includes('.odt') && index.includes('.rtf') && index.includes('.heic'));
+});
+
+test('44. GenAI layout bundle, structured schema and quality repair are wired', () => {
+  const parserSrc = fs.readFileSync('js/resume-parser.js', 'utf8');
+  const serverSrc = fs.readFileSync('netlify/functions/parse-resume.js', 'utf8');
+  const appSrc = fs.readFileSync('js/app.js', 'utf8');
+  assert.ok(parserSrc.includes('extractDocument') && parserSrc.includes('extractPdfLayout'));
+  assert.ok(parserSrc.includes('parseFileWithGenAI') && parserSrc.includes('assessParseQuality'));
+  assert.ok(parserSrc.includes('responseSchema') && serverSrc.includes('responseSchema'));
+  assert.ok(serverSrc.includes('LAYOUT EVIDENCE') && serverSrc.includes('REPAIR PASS'));
+  assert.ok(appSrc.includes('parseFileWithGenAI'));
+  const quality = parser.assessParseQuality({
+    name: 'Candidate One', email: 'candidate@example.com',
+    skills: { Data: ['SQL', 'Python', 'Power BI', 'Excel', 'Tableau'] },
+    experience: [{ title: 'Analyst', company: 'Acme', period: '2022 - 2025', bullets: ['Built reports.', 'Automated checks.', 'Improved accuracy.'] }],
+    education: [{ degree: 'B.Tech', institution: 'Example University', year: '2021' }], projects: []
+  }, 'Candidate One candidate@example.com Education B.Tech 2021 Analyst 2022 2025');
+  assert.strictEqual(quality.score, 100);
+});
+
+
 runAll();
