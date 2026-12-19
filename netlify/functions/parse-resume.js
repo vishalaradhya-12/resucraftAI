@@ -149,8 +149,9 @@ Follow these critical extraction rules:
 7. Education: Extract degrees/certifications/schooling (including Engineering, PUC/12th, High School/10th, CGPA/percentage), institutions, locations, and graduation years. Only populate "location" if it is NOT already included inside "institution" (never duplicate the city/state).
 8. Certifications: Extract certification names, issuing bodies, courses, and training summaries without breaking multi-line sentences into fragments.
 8b. LAYOUT AWARENESS: Resumes may be 2-column (sidebar + main), Canva/graphic, tables, or scanned. Read each column/section independently. NEVER merge content from one section into another: Skills, Key Skills, Profile, Languages, Contact, Certifications, and Education text must NEVER appear inside an experience or project bullet, and section headings (e.g. "KEY SKILLS", "PROJECTS", "K E Y S K I L L S") must never appear in bullet text. The name is the person's name, never a heading like "CONTACT", "PROFILE", "RESUME" or "CURRICULUM VITAE". If a section has labeled paragraphs (e.g. "LINUX: Configured VMs..."), store the label as a skills category and split the paragraph into its individual comma/sentence-separated items verbatim.
-8c. MULTIMODAL LAYOUT: Use original PDF/page images and layout coordinates/structure to resolve single-column, two-column, sidebar, table, timeline, icon, skill-bar, header/footer and scanned layouts. Determine reading order visually; do not let extracted-text order override the document layout. Include parseMeta.layoutType, confidence from 0 to 1, warnings and uncertainFields.
-8d. MISSING OPTIONAL FIELDS: When an optional field (such as location, github, portfolio, project link, or project role) is not explicitly written in the resume, output "" (empty string). NEVER write placeholders like "Not Specified", "N/A", "None", or invent project roles like "Lead" or "Developer".
+8c. EXPERIENCE GROUPING: Create one experience entry per employer/role, never one entry per line or sentence. If accomplishments are written as paragraphs without bullet markers, split them into faithful bullet strings. Do not leave bullets empty when the source contains accomplishment text.
+8d. MULTIMODAL LAYOUT: Use original PDF/page images and layout coordinates/structure to resolve single-column, two-column, sidebar, table, timeline, icon, skill-bar, header/footer and scanned layouts. Determine reading order visually; do not let extracted-text order override the document layout. Include parseMeta.layoutType, confidence from 0 to 1, warnings and uncertainFields.
+8e. MISSING OPTIONAL FIELDS: When an optional field (such as location, github, portfolio, project link, or project role) is not explicitly written in the resume, output "" (empty string). NEVER write placeholders like "Not Specified", "N/A", "None", or invent project roles like "Lead" or "Developer".
 9. Output ONLY the raw JSON object matching this exact schema:
 {
   "name": "Candidate Full Name",
@@ -426,7 +427,7 @@ exports.handler = async function (event, context) {
     const triedUrls = new Set();
     const startedAt = Date.now();
     const TOTAL_BUDGET_MS = 55000;
-    const perModelTimeoutMs = isAuxMode ? 14000 : 15000;
+    const perModelTimeoutMs = isAuxMode ? 14000 : 9000;
 
     const postToGemini = async (url, thinkingMode) => {
       const geminiUrl = url;
