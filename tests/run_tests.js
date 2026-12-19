@@ -1601,6 +1601,8 @@ test('44. GenAI layout bundle, structured schema and quality repair are wired', 
   assert.ok(parserSrc.includes('extractDocument') && parserSrc.includes('extractPdfLayout'));
   assert.ok(parserSrc.includes('parseFileWithGenAI') && parserSrc.includes('assessParseQuality'));
   assert.ok(parserSrc.includes('responseSchema') && serverSrc.includes('responseSchema'));
+  assert.ok(!parserSrc.includes('additionalProperties') && !serverSrc.includes('additionalProperties'));
+  assert.ok(serverSrc.includes('&& !payload.document'));
   assert.ok(serverSrc.includes('LAYOUT EVIDENCE') && serverSrc.includes('REPAIR PASS'));
   assert.ok(appSrc.includes('parseFileWithGenAI'));
   const quality = parser.assessParseQuality({

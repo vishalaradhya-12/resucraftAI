@@ -125,7 +125,7 @@ function resumeResponseSchema() {
     properties: {
       name: string, targetTitle: string, email: string, phone: string, location: string,
       linkedin: string, github: string, portfolio: string, summary: string,
-      skills: { type: 'OBJECT', additionalProperties: stringArray },
+      skills: { type: 'OBJECT', properties: { 'Technical Skills': stringArray, 'Tools & Platforms': stringArray, 'Domain Expertise': stringArray, 'Core Competencies': stringArray, 'Soft Skills': stringArray, Languages: stringArray } },
       experience: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title: string, company: string, location: string, period: string, bullets: stringArray } } },
       projects: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: string, role: string, link: string, tech: string, techStack: string, description: string, bullets: stringArray } } },
       education: { type: 'ARRAY', items: { type: 'OBJECT', properties: { degree: string, institution: string, location: string, year: string } } },
@@ -341,7 +341,7 @@ exports.handler = async function (event, context) {
     const isTailorFullMode = payload.mode === 'tailor_full' && payload.resume && typeof payload.resume === 'object' && typeof payload.jdText === 'string';
     const isAuxMode = isTailorMode || isJdMode || isTailorFullMode;
     const { text, images } = payload;
-    if (!isAuxMode && !text && (!images || images.length === 0)) {
+    if (!isAuxMode && !text && (!images || images.length === 0) && !payload.document) {
       return {
         statusCode: 400,
         headers,

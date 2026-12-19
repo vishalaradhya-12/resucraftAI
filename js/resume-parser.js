@@ -2210,7 +2210,7 @@ class ResumeParser {
       properties: {
         name: string, targetTitle: string, email: string, phone: string, location: string,
         linkedin: string, github: string, portfolio: string, summary: string,
-        skills: { type: 'OBJECT', additionalProperties: stringArray },
+        skills: { type: 'OBJECT', properties: { 'Technical Skills': stringArray, 'Tools & Platforms': stringArray, 'Domain Expertise': stringArray, 'Core Competencies': stringArray, 'Soft Skills': stringArray, Languages: stringArray } },
         experience: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
           title: string, company: string, location: string, period: string, bullets: stringArray
         } } },
