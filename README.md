@@ -2,7 +2,7 @@
 
 **A free, local-first resume optimization engine that estimates resume-to-job-description match in real time. Gemini AI processing is optional and off until the user opts in.**
 
-🌐 **[Live Demo →](https://resucraftaai.netlify.app)**
+🌐 **[Live Demo →](https://resucraftai.vercel.app)**
 
 ---
 
@@ -30,8 +30,8 @@ ResuCraft AI estimates how well a resume matches a job description using transpa
 
 ```bash
 # Clone the repo
-git clone https://github.com/your-username/resucraft-ai.git
-cd resucraft-ai
+git clone https://github.com/vishalaradhya-12/resucraftAI.git
+cd resucraftAI
 
 # Run locally (no npm install needed)
 python3 -m http.server 3000

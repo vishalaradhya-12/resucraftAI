@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://resucraftaai.netlify.app/sitemap.xml
+Sitemap: https://resucraftai.vercel.app/sitemap.xml

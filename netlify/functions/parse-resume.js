@@ -10,6 +10,7 @@
  */
 
 const DEFAULT_ALLOWED_ORIGINS = [
+  'https://resucraftai.vercel.app',
   'https://resucraftaai.netlify.app',
   'https://resucraft.ai',
   'https://www.resucraft.ai'
