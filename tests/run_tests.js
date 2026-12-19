@@ -1605,6 +1605,8 @@ test('44. GenAI layout bundle, structured schema and quality repair are wired', 
   assert.ok(serverSrc.includes('&& !payload.document'));
   assert.ok(serverSrc.includes('LAYOUT EVIDENCE') && serverSrc.includes('REPAIR PASS'));
   assert.ok(appSrc.includes('parseFileWithGenAI'));
+  assert.ok(parserSrc.includes('hasStrongTextAndImages') && parserSrc.includes('quality.score < 85'));
+  assert.ok(parserSrc.includes('over-split'));
   const quality = parser.assessParseQuality({
     name: 'Candidate One', email: 'candidate@example.com',
     skills: { Data: ['SQL', 'Python', 'Power BI', 'Excel', 'Tableau'] },

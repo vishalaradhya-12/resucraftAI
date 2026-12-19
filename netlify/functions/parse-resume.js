@@ -426,7 +426,7 @@ exports.handler = async function (event, context) {
     const triedUrls = new Set();
     const startedAt = Date.now();
     const TOTAL_BUDGET_MS = 55000;
-    const perModelTimeoutMs = isAuxMode ? 14000 : 22000;
+    const perModelTimeoutMs = isAuxMode ? 14000 : 15000;
 
     const postToGemini = async (url, thinkingMode) => {
       const geminiUrl = url;
@@ -641,6 +641,7 @@ exports.handler = async function (event, context) {
       body: JSON.stringify({
         success: true,
         model: usedModel,
+        attempts,
         data: parsedResume
       })
     };

@@ -2103,8 +2103,11 @@ class ResumeParser {
     if (format === 'pdf') {
       layout = await this.extractPdfLayout(file);
       images = await this.renderPDFPageImages(file, 5, 1.05, 0.72);
-      if (file.size <= 2_200_000) {
+      const hasStrongTextAndImages = String(text || '').trim().length >= 200 && images.length > 0;
+      if (!hasStrongTextAndImages && file.size <= 2_200_000) {
         document = await this.fileAsBase64Part(file, 'application/pdf');
+      } else if (hasStrongTextAndImages) {
+        warnings.push('Original PDF omitted because extracted text plus rendered pages gave GenAI a cleaner layout bundle.');
       } else {
         warnings.push('Original PDF is large, so GenAI receives extracted text, layout blocks and rendered pages instead.');
       }
@@ -2136,7 +2139,9 @@ class ResumeParser {
     if (data.name && !/^(resume|profile|contact|candidate)$/i.test(data.name)) score += 15; else issues.push('Candidate name is missing or looks like a heading.');
     const sourceEmail = (source.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i) || [])[0];
     if (!sourceEmail || String(data.email || '').toLowerCase() === sourceEmail.toLowerCase()) score += 10; else issues.push('Email in source was not preserved.');
-    if ((data.experience || []).length) score += 20; else issues.push('No experience entries were extracted.');
+    if ((data.experience || []).length && (data.experience || []).length <= 12) score += 20;
+    else if ((data.experience || []).length > 12) issues.push(`Experience was over-split into ${(data.experience || []).length} entries.`);
+    else issues.push('No experience entries were extracted.');
     const bullets = (data.experience || []).reduce((sum, exp) => sum + (exp.bullets || []).length, 0)
       + (data.projects || []).reduce((sum, project) => sum + (project.bullets || []).length, 0);
     if (bullets >= 3) score += 20; else if (bullets > 0) { score += 10; issues.push('Very few bullets were extracted.'); } else issues.push('No accomplishment bullets were extracted.');
@@ -2169,7 +2174,7 @@ class ResumeParser {
     if (localParsed) parsed = this.reconcileWithFallback(parsed, localParsed);
     let quality = this.assessParseQuality(parsed, bundle.text);
     let repaired = false;
-    if (quality.score < 75 && (bundle.text || bundle.images.length || bundle.document)) {
+    if (quality.score < 85 && (bundle.text || bundle.images.length || bundle.document)) {
       try {
         const repairedParsed = await this.parseWithGemini(bundle.text || '', {
           images: bundle.images,
@@ -2644,7 +2649,7 @@ Use the supplied layout blocks and visual/document evidence to resolve columns, 
       portfolio: cleanOpt(d.portfolio),
       summary: cleanOpt(d.summary),
       skills,
-      experience: Array.isArray(d.experience) ? d.experience.map((exp, idx) => {
+      experience: Array.isArray(d.experience) ? d.experience.filter(exp => exp && (exp.title || exp.company || (exp.bullets || []).length)).slice(0, 30).map((exp, idx) => {
         const company = cleanOpt(exp.company);
         return {
           id: 'exp-ai-' + Date.now() + '-' + idx,
