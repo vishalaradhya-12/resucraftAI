@@ -888,8 +888,15 @@ mark.kw-matched {
     overflow: hidden !important;
   }
 
-  .app-header,
-  .results-header-bar,
+  body .app-header,
+  body .results-header-bar,
+  #view-results .canvas-toolbar,
+  #view-results .template-selector-zone,
+  #view-results .toolbar-left,
+  #view-results .toolbar-right,
+  #view-results .mobile-back-bar,
+  #view-results .mobile-segmented-bar,
+  #view-results .left-cockpit,
   #view-scanner,
   .mobile-segmented-bar,
   .mobile-back-bar,

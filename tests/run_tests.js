@@ -1643,4 +1643,45 @@ test('45. Label synonyms extract name, phone, email and location deterministical
 });
 
 
+
+test('46. Label variants match and adjacent headings never invent profiles', () => {
+  const variants = parser.extractLabelledFields([
+    'Mobile No.: +91 98765 43210',
+    'E-Mail ID: asha@example.com',
+    'Present Address: MG Road, Bengaluru',
+    'Name of Candidate: Asha Rao'
+  ].join('\n'));
+  assert.strictEqual(variants.phone, '+91 98765 43210');
+  assert.strictEqual(variants.email, 'asha@example.com');
+  assert.strictEqual(variants.location, 'MG Road, Bengaluru');
+  assert.strictEqual(variants.name, 'Asha Rao');
+  const inline = parser.extractLabelledFields('• Phone: 9876543210 | Email: asha@example.com');
+  assert.strictEqual(inline.phone, '9876543210');
+  assert.strictEqual(inline.email, 'asha@example.com');
+  // "GitHub" as a skill, followed by the next heading, is not a profile.
+  const skill = parser.extractLabelledFields('Microsoft Excel\nGitHub\nAreas of Interest');
+  assert.strictEqual(skill.github, undefined);
+  const labelled = parser.extractLabelledFields('GitHub: asha');
+  assert.strictEqual(labelled.github, 'github.com/asha');
+  // A bare contact label in scrambled Canva order is not the candidate name.
+  const scrambled = parser.parseText('Contact\nEducation\n9876543210\nPhone\nasha@example.com\nEmail');
+  assert.notStrictEqual(scrambled.name, 'Phone');
+});
+
+test('47. Print export hides editor UI and quality catches polluted parses', () => {
+  const css = fs.readFileSync('css/resume-templates.css', 'utf8');
+  assert.ok(css.includes('#view-results .canvas-toolbar'));
+  const bad = parser.assessParseQuality({
+    name: 'DATAANALYST', email: 'candidate@example.com',
+    summary: 'Analyst Contact Phone Email Address Example Street',
+    skills: { Technical: ['SQL', 'Excel', 'Power BI', 'Python', 'DAX'] },
+    experience: [{ title: 'Data Analyst - wait: Title is Data Analyst', company: '', period: '', bullets: ['Built dashboards.'] }],
+    projects: [], education: [], certifications: []
+  }, 'Candidate Data Analyst Education Master Certification SQL Bootcamp Academic Project 2022');
+  assert.ok(bad.score < 60, `Expected polluted parse below 60, got ${bad.score}`);
+  assert.ok(bad.issues.some(i => /name/i.test(i)));
+  assert.ok(bad.issues.some(i => /Certifications/.test(i)));
+});
+
+
 runAll();

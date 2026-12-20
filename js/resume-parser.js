@@ -1008,25 +1008,31 @@ class ResumeParser {
     const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
       .split('\n').map(line => line.trim()).filter(Boolean);
     const synonyms = {
-      name: ['candidate name', 'applicant name', 'full name', 'name'],
-      phone: ['phone number', 'phone no', 'mobile number', 'mobile no', 'contact number', 'contact no', 'telephone number', 'telephone', 'phone', 'mobile', 'contact', 'cell', 'tel'],
+      name: ['name of candidate', 'candidate name', 'applicant name', 'full name', 'candidate', 'name'],
+      phone: ['phone number', 'phone no', 'mobile number', 'mobile no', 'contact number', 'contact no', 'telephone number', 'telephone no', 'cell number', 'cell no', 'whatsapp number', 'whatsapp no', 'whatsapp', 'telephone', 'phone', 'mobile', 'contact', 'cell', 'tel', 'mob', 'ph'],
       email: ['email address', 'email id', 'e-mail address', 'e-mail id', 'email', 'e-mail', 'mail id', 'mail'],
-      location: ['current location', 'location', 'address', 'city'],
+      location: ['current location', 'present address', 'permanent address', 'current city', 'location', 'address', 'city'],
       linkedin: ['linkedin profile', 'linkedin url', 'linkedin'],
       github: ['github profile', 'github url', 'github'],
       portfolio: ['portfolio url', 'portfolio', 'personal website', 'website', 'web site']
     };
-    const labelToField = new Map();
-    for (const [field, labels] of Object.entries(synonyms)) {
-      for (const label of labels) labelToField.set(label, field);
-    }
     const normaliseLabel = value => String(value || '').toLowerCase()
       .replace(/[^a-z]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const labelToField = new Map();
+    for (const [field, labels] of Object.entries(synonyms)) {
+      // Keys must go through the same normalisation as input labels,
+      // otherwise hyphenated synonyms ("e-mail id") can never match.
+      for (const label of labels) labelToField.set(normaliseLabel(label), field);
+    }
+    // Section headings / bare labels are never field values. Without this,
+    // a "GitHub" skill line followed by "Areas of Interest" invents
+    // github.com/Areas, and that invention overrides the GenAI parse.
+    const nonValueRe = /^(?:areas? of (?:interest|expertise)|interests?|hobbies|skills?|technical skills|education|experience|work experience|summary|profile|contact(?: details| info| information)?|phone|mobile|email|e mail|address|location|name|linkedin|github|portfolio|website|languages?|certifications?|projects?|references?|declaration)$/i;
     const cleanValue = value => String(value || '').trim()
       .replace(/^[:|•\-–—\s]+/, '').replace(/[|•\s]+$/, '').trim();
-    const valid = (field, value) => {
+    const valid = (field, value, adjacent = false) => {
       const v = cleanValue(value);
-      if (!v || v.length > 180) return '';
+      if (!v || v.length > 180 || nonValueRe.test(normaliseLabel(v))) return '';
       if (field === 'phone') {
         const match = v.match(/\+?[\d][\d\s().-]{6,}\d/);
         if (!match) return '';
@@ -1043,29 +1049,38 @@ class ResumeParser {
       }
       if (field === 'linkedin' || field === 'github' || field === 'portfolio') {
         const token = v.split(/[\s|•]+/).filter(Boolean)[0] || '';
+        // A bare username is only trusted on the same line as its label
+        // ("GitHub: asha"). On an adjacent line it must look like a handle
+        // (contains - _ . or a digit), so the next section heading or skill
+        // after a "GitHub"/"LinkedIn" skill line is never turned into a URL.
+        const bareOk = /^[a-zA-Z0-9_.-]+$/.test(token) && (!adjacent || /[-_.\d]/.test(token));
         if (field === 'linkedin') {
           const match = token.match(/linkedin\.com\/in\/([a-zA-Z0-9_.-]+)/i);
-          return match ? `linkedin.com/in/${match[1].replace(/\/+$/, '')}` : (/^[a-zA-Z0-9_.-]+$/.test(token) ? `linkedin.com/in/${token}` : '');
+          return match ? `linkedin.com/in/${match[1].replace(/\/+$/, '')}` : (bareOk ? `linkedin.com/in/${token}` : '');
         }
         if (field === 'github') {
           const match = token.match(/github\.com\/([a-zA-Z0-9_.-]+)/i);
-          return match ? `github.com/${match[1].replace(/\/+$/, '')}` : (/^[a-zA-Z0-9_.-]+$/.test(token) ? `github.com/${token}` : '');
+          return match ? `github.com/${match[1].replace(/\/+$/, '')}` : (bareOk ? `github.com/${token}` : '');
         }
         return /[a-z0-9-]+\.[a-z]{2,}/i.test(token) ? token : '';
       }
       return v;
     };
-    const setField = (field, value) => {
-      const checked = valid(field, value);
+    const setField = (field, value, adjacent = false) => {
+      const checked = valid(field, value, adjacent);
       if (checked && !fields[field]) fields[field] = checked;
     };
 
     lines.forEach((line, index) => {
-      // Label and value on the same line: "Contact Number: +91 ..."
-      const sameLine = line.match(/^([A-Za-z][A-Za-z\s-]{1,30}?)\s*(?:[:=|]|[-–—])\s*(.+)$/);
-      if (sameLine) {
-        const field = labelToField.get(normaliseLabel(sameLine[1]));
-        if (field) setField(field, sameLine[2]);
+      // Label and value on the same line: "Contact Number: +91 ...",
+      // "Mobile No.: ...", "• Phone: ... | Email: ..." (each | segment).
+      for (const segment of line.split(/[|;]/)) {
+        const sameLine = segment.trim().replace(/^[^A-Za-z]+/, '')
+          .match(/^([A-Za-z][A-Za-z\s.-]{1,30}?)\s*(?:[:=]|[-–—])\s*(.+)$/);
+        if (sameLine) {
+          const field = labelToField.get(normaliseLabel(sameLine[1]));
+          if (field) setField(field, sameLine[2]);
+        }
       }
 
       const field = labelToField.get(normaliseLabel(line));
@@ -1074,11 +1089,11 @@ class ResumeParser {
       const next = lines[index + 1] || '';
       // Canva sidebars often print value first, label second. An address-like
       // previous line is stronger evidence than a following candidate name.
-      if (field === 'location' && /[,0-9]/.test(previous)) setField(field, previous);
+      if (field === 'location' && /[,0-9]/.test(previous)) setField(field, previous, true);
       // Label first, value next: "Phone" / "+91 ..."
-      if (next) setField(field, next);
+      if (next) setField(field, next, true);
       // Value first, label next (common in Canva sidebars): "+91 ..." / "Phone"
-      if (previous) setField(field, previous);
+      if (previous) setField(field, previous, true);
     });
     return fields;
   }
@@ -1138,7 +1153,10 @@ class ResumeParser {
       const roleOnlyRe = /^(?:senior|sr\.?|junior|jr\.?|lead|principal|chief|staff|associate|assistant|intern)?\s*(?:data|business|software|systems|financial|qa|product|project|program|marketing|operations|sales|cloud|clinical|process|linux)?\s*(?:analyst|engineer|developer|manager|director|architect|scientist|consultant|specialist|designer|officer|trainee|intern|coordinator|administrator|admin|executive|pharmacist|accountant|auditor|devops|infra)s?$/i;
       const headerBlobRe = /^(?:contact(?:profile|info|details|information)?|profilesummary|professionalsummary|executivesummary|careerobjective|aboutme|technicalskills|keyskills|coreskills|skillsummary|workexperience|professionalexperience|employmenthistory|keyprojects|personalprojects|languagesknown)$/i;
       const isCommaHeadline = cleanN.includes(',') && (cleanN.split(',').length >= 3 || headlineKeywordRe.test(cleanN));
-      return /^(?:professional\s+|executive\s+|career\s+|profile\s+|personal\s+|contact\s+)?(?:summary|profile\s*summary|executive\s*profile|profile|statement|objective|about\s+me|contact(?:\s+(?:info|details|information|profile))?|experience|work\s+experience|internships?|skills|key\s+skills|technical\s+skills|education|projects?|projects?\s*(?:&|and)\s*virtual\s+experience|achievements?|courses?|certifications?|curriculum\s+vitae|resume|cv)\b/i.test(cleanN)
+      return /^(?:phone|mobile|email|e-?mail|address|location|linkedin|github|portfolio|website|whatsapp|telephone|cell|tel|mob|name)$/i.test(cleanN)
+        || /^\d/.test(cleanN)
+        || /\b(?:street|st\.|road|rd\.|avenue|ave\.|cross|nagar|layout)\b/i.test(cleanN)
+        || /^(?:professional\s+|executive\s+|career\s+|profile\s+|personal\s+|contact\s+)?(?:summary|profile\s*summary|executive\s*profile|profile|statement|objective|about\s+me|contact(?:\s+(?:info|details|information|profile))?|experience|work\s+experience|internships?|skills|key\s+skills|technical\s+skills|education|projects?|projects?\s*(?:&|and)\s*virtual\s+experience|achievements?|courses?|certifications?|curriculum\s+vitae|resume|cv)\b/i.test(cleanN)
         || headerBlobRe.test(spacelessN)
         || roleOnlyRe.test(cleanN)
         || isCommaHeadline
@@ -2225,7 +2243,7 @@ class ResumeParser {
     let score = 0;
     const data = parsed || {};
     const source = String(sourceText || '');
-    if (data.name && !/^(resume|profile|contact|candidate)$/i.test(data.name)) score += 15; else issues.push('Candidate name is missing or looks like a heading.');
+    if (data.name && !/^(resume|profile|contact|candidate|data\s*analyst|dataanalyst|software\s*engineer|business\s*analyst)$/i.test(data.name) && !/\d{4}|@/.test(data.name)) score += 15; else issues.push('Candidate name is missing or looks like a heading/title.');
     const sourceEmail = (source.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i) || [])[0];
     if (!sourceEmail || String(data.email || '').toLowerCase() === sourceEmail.toLowerCase()) score += 10; else issues.push('Email in source was not preserved.');
     if ((data.experience || []).length && (data.experience || []).length <= 12) score += 20;
@@ -2238,12 +2256,16 @@ class ResumeParser {
     if (skillCount >= 5) score += 15; else if (skillCount > 0) { score += 8; issues.push('Skill extraction looks incomplete.'); } else issues.push('No skills were extracted.');
     if ((data.education || []).length || !/education|degree|university|college|b\.?tech|bachelor|master/i.test(source)) score += 10;
     else issues.push('Education appears in the source but was not extracted.');
+    if (/\b(?:contact|phone|email|address)\b/i.test(data.summary || '')) { score -= 10; issues.push('Summary is polluted with contact labels/address.'); }
+    if (/certification/i.test(source) && !(data.certifications || []).length) { score -= 10; issues.push('Certifications appear in the source but were not extracted.'); }
+    if (/academic project|key projects|projects/i.test(source) && !(data.projects || []).length) { score -= 10; issues.push('Projects appear in the source but were not extracted.'); }
+    if ((data.experience || []).some(exp => String(exp.title || '').length > 80 || /\bwait:|let's stick|title is\b/i.test(exp.title || ''))) { score -= 15; issues.push('Experience title contains reasoning or merged role text.'); }
     const sourceYears = Array.from(new Set(source.match(/\b(?:19|20)\d{2}\b/g) || []));
     const parsedText = JSON.stringify(data);
     const preservedYears = sourceYears.filter(year => parsedText.includes(year)).length;
     if (!sourceYears.length || preservedYears / sourceYears.length >= 0.7) score += 10;
     else issues.push('Several dates from the source were not preserved.');
-    return { score, issues, bullets, skillCount };
+    return { score: Math.max(0, Math.min(100, score)), issues, bullets, skillCount };
   }
 
   async parseFileWithGenAI(file, options = {}) {
@@ -2344,7 +2366,7 @@ Rules:
 5. Group explicitly stated skills into clean Title Case category arrays (e.g., "Technical Skills", "Tools & Platforms", "Soft Skills", "Languages", never raw lowercase keys like "technical") without inventing tools or dropping skills.
 6. Extract ALL projects (name, role/date, link, tech, all bullets), ALL education entries (degrees, PUC/12th, high school, CGPA/percentage, full year range; omit location if already inside institution), and ALL certifications/awards.
 7. LAYOUT AWARENESS: Read 2-column/sidebar/Canva/table sections independently. NEVER merge Skills, Key Skills, Profile, Languages, Contact, Certifications, or Education text into an experience or project bullet. The name is the person's name, never "CONTACT", "PROFILE", or "RESUME".
-Create one experience entry per employer/role, never one per line or sentence; split accomplishment paragraphs into faithful bullets and do not leave bullets empty when accomplishment text exists. Use the supplied layout blocks and visual/document evidence to resolve columns, sidebars, tables, headers/footers, icons, skill bars, timelines and reading order. Include parseMeta with layoutType, confidence (0-1), warnings and uncertainFields. Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object of Title Case category arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, link, tech, bullets), education (array with degree, institution, location, year), certifications (array of strings or {name, issuer, year}), parseMeta ({layoutType, confidence, warnings, uncertainFields}).`;
+Create one experience entry per employer/role, never one per line or sentence; split accomplishment paragraphs into faithful bullets and do not leave bullets empty when accomplishment text exists. The candidate name and target title are different fields; never put a job title such as Data Analyst in name. Sidebar Education and Certification sections must be extracted even when extracted-text order interleaves columns. Never include reasoning, alternatives or self-correction text in any field. Use the supplied layout blocks and visual/document evidence to resolve columns, sidebars, tables, headers/footers, icons, skill bars, timelines and reading order. Include parseMeta with layoutType, confidence (0-1), warnings and uncertainFields. Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object of Title Case category arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, link, tech, bullets), education (array with degree, institution, location, year), certifications (array of strings or {name, issuer, year}), parseMeta ({layoutType, confidence, warnings, uncertainFields}).`;
 
     const parts = [
       { text: systemPrompt },
@@ -2717,9 +2739,11 @@ Create one experience entry per employer/role, never one per line or sentence; s
       for (const [k, v] of Object.entries(rawSkills)) {
         if (!Array.isArray(v)) continue;
         const cleaned = v.map(s => this.cleanText(String(s))).filter(s => s && /[a-zA-Z0-9]/.test(s));
+        const seenSkills = new Set(Object.values(skills).flat().map(x => x.toLowerCase()));
+        const uniqueCleaned = cleaned.filter(x => !seenSkills.has(x.toLowerCase()));
         if (cleaned.length > 0) {
           const label = this.formatSkillCategoryName(k);
-          skills[label] = Array.from(new Set([...(skills[label] || []), ...cleaned]));
+          skills[label] = Array.from(new Set([...(skills[label] || []), ...uniqueCleaned]));
         }
       }
     }
@@ -2743,7 +2767,7 @@ Create one experience entry per employer/role, never one per line or sentence; s
         const company = cleanOpt(exp.company);
         return {
           id: 'exp-ai-' + Date.now() + '-' + idx,
-          title: cleanOpt(exp.title),
+          title: cleanOpt(String(exp.title || '').replace(/^.*\bTitle is\s*/i, '').split(/\s+-\s+wait:/i)[0]).slice(0, 90),
           company,
           location: this.dedupeLocationAgainstEntity(company, cleanOpt(exp.location)),
           period: cleanOpt(exp.period),
