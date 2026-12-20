@@ -2344,6 +2344,16 @@ class ResumeParser {
       item.title = this.cleanText(String(item.title || '').replace(/\|\|.*$/, '').trim());
       item.company = this.cleanText(String(item.company || '').replace(/\|\|.*$/, '').trim());
       if (!item.company && /\|\|/.test(exp.title || '')) item.company = item.title;
+      item.period = this.cleanText(String(item.period || '').replace(/(\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*)\s*\/\s*(\d{4})/i, '$1 $2'));
+      const previous = expOut[expOut.length - 1];
+      const isCompanyStub = !item.bullets.length && previous?.bullets?.length && (!previous.company || !previous.period) &&
+        (/engineering|technologies|solutions|company|labs|systems|analytics/i.test(item.title || '') || item.company || item.period);
+      if (isCompanyStub) {
+        if (!previous.company) previous.company = item.company || item.title;
+        if (!previous.period) previous.period = item.period;
+        if (!previous.location && item.location) previous.location = item.location;
+        continue;
+      }
       const match = expOut.find(x =>
         (item.company && x.company && overlap(item.company, x.company) >= 0.6) ||
         (item.title && x.title && overlap(item.title, x.title) >= 0.75 && overlap(item.period, x.period) >= 0.5) ||
@@ -2361,12 +2371,24 @@ class ResumeParser {
     );
 
     // Projects: dedupe bullets/fragments and remove non-project interest lines.
-    data.projects = (data.projects || []).map(project => ({
-      ...project,
-      bullets: dedupeStrings(project.bullets || []).filter(b =>
+    const projectOut = [];
+    for (const project of data.projects || []) {
+      const item = { ...project, bullets: dedupeStrings(project.bullets || []).filter(b =>
         !/^(areas of interest|analyze large datasets|data analysis and exploration|statistical knowledge|creating dashboards)/i.test(b)
-      )
-    })).filter(p => p.name && !/^(areas of interest|certifications?|education)$/i.test(p.name) && !/^[a-z]/.test(p.name) && !/\bGPA\b|bootcamp|getting started|practical guide/i.test(p.name));
+      ) };
+      const name = String(item.name || '').trim();
+      if (!name || /^(areas of interest|certifications?|education)$/i.test(name) || /\bGPA\b|bootcamp|getting started|practical guide/i.test(name)) continue;
+      const isFragment = /^(here|this|the dashboard|types such|analyze large|creating dashboards|data analysis and exploration|statistical knowledge)\b/i.test(name) || /\bwas used\.?$|\bwas$/.test(name);
+      if (isFragment && projectOut.length) {
+        if (!/^(analyze large|creating dashboards|data analysis and exploration|statistical knowledge)/i.test(name)) {
+          projectOut[projectOut.length - 1].bullets = dedupeStrings([...projectOut[projectOut.length - 1].bullets, name, ...item.bullets]);
+        }
+        continue;
+      }
+      if (/^[a-z]/.test(name)) continue;
+      projectOut.push(item);
+    }
+    data.projects = projectOut;
 
     // Education: drop coursework/GPA fragments that duplicate a degree entry.
     const eduOut = [];

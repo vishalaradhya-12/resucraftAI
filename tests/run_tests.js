@@ -1716,4 +1716,29 @@ test('48. Engine v2: layout ordering, duplicate stubs and invented metadata are 
 });
 
 
+test('49. Company stub merges above bullets and project fragments become bullets', () => {
+  const cleaned = parser.sanitizeParsedResume({
+    name: 'Candidate Example', skills: {},
+    experience: [
+      { title: 'Data Analyst (intern)', company: '', period: '', bullets: ['Built dashboards.'] },
+      { title: 'Example Engineering', company: '', period: 'August/ 2022 - Present', bullets: [] }
+    ],
+    projects: [
+      { name: 'Sales Analysis', bullets: [] },
+      { name: "Here Kaggle's sample dataset was used. The data set was", bullets: [] },
+      { name: 'Analyze large datasets and finding the pattern', bullets: [] }
+    ],
+    education: [], certifications: []
+  }, 'Candidate Example');
+  assert.strictEqual(cleaned.experience.length, 1);
+  assert.strictEqual(cleaned.experience[0].company, 'Example Engineering');
+  assert.strictEqual(cleaned.experience[0].period, 'August 2022 - Present');
+  assert.strictEqual(cleaned.projects.length, 1);
+  assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
+  const templates = fs.readFileSync('js/templates.js', 'utf8');
+  assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261220_engine_v3'));
+});
+
+
 runAll();
