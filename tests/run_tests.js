@@ -1617,4 +1617,30 @@ test('44. GenAI layout bundle, structured schema and quality repair are wired', 
 });
 
 
+test('45. Label synonyms extract name, phone, email and location deterministically', () => {
+  const labelled = parser.extractLabelledFields([
+    'Candidate Name: Asha Rao',
+    'Contact Number: +91 98765 43210',
+    'Email ID: asha@example.com',
+    'Location: Bengaluru, Karnataka'
+  ].join('\n'));
+  assert.strictEqual(labelled.name, 'Asha Rao');
+  assert.strictEqual(labelled.phone, '+91 98765 43210');
+  assert.strictEqual(labelled.email, 'asha@example.com');
+  assert.strictEqual(labelled.location, 'Bengaluru, Karnataka');
+  const canvaStyle = parser.extractLabelledFields([
+    '98765 43210', 'Phone',
+    'asha@example.com', 'Email',
+    '12 MG Road, Bengaluru', 'Address',
+    'ASHA RAO', 'Data Analyst'
+  ].join('\n'));
+  assert.strictEqual(canvaStyle.phone, '98765 43210');
+  assert.strictEqual(canvaStyle.email, 'asha@example.com');
+  assert.strictEqual(canvaStyle.location, '12 MG Road, Bengaluru');
+  const parsed = parser.parseText('Full Name: Asha Rao\nMobile No - +91 98765 43210\nMail: asha@example.com\nSkills\nSQL, Python');
+  assert.strictEqual(parsed.name, 'Asha Rao');
+  assert.strictEqual(parsed.phone, '+91 98765 43210');
+});
+
+
 runAll();

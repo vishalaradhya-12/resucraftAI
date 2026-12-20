@@ -995,6 +995,94 @@ class ResumeParser {
     return { name: this.cleanText(line), title: '', location: '' };
   }
 
+
+  /**
+   * Deterministic label-first extraction.
+   * Explicit labels are stronger evidence than layout or GenAI guesses:
+   * "Phone Number: ...", "Mobile No - ...", a label on the next line, and
+   * Canva-style value-then-label pairs ("98765 43210" followed by "Phone").
+   */
+  extractLabelledFields(text) {
+    const fields = {};
+    if (!text || typeof text !== 'string') return fields;
+    const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+      .split('\n').map(line => line.trim()).filter(Boolean);
+    const synonyms = {
+      name: ['candidate name', 'applicant name', 'full name', 'name'],
+      phone: ['phone number', 'phone no', 'mobile number', 'mobile no', 'contact number', 'contact no', 'telephone number', 'telephone', 'phone', 'mobile', 'contact', 'cell', 'tel'],
+      email: ['email address', 'email id', 'e-mail address', 'e-mail id', 'email', 'e-mail', 'mail id', 'mail'],
+      location: ['current location', 'location', 'address', 'city'],
+      linkedin: ['linkedin profile', 'linkedin url', 'linkedin'],
+      github: ['github profile', 'github url', 'github'],
+      portfolio: ['portfolio url', 'portfolio', 'personal website', 'website', 'web site']
+    };
+    const labelToField = new Map();
+    for (const [field, labels] of Object.entries(synonyms)) {
+      for (const label of labels) labelToField.set(label, field);
+    }
+    const normaliseLabel = value => String(value || '').toLowerCase()
+      .replace(/[^a-z]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const cleanValue = value => String(value || '').trim()
+      .replace(/^[:|•\-–—\s]+/, '').replace(/[|•\s]+$/, '').trim();
+    const valid = (field, value) => {
+      const v = cleanValue(value);
+      if (!v || v.length > 180) return '';
+      if (field === 'phone') {
+        const match = v.match(/\+?[\d][\d\s().-]{6,}\d/);
+        if (!match) return '';
+        const digits = match[0].replace(/\D/g, '');
+        return digits.length >= 7 && digits.length <= 15 ? match[0].trim() : '';
+      }
+      if (field === 'email') {
+        const match = v.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+        return match ? match[0] : '';
+      }
+      if (field === 'name') {
+        if (/\d|@|https?:|www\.|^(?:resume|cv|profile|contact|summary|experience|skills|education)$/i.test(v)) return '';
+        return v.split(/\s+/).length <= 6 ? v : '';
+      }
+      if (field === 'linkedin' || field === 'github' || field === 'portfolio') {
+        const token = v.split(/[\s|•]+/).filter(Boolean)[0] || '';
+        if (field === 'linkedin') {
+          const match = token.match(/linkedin\.com\/in\/([a-zA-Z0-9_.-]+)/i);
+          return match ? `linkedin.com/in/${match[1].replace(/\/+$/, '')}` : (/^[a-zA-Z0-9_.-]+$/.test(token) ? `linkedin.com/in/${token}` : '');
+        }
+        if (field === 'github') {
+          const match = token.match(/github\.com\/([a-zA-Z0-9_.-]+)/i);
+          return match ? `github.com/${match[1].replace(/\/+$/, '')}` : (/^[a-zA-Z0-9_.-]+$/.test(token) ? `github.com/${token}` : '');
+        }
+        return /[a-z0-9-]+\.[a-z]{2,}/i.test(token) ? token : '';
+      }
+      return v;
+    };
+    const setField = (field, value) => {
+      const checked = valid(field, value);
+      if (checked && !fields[field]) fields[field] = checked;
+    };
+
+    lines.forEach((line, index) => {
+      // Label and value on the same line: "Contact Number: +91 ..."
+      const sameLine = line.match(/^([A-Za-z][A-Za-z\s-]{1,30}?)\s*(?:[:=|]|[-–—])\s*(.+)$/);
+      if (sameLine) {
+        const field = labelToField.get(normaliseLabel(sameLine[1]));
+        if (field) setField(field, sameLine[2]);
+      }
+
+      const field = labelToField.get(normaliseLabel(line));
+      if (!field) return;
+      const previous = lines[index - 1] || '';
+      const next = lines[index + 1] || '';
+      // Canva sidebars often print value first, label second. An address-like
+      // previous line is stronger evidence than a following candidate name.
+      if (field === 'location' && /[,0-9]/.test(previous)) setField(field, previous);
+      // Label first, value next: "Phone" / "+91 ..."
+      if (next) setField(field, next);
+      // Value first, label next (common in Canva sidebars): "+91 ..." / "Phone"
+      if (previous) setField(field, previous);
+    });
+    return fields;
+  }
+
   /**
    * Intelligently parses raw resume text into structured ResuCraft candidate object
    * @param {string} text - Raw unformatted text
@@ -1031,6 +1119,7 @@ class ResumeParser {
     };
 
     if (rawLines.length === 0) return result;
+    Object.assign(result, this.extractLabelledFields(normalized));
 
     // Contact extraction patterns
     const emailRe = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/;
@@ -2194,6 +2283,7 @@ class ResumeParser {
         }
       } catch (e) { /* Keep first parse if repair is unavailable. */ }
     }
+    Object.assign(parsed, this.extractLabelledFields(bundle.text || ''));
     parsed._parseMeta = {
       ...(parsed._parseMeta || {}),
       sourceFormat: bundle.format,
