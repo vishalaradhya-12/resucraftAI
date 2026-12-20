@@ -12,6 +12,7 @@ const productionFiles = [
   'css/resume-templates.css',
   'js/app.js',
   'js/engine.js',
+  'js/parser-v3.js',
   'js/resume-parser.js',
   'js/sample-data.js',
   'js/templates.js'

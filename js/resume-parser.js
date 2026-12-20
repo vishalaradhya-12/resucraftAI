@@ -1105,6 +1105,16 @@ class ResumeParser {
    */
   parseText(text) {
     if (!text || typeof text !== 'string') return null;
+    const labelled = this.extractLabelledFields(text);
+    const v3 = window.ResumeParserV3;
+    if (!v3) return this.parseTextLegacy(text);
+    const candidates = [v3.parseText(text, labelled), this.parseTextLegacy(text)]
+      .map(c => c && v3.sanitize(c, text, labelled));
+    return v3.selectCandidate(candidates, text);
+  }
+
+  parseTextLegacy(text) {
+    if (!text || typeof text !== 'string') return null;
 
     const cleaned = this.preCleanText(text);
     const normalized = this.normalizeBullets(cleaned);
@@ -2246,6 +2256,7 @@ class ResumeParser {
   }
 
   layoutToOrderedText(layout, fallbackText = '') {
+    if (window.ResumeParserV3) return window.ResumeParserV3.layoutToOrderedText(layout, fallbackText);
     const pages = layout?.pages || [];
     if (!pages.length) return fallbackText;
     const ordered = [];
@@ -2275,11 +2286,22 @@ class ResumeParser {
     if (bundle.structured) return this.sanitizeParsedResume(bundle.structured, bundle.text || '');
     const ordered = this.layoutToOrderedText(bundle.layout, bundle.text || '');
     if (!ordered || ordered.trim().length < 20) return null;
-    const parsed = this.parseText(ordered);
-    return this.sanitizeParsedResume(parsed, bundle.text || ordered);
+    const labelled = this.extractLabelledFields(bundle.text || ordered);
+    const v3 = window.ResumeParserV3;
+    if (!v3) return this.sanitizeParsedResume(this.parseText(ordered), bundle.text || ordered);
+    const source = bundle.text || ordered;
+    const candidates = [v3.parseLayout(bundle.layout, source, labelled), v3.parseText(ordered, labelled), this.parseTextLegacy(ordered)]
+      .map(c => c && v3.sanitize(c, source, labelled));
+    return v3.selectCandidate(candidates, source);
   }
 
   sanitizeParsedResume(parsed, sourceText = '') {
+    const v3 = window.ResumeParserV3;
+    if (v3) return v3.sanitize(parsed, sourceText, this.extractLabelledFields(sourceText || ''));
+    return this.sanitizeLegacy(parsed, sourceText);
+  }
+
+  sanitizeLegacy(parsed, sourceText = '') {
     if (!parsed) return parsed;
     const data = { ...parsed };
     const source = String(sourceText || '');
@@ -2468,7 +2490,7 @@ class ResumeParser {
       warnings: bundle.warnings,
       apiKey: options.apiKey
     });
-    if (localParsed) parsed = this.reconcileWithFallback(parsed, localParsed);
+    if (localParsed) parsed = this.reconcileWithFallback(parsed, localParsed, bundle.text || '');
     let quality = this.assessParseQuality(parsed, bundle.text);
     let repaired = false;
     if (quality.score < 85 && (bundle.text || bundle.images.length || bundle.document)) {
@@ -2482,7 +2504,7 @@ class ResumeParser {
           apiKey: options.apiKey,
           repairContext: { previous: parsed, issues: quality.issues }
         });
-        const candidate = localParsed ? this.reconcileWithFallback(repairedParsed, localParsed) : repairedParsed;
+        const candidate = localParsed ? this.reconcileWithFallback(repairedParsed, localParsed, bundle.text || '') : repairedParsed;
         const candidateQuality = this.assessParseQuality(candidate, bundle.text);
         if (candidateQuality.score >= quality.score) {
           parsed = candidate;
@@ -2995,7 +3017,25 @@ Create one experience entry per employer/role, never one per line or sentence; s
    * Anti-trimming lossless reconciliation: merges multimodal AI output with complete local X-Y Cut parse
    * so partial AI truncation NEVER drops roles, bullets, projects, degrees, certifications, skills, or URLs.
    */
-  reconcileWithFallback(aiParsed, localParsed) {
+  reconcileWithFallback(aiParsed, localParsed, sourceText = '') {
+    if (!aiParsed) return localParsed;
+    if (!localParsed) return aiParsed;
+    const v3 = window.ResumeParserV3;
+    if (v3) {
+      const source = sourceText || JSON.stringify(localParsed);
+      const labelled = this.extractLabelledFields(source);
+      const merged = this.reconcileLegacy(v3.sanitize(aiParsed, source, labelled), v3.sanitize(localParsed, source, labelled));
+      const weighted = [
+        { data: v3.sanitize(aiParsed, source, labelled), prior: 10 },
+        { data: v3.sanitize(merged, source, labelled), prior: 16 },
+        { data: v3.sanitize(localParsed, source, labelled), prior: 0 }
+      ];
+      return weighted.map(c => ({ ...c, score: v3.scoreCandidate(c.data, source) + c.prior })).sort((a, b) => b.score - a.score)[0].data;
+    }
+    return this.reconcileLegacy(aiParsed, localParsed);
+  }
+
+  reconcileLegacy(aiParsed, localParsed) {
     if (!aiParsed) return localParsed;
     if (!localParsed) return aiParsed;
     const merged = { ...aiParsed };

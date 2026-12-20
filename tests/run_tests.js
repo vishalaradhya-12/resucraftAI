@@ -31,7 +31,7 @@ async function runAll() {
 // 1. JS Syntax Checks
 test('All JS & serverless files pass Node syntax check', () => {
   const files = [
-    'js/app.js', 'js/engine.js', 'js/resume-parser.js',
+    'js/app.js', 'js/engine.js', 'js/parser-v3.js', 'js/resume-parser.js',
     'js/templates.js', 'js/sample-data.js', 'api/parse-resume.js'
   ];
   for (const f of files) {
@@ -62,6 +62,7 @@ test('index.html has zero duplicate element IDs', () => {
 // Load Parser, Engine, Templates into sandboxed VM
 const ctx = { window: {}, console, Date, Math, Array, Object, String, RegExp, Set, Map, JSON };
 vm.createContext(ctx);
+vm.runInContext(fs.readFileSync('js/parser-v3.js', 'utf8'), ctx);
 vm.runInContext(fs.readFileSync('js/resume-parser.js', 'utf8'), ctx);
 vm.runInContext(fs.readFileSync('js/engine.js', 'utf8'), ctx);
 vm.runInContext(fs.readFileSync('js/templates.js', 'utf8'), ctx);
@@ -1737,7 +1738,124 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261220_engine_v3'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261220_engine_v4'));
+});
+
+
+test('50. Parser V3 two-column Canva layout: sidebar contact/education/skills, main summary/experience/project/cert', () => {
+  const block = (text, x, y, fontSize = 10) => ({ text, x, y, width: 180, fontSize, fonts: ['Bold'] });
+  const bundle = {
+    text: 'Candidate Example Data Analyst candidate@example.com SQL Power BI Master of Engineering Example Institute Summary Experience Altair Example Certification SQL Bootcamp',
+    layout: { pages: [{ width: 600, height: 800, links: [], blocks: [
+      block('Candidate Example', 220, 30, 18), block('Data Analyst', 250, 58, 12),
+      block('Contact', 30, 130, 12), block('candidate@example.com', 30, 155), block('9876543210', 30, 180),
+      block('Education', 30, 230, 12), block('Master of Engineering', 30, 255), block('Example Institute', 30, 280),
+      block('Skills', 30, 330, 12), block('SQL', 30, 355), block('Power BI', 30, 380), block('Excel', 30, 405),
+      block('Summary', 260, 130, 12), block('Analyst with dashboard and KPI reporting experience.', 260, 155),
+      block('Experience', 260, 210, 12), block('Data Analyst Intern', 260, 235),
+      block('Example Engineering, Bengaluru', 260, 260), block('August/2022 - Present', 260, 285),
+      block('• Built KPI dashboards for stakeholders.', 260, 315),
+      block('Academic Project', 260, 370, 12), block('Sales Analysis', 260, 395),
+      block('• Analyzed sales by product and region.', 260, 425),
+      block('Certification', 260, 480, 12), block('SQL Bootcamp', 260, 505)
+    ] }] }
+  };
+  const parsed = parser.parseBundleLocally(bundle);
+  assert.strictEqual(parsed.name, 'Candidate Example');
+  assert.strictEqual(parsed.targetTitle, 'Data Analyst');
+  assert.strictEqual(parsed.email, 'candidate@example.com');
+  assert.strictEqual(parsed.experience.length, 1);
+  assert.strictEqual(parsed.experience[0].company, 'Example Engineering');
+  assert.strictEqual(parsed.experience[0].period, 'August 2022 - Present');
+  assert.strictEqual(parsed.education.length, 1);
+  assert.ok(JSON.stringify(parsed.skills).includes('Power BI'));
+  assert.strictEqual(parsed.projects[0].name, 'Sales Analysis');
+  assert.strictEqual(parsed.certifications.length, 1); assert.strictEqual(parsed.certifications[0], 'SQL Bootcamp');
+});
+
+test('51. Parser V3 company below bullets never becomes separate experience', () => {
+  const parsed = parser.parseText(`Candidate Example
+Data Analyst
+candidate@example.com
+Experience
+Data Analyst (intern)
+• Built KPI dashboards.
+• Automated weekly reports.
+Example Engineering
+August/ 2022 - Present
+Skills
+SQL, Power BI, Excel, Python, DAX`);
+  assert.strictEqual(parsed.experience.length, 1);
+  assert.strictEqual(parsed.experience[0].title, 'Data Analyst (intern)');
+  assert.strictEqual(parsed.experience[0].company, 'Example Engineering');
+  assert.strictEqual(parsed.experience[0].period, 'August 2022 - Present');
+  assert.strictEqual(parsed.experience[0].bullets.length, 2);
+});
+
+test('52. Parser V3 project fragments become bullets and Areas of Interest excluded', () => {
+  const parsed = parser.parseText(`Candidate Example
+Data Analyst
+candidate@example.com
+Experience
+Data Analyst
+Example Analytics | Jan 2022 - Present
+• Built dashboards.
+Key Projects
+Sales Analysis
+Here Kaggle sample dataset was used. The data set was
+The dashboard was created by leveraging Power BI visualization
+• types such as Pie Charts and Bar Charts.
+Areas of Interest
+Analyze large datasets and finding the pattern
+Creating dashboards and reports
+Skills
+SQL, Power BI, Excel, Python, DAX`);
+  assert.strictEqual(parsed.projects.length, 1);
+  assert.strictEqual(parsed.projects[0].name, 'Sales Analysis');
+  assert.ok(parsed.projects[0].bullets.some(b => b.includes('Kaggle')));
+  assert.ok(!JSON.stringify(parsed.projects).includes('Analyze large datasets'));
+});
+
+test('53. Parser V3 grounding strips invented issuers and tools', () => {
+  const source = 'Candidate Example\nData Analyst\nSkills\nSQL\nPower BI\nExcel\nPython\nDAX\nCertification\nSQL Bootcamp';
+  const cleaned = parser.sanitizeParsedResume({
+    name: 'Candidate Example', targetTitle: 'Data Analyst', summary: '',
+    skills: { Technical: ['SQL', 'Power BI', 'RapidMiner'], 'Tools & Platforms': ['Tableau'] },
+    experience: [], projects: [], education: [],
+    certifications: ['SQL Bootcamp - Udemy/Online']
+  }, source);
+  assert.ok(!JSON.stringify(cleaned.skills).includes('RapidMiner'));
+  assert.ok(!JSON.stringify(cleaned.skills).includes('Tableau'));
+  assert.strictEqual(cleaned.certifications.length, 1); assert.strictEqual(cleaned.certifications[0], 'SQL Bootcamp');
+});
+
+test('54. Parser V3 single-column multi-role experience state machine', () => {
+  const parsed = parser.parseText(`Candidate Example
+Senior Data Analyst
+candidate@example.com | Bengaluru, Karnataka
+Summary
+Analyst with six years of dashboard, SQL and KPI reporting experience across retail teams.
+Experience
+Senior Data Analyst
+Titan Example, Bengaluru | Nov 2025 - Present
+• Identified excess inventory across 25000 SKUs.
+• Improved inventory turnover by 12%.
+Data Analyst
+Amazon Example, Hyderabad | Nov 2023 - Nov 2025
+• Built defect-rate dashboards.
+• Automated SQL validation checks.
+Skills
+SQL, Power BI, Excel, Python, DAX
+Education
+Master of Technology
+Example Institute
+2019 - 2021`);
+  assert.strictEqual(parsed.experience.length, 2);
+  assert.strictEqual(parsed.experience[0].company, 'Titan Example');
+  assert.strictEqual(parsed.experience[1].company, 'Amazon Example');
+  assert.strictEqual(parsed.experience[0].bullets.length, 2);
+  assert.strictEqual(parsed.experience[1].bullets.length, 2);
+  assert.strictEqual(parsed.education.length, 1);
 });
 
 
