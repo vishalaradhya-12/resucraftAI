@@ -1684,4 +1684,36 @@ test('47. Print export hides editor UI and quality catches polluted parses', () 
 });
 
 
+test('48. Engine v2: layout ordering, duplicate stubs and invented metadata are removed', () => {
+  const layout = { pages: [{ width: 600, height: 800, links: [], blocks: [
+    { text: 'Candidate Example', x: 220, y: 30 }, { text: 'Data Analyst', x: 240, y: 55 },
+    { text: 'Contact', x: 30, y: 120 }, { text: 'candidate@example.com', x: 30, y: 145 },
+    { text: 'Education', x: 30, y: 190 }, { text: 'Master of Engineering', x: 30, y: 215 },
+    { text: 'Skills', x: 30, y: 270 }, { text: 'SQL', x: 30, y: 295 }, { text: 'Power BI', x: 30, y: 320 },
+    { text: 'Experience', x: 250, y: 120 }, { text: 'Data Analyst Intern', x: 250, y: 145 },
+    { text: 'Example Analytics, Bengaluru', x: 250, y: 170 }, { text: 'Built KPI dashboards.', x: 250, y: 200 },
+    { text: 'Certification', x: 250, y: 260 }, { text: 'SQL Bootcamp', x: 250, y: 285 }
+  ] }] };
+  const ordered = parser.layoutToOrderedText(layout, '');
+  assert.ok(ordered.indexOf('Experience') < ordered.indexOf('Education'), 'Main column must not interleave with sidebar');
+  const source = 'Candidate Example\nData Analyst\nSkills\nSQL\nPower BI\nExperience\nCertification\nSQL Bootcamp';
+  const cleaned = parser.sanitizeParsedResume({
+    name: 'Candidate Example', targetTitle: 'Data Analyst', summary: 'Analyst Contact Phone Email Address',
+    skills: { Technical: ['SQL', 'Power BI', 'RapidMiner'] },
+    experience: [
+      { title: 'Data Analyst Intern', company: 'Example Analytics', period: '2022 - Present', bullets: ['Built KPI dashboards.'] },
+      { title: 'Example Analytics || Bengaluru', company: '', period: '2022 - Present', bullets: [] }
+    ],
+    projects: [{ name: 'Sales Analysis', bullets: ['Built dashboards for sales.', 'Built dashboards for sales.'] }],
+    education: [{ degree: 'Master of Engineering', institution: 'Example Institute' }],
+    certifications: ['SQL Bootcamp - Udemy/Online']
+  }, source);
+  assert.strictEqual(cleaned.experience.length, 1);
+  assert.strictEqual(cleaned.projects[0].bullets.length, 1);
+  assert.ok(!JSON.stringify(cleaned.skills).includes('RapidMiner'));
+  assert.strictEqual(cleaned.certifications[0], 'SQL Bootcamp');
+  assert.ok(!/contact|phone|email|address/i.test(cleaned.summary));
+});
+
+
 runAll();

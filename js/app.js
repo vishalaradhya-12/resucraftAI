@@ -619,7 +619,7 @@ class ResuCraftApp {
             sourceLabel = `GenAI ${result.bundle.format.toUpperCase()} · Quality ${result.quality.score}/100${result.repaired ? ' · Repaired' : ''}`;
           } catch (aiErr) {
             const bundle = await window.resumeParser.extractDocument(file).catch(() => null);
-            const localParsed = bundle?.structured || (bundle?.text?.trim().length >= 20 ? window.resumeParser.parseText(bundle.text) : null);
+            const localParsed = bundle ? window.resumeParser.parseBundleLocally(bundle) : null;
             if (!localParsed) throw aiErr;
             finalParsed = localParsed;
             this._lastExtractedRawText = bundle.text || '';
@@ -629,7 +629,7 @@ class ResuCraftApp {
         } else {
           const bundle = await window.resumeParser.extractDocument(file);
           this._lastExtractedRawText = bundle.text || '';
-          finalParsed = bundle.structured || (bundle.text?.trim().length >= 20 ? window.resumeParser.parseText(bundle.text) : null);
+          finalParsed = window.resumeParser.parseBundleLocally(bundle);
           if (!finalParsed) throw new Error('This file needs GenAI visual/layout parsing. Enable Gemini AI processing explicitly, or upload a text-based PDF/DOCX/ODT/RTF for local parsing.');
         }
         const aiHasBody = finalParsed && ((finalParsed.experience?.length || 0) + (finalParsed.education?.length || 0) + (finalParsed.projects?.length || 0)) > 0;
@@ -695,7 +695,7 @@ class ResuCraftApp {
           if (this.isAiEnabled()) {
             const aiParsed = await window.resumeParser.parseWithGemini(txt, {});
             if (seq !== this._scannerParseSeq) return;
-            finalParsed = window.resumeParser.reconcileWithFallback(aiParsed, localParsed);
+            finalParsed = window.resumeParser.sanitizeParsedResume(window.resumeParser.reconcileWithFallback(aiParsed, localParsed), txt);
           }
         } catch (e) {
           label = 'Parsed Locally (AI unavailable)';
@@ -791,7 +791,7 @@ class ResuCraftApp {
             try {
               if (this.isAiEnabled()) {
                 const aiParsed = await window.resumeParser.parseWithGemini(txt, {});
-                finalParsed = window.resumeParser.reconcileWithFallback(aiParsed, localParsed);
+                finalParsed = window.resumeParser.sanitizeParsedResume(window.resumeParser.reconcileWithFallback(aiParsed, localParsed), txt);
               }
             } catch (e) {
               label = 'Parsed Locally (AI unavailable)';
@@ -2055,7 +2055,7 @@ class ResuCraftApp {
         } else {
           const rawGeminiParsed = await window.resumeParser.parseWithGemini(textToParse || '', { apiKey: keyOverride || '' });
           const localFallback = textToParse && textToParse.length >= 20 ? window.resumeParser.parseText(textToParse) : null;
-          geminiParsed = localFallback ? window.resumeParser.reconcileWithFallback(rawGeminiParsed, localFallback) : rawGeminiParsed;
+          geminiParsed = window.resumeParser.sanitizeParsedResume(localFallback ? window.resumeParser.reconcileWithFallback(rawGeminiParsed, localFallback) : rawGeminiParsed, textToParse || '');
         }
         if (aiKeyBox) aiKeyBox.style.display = 'none';
         showParsedPreview(geminiParsed, true);

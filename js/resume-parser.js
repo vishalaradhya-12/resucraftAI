@@ -1514,7 +1514,7 @@ class ResumeParser {
       result.targetTitle = result.experience[0].title;
     }
 
-    return result;
+    return this.sanitizeParsedResume(result, text);
   }
 
   parseExperience(rawLines) {
@@ -2163,16 +2163,23 @@ class ResumeParser {
           lines.get(key).push({ text, x, y, width: Math.round(item.width || 0), fontSize, font: item.fontName || '' });
         }
         const blocks = Array.from(lines.values())
-          .map(parts => {
+          .flatMap(parts => {
             parts.sort((a, b) => a.x - b.x);
-            return {
-              text: parts.map(part => part.text).join(' ').replace(/\s+/g, ' ').trim(),
-              x: Math.min(...parts.map(part => part.x)),
-              y: parts[0].y,
-              width: Math.max(...parts.map(part => part.x + part.width)) - Math.min(...parts.map(part => part.x)),
-              fontSize: Math.max(...parts.map(part => part.fontSize)),
-              fonts: Array.from(new Set(parts.map(part => part.font).filter(Boolean))).slice(0, 3)
-            };
+            const groups = [];
+            for (const part of parts) {
+              const last = groups[groups.length - 1];
+              const lastEnd = last ? Math.max(...last.map(p => p.x + p.width)) : 0;
+              if (!last || part.x - lastEnd > 42) groups.push([part]);
+              else last.push(part);
+            }
+            return groups.map(group => ({
+              text: group.map(part => part.text).join(' ').replace(/\s+/g, ' ').trim(),
+              x: Math.min(...group.map(part => part.x)),
+              y: group[0].y,
+              width: Math.max(...group.map(part => part.x + part.width)) - Math.min(...group.map(part => part.x)),
+              fontSize: Math.max(...group.map(part => part.fontSize)),
+              fonts: Array.from(new Set(group.map(part => part.font).filter(Boolean))).slice(0, 3)
+            }));
           })
           .filter(block => block.text)
           .sort((a, b) => a.y - b.y || a.x - b.x)
@@ -2238,6 +2245,163 @@ class ResumeParser {
     return { format, fileName: file.name || '', text: text || '', images, document, layout, warnings, structured };
   }
 
+  layoutToOrderedText(layout, fallbackText = '') {
+    const pages = layout?.pages || [];
+    if (!pages.length) return fallbackText;
+    const ordered = [];
+    for (const page of pages) {
+      const blocks = [...(page.blocks || [])].filter(b => b.text).sort((a, b) => a.y - b.y || a.x - b.x);
+      if (!blocks.length) continue;
+      const width = page.width || 612;
+      const header = blocks.filter(b => b.y < 95);
+      const body = blocks.filter(b => b.y >= 95);
+      const sidebar = body.filter(b => b.x < width * 0.38);
+      const main = body.filter(b => b.x >= width * 0.38);
+      const twoColumn = sidebar.length >= 4 && main.length >= 4;
+      ordered.push(...header.map(b => b.text));
+      if (twoColumn) {
+        // Main narrative first, sidebar sections after: prevents row interleaving.
+        ordered.push(...main.map(b => b.text), ...sidebar.map(b => b.text));
+      } else {
+        ordered.push(...body.map(b => b.text));
+      }
+      for (const link of page.links || []) ordered.push(link);
+    }
+    return ordered.join('\n') || fallbackText;
+  }
+
+  parseBundleLocally(bundle) {
+    if (!bundle) return null;
+    if (bundle.structured) return this.sanitizeParsedResume(bundle.structured, bundle.text || '');
+    const ordered = this.layoutToOrderedText(bundle.layout, bundle.text || '');
+    if (!ordered || ordered.trim().length < 20) return null;
+    const parsed = this.parseText(ordered);
+    return this.sanitizeParsedResume(parsed, bundle.text || ordered);
+  }
+
+  sanitizeParsedResume(parsed, sourceText = '') {
+    if (!parsed) return parsed;
+    const data = { ...parsed };
+    const source = String(sourceText || '');
+    const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const tokens = s => new Set(norm(s).split(/\s+/).filter(w => w.length >= 3));
+    const overlap = (a, b) => {
+      const A = tokens(a), B = tokens(b);
+      if (!A.size || !B.size) return 0;
+      let hit = 0; for (const w of A) if (B.has(w)) hit++;
+      return hit / Math.min(A.size, B.size);
+    };
+    const dedupeStrings = list => {
+      const out = [];
+      for (const item of list || []) {
+        const text = this.cleanText(String(item || ''));
+        if (!text) continue;
+        const n = norm(text);
+        const idx = out.findIndex(x => {
+          const xn = norm(x);
+          return xn === n || (Math.min(xn.length, n.length) >= 8 && (xn.includes(n) || n.includes(xn))) || overlap(x, text) >= 0.88;
+        });
+        if (idx === -1) out.push(text);
+        else if (text.length > out[idx].length && overlap(out[idx], text) >= 0.75) out[idx] = text;
+      }
+      return out;
+    };
+
+    if (/^(data\s*analyst|dataanalyst|business\s*analyst|software\s*engineer)$/i.test(data.name || '') || /\d{4}|@/.test(data.name || '')) {
+      if (data.targetTitle && !/analyst|engineer|developer|manager/i.test(data.targetTitle)) { data.name = data.targetTitle; data.targetTitle = ''; }
+      else data.name = '';
+    }
+    if (/^(present|current|india)$/i.test(data.location || '')) data.location = '';
+    if (data.summary) {
+      data.summary = this.cleanText(data.summary)
+        .replace(/\b(?:contact|phone|email|address)\b\s*[:|-]?\s*/gi, ' ')
+        .replace(/#\d+[^.]{0,90}\b\d{6}\b/g, ' ')
+        .replace(/\s+/g, ' ').trim();
+    }
+
+    // Skills must be grounded in a skills section when one can be located.
+    const skillSection = source.match(/(?:^|\n)\s*(?:technical\s+|core\s+|key\s+)?skills?\s*\n([\s\S]*?)(?=\n\s*(?:experience|education|projects?|certifications?|languages|summary)\b|$)/i)?.[1] || '';
+    if (data.skills && typeof data.skills === 'object' && !Array.isArray(data.skills)) {
+      const seen = new Set();
+      for (const [cat, list] of Object.entries(data.skills)) {
+        const cleanedSkills = dedupeStrings(list).filter(skill => {
+          const key = norm(skill) || String(skill).toLowerCase();
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          const categoryIsSkillSection = !/language|linux|operating|soft/i.test(cat);
+          if (skillSection && categoryIsSkillSection && skill.length > 2 && !norm(skillSection).includes(key)) return false;
+          return true;
+        });
+        if (cleanedSkills.length !== list.length || cleanedSkills.some((skill, i) => skill !== list[i])) data.skills[cat] = cleanedSkills;
+        if (!data.skills[cat].length) delete data.skills[cat];
+      }
+    }
+
+    // Experience: merge same company/title/period; drop bullet-less stubs.
+    const expOut = [];
+    for (const exp of data.experience || []) {
+      const item = { ...exp, bullets: dedupeStrings(exp.bullets || []) };
+      item.title = this.cleanText(String(item.title || '').replace(/\|\|.*$/, '').trim());
+      item.company = this.cleanText(String(item.company || '').replace(/\|\|.*$/, '').trim());
+      if (!item.company && /\|\|/.test(exp.title || '')) item.company = item.title;
+      const match = expOut.find(x =>
+        (item.company && x.company && overlap(item.company, x.company) >= 0.6) ||
+        (item.title && x.title && overlap(item.title, x.title) >= 0.75 && overlap(item.period, x.period) >= 0.5) ||
+        overlap(`${item.title} ${item.company}`, `${x.title} ${x.company}`) >= 0.72
+      );
+      if (match) {
+        if (!match.title || /engineering|technologies|solutions|company/i.test(match.title)) match.title = item.title || match.title;
+        if (!match.company) match.company = item.company;
+        if (!match.period || item.period?.length > match.period.length) match.period = item.period;
+        match.bullets = dedupeStrings([...(match.bullets || []), ...item.bullets]);
+      } else expOut.push(item);
+    }
+    data.experience = expOut.filter(exp => !/^(email|phone|contact|address|#\d+)/i.test(exp.title || '') && !/\b(?:cross|road|street|extension)\b/i.test(exp.title || '')).filter((exp, i, arr) =>
+      exp.bullets?.length || !arr.some((x, j) => j !== i && x.bullets?.length && overlap(`${exp.title} ${exp.company}`, `${x.title} ${x.company}`) >= 0.45)
+    );
+
+    // Projects: dedupe bullets/fragments and remove non-project interest lines.
+    data.projects = (data.projects || []).map(project => ({
+      ...project,
+      bullets: dedupeStrings(project.bullets || []).filter(b =>
+        !/^(areas of interest|analyze large datasets|data analysis and exploration|statistical knowledge|creating dashboards)/i.test(b)
+      )
+    })).filter(p => p.name && !/^(areas of interest|certifications?|education)$/i.test(p.name) && !/^[a-z]/.test(p.name) && !/\bGPA\b|bootcamp|getting started|practical guide/i.test(p.name));
+
+    // Education: drop coursework/GPA fragments that duplicate a degree entry.
+    const eduOut = [];
+    for (const edu of data.education || []) {
+      const item = { ...edu };
+      const label = `${item.degree || ''} ${item.institution || ''}`;
+      if (/^(course\s*work|gpa|cgpa)/i.test(label.trim())) continue;
+      const match = eduOut.find(x => overlap(label, `${x.degree} ${x.institution}`) >= 0.72);
+      if (match) {
+        if (!match.year && item.year) match.year = item.year;
+        if ((item.degree || '').length > (match.degree || '').length) match.degree = item.degree;
+        if ((item.institution || '').length > (match.institution || '').length) match.institution = item.institution;
+      } else eduOut.push(item);
+    }
+    data.education = eduOut;
+
+    // Certifications: strip issuer suffixes invented by AI when absent from source.
+    data.certifications = dedupeStrings((data.certifications || []).map(cert => {
+      let name = typeof cert === 'string' ? cert : (cert?.name || '');
+      name = name.replace(/\s*-\s*(udemy(?:\/online)?|online|coursera|linkedin learning)\s*(?:-\s*\d{4})?$/i, (m, issuer) =>
+        norm(source).includes(norm(issuer)) ? m : '');
+      return name;
+    }));
+
+    const labelled = this.extractLabelledFields(source);
+    for (const key of ['name', 'email', 'phone', 'location', 'linkedin', 'github', 'portfolio']) {
+      if (labelled[key]) data[key] = labelled[key];
+    }
+    if (!data.location) {
+      const city = source.match(/\b(Bengaluru|Bangalore|Mumbai|Delhi|Hyderabad|Chennai|Pune|Kolkata|Ahmedabad|Jaipur|Kochi|Coimbatore)\b/i)?.[1];
+      if (city) data.location = city;
+    }
+    return data;
+  }
+
   assessParseQuality(parsed, sourceText = '') {
     const issues = [];
     let score = 0;
@@ -2273,7 +2437,7 @@ class ResumeParser {
     if (bundle.structured && options.preferStructuredJson !== false) {
       return { parsed: bundle.structured, bundle, quality: this.assessParseQuality(bundle.structured, bundle.text), repaired: false };
     }
-    const localParsed = bundle.text && bundle.text.trim().length >= 20 ? this.parseText(bundle.text) : null;
+    const localParsed = this.parseBundleLocally(bundle);
     let parsed = await this.parseWithGemini(bundle.text || '', {
       images: bundle.images,
       document: bundle.document,
@@ -2305,7 +2469,8 @@ class ResumeParser {
         }
       } catch (e) { /* Keep first parse if repair is unavailable. */ }
     }
-    Object.assign(parsed, this.extractLabelledFields(bundle.text || ''));
+    parsed = this.sanitizeParsedResume(parsed, bundle.text || '');
+    quality = this.assessParseQuality(parsed, bundle.text);
     parsed._parseMeta = {
       ...(parsed._parseMeta || {}),
       sourceFormat: bundle.format,
