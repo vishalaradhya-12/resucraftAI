@@ -2652,6 +2652,8 @@ class ResuCraftApp {
     const matchedKeywords = this.atsResult ? this.atsResult.foundKeywords : [];
     const html = window.resumeTemplates.render(this.resumeData, matchedKeywords);
     canvas.innerHTML = html;
+    this.bindInlineEditing();
+    if (this.inlineEditing) this.setInlineEditing(true);
 
     // Check page fit status
     this.updatePageFitMeter();
@@ -2680,7 +2682,116 @@ class ResuCraftApp {
   }
 
   /* ----------------- EXPORT ACTIONS ----------------- */
+  setInlineEditing(enabled) {
+    this.inlineEditing = !!enabled;
+    const doc = document.getElementById('printable-resume');
+    const btn = document.getElementById('btn-inline-edit');
+    const bar = document.getElementById('inline-format-bar');
+    const status = document.getElementById('inline-edit-status');
+    if (doc) {
+      doc.contentEditable = this.inlineEditing ? 'true' : 'false';
+      doc.spellcheck = this.inlineEditing;
+      doc.classList.toggle('inline-editing', this.inlineEditing);
+      doc.setAttribute('aria-label', this.inlineEditing ? 'Editable resume document' : 'Resume preview');
+      if (this.inlineEditing) doc.focus();
+    }
+    if (btn) { btn.textContent = this.inlineEditing ? '✓ Done Editing' : '✎ Edit on Page'; btn.setAttribute('aria-pressed', String(this.inlineEditing)); }
+    if (bar) bar.hidden = !this.inlineEditing;
+    if (status) status.textContent = this.inlineEditing ? 'Editing…' : '';
+    if (!this.inlineEditing) this.syncInlineEdits();
+  }
+
+  syncInlineEdits() {
+    const doc = document.getElementById('printable-resume');
+    if (!doc || !this.resumeData) return;
+    const text = el => el ? el.innerText.replace(/\s+/g, ' ').trim() : '';
+    const name = doc.querySelector('.classic-name, .candidate-name, h1');
+    if (name && text(name)) this.resumeData.name = text(name);
+    const summary = doc.querySelector('.classic-summary-text, .summary-text, .profile-summary');
+    if (summary) this.resumeData.summary = text(summary);
+    const skillRows = doc.querySelectorAll('.classic-skill-row');
+    if (skillRows.length) {
+      const skills = {};
+      skillRows.forEach(row => {
+        const raw = text(row);
+        const idx = raw.indexOf(':');
+        const cat = idx > 0 ? raw.slice(0, idx).trim() : 'Technical Skills';
+        const vals = (idx > 0 ? raw.slice(idx + 1) : raw).split(',').map(v => v.trim()).filter(Boolean);
+        if (vals.length) skills[cat] = vals;
+      });
+      if (Object.keys(skills).length) this.resumeData.skills = skills;
+    }
+    doc.querySelectorAll('section').forEach(section => {
+      const heading = text(section.querySelector('h2, .classic-section-title, .section-title')).toUpperCase();
+      const items = section.querySelectorAll('.classic-exp-item, .exp-item');
+      if (!items.length) return;
+      const parsed = Array.from(items).map(item => ({
+        title: text(item.querySelector('.classic-exp-title, .exp-title, h3, strong')),
+        company: text(item.querySelector('.classic-exp-company, .exp-company')),
+        period: text(item.querySelector('.classic-exp-period, .exp-period, .exp-date')),
+        bullets: Array.from(item.querySelectorAll('li')).map(li => text(li)).filter(Boolean)
+      })).filter(x => x.title || x.company || x.bullets.length);
+      if (heading.includes('EXPERIENCE') && parsed.length) {
+        this.resumeData.experience = parsed.map((x, i) => ({ ...(this.resumeData.experience?.[i] || {}), title: x.title, company: x.company, period: x.period, bullets: x.bullets }));
+      }
+      if (heading.includes('PROJECT') && parsed.length) {
+        this.resumeData.projects = parsed.map((x, i) => ({ ...(this.resumeData.projects?.[i] || {}), name: x.title, role: x.company, bullets: x.bullets }));
+      }
+      if (heading.includes('CERTIFICATION')) {
+        const certs = Array.from(section.querySelectorAll('li, .classic-cert-row')).map(el => text(el)).filter(Boolean);
+        if (certs.length) this.resumeData.certifications = certs;
+      }
+      if (heading.includes('EDUCATION')) {
+        const rows = Array.from(section.querySelectorAll('.classic-edu-row, .edu-item, li')).map(el => text(el)).filter(Boolean);
+        if (rows.length) this.resumeData.education = rows.map((row, i) => ({ ...(this.resumeData.education?.[i] || {}), degree: row }));
+      }
+    });
+    const status = document.getElementById('inline-edit-status');
+    if (status && this.inlineEditing) status.textContent = 'Saved ✓';
+    this.updatePageFitMeter();
+  }
+
+  bindInlineEditing() {
+    const btn = document.getElementById('btn-inline-edit');
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => this.setInlineEditing(!this.inlineEditing));
+    }
+    document.querySelectorAll('#inline-format-bar [data-format]').forEach(button => {
+      if (button.dataset.bound) return;
+      button.dataset.bound = '1';
+      button.addEventListener('mousedown', e => e.preventDefault());
+      button.addEventListener('click', () => {
+        document.execCommand(button.getAttribute('data-format'), false, null);
+        this.syncInlineEdits();
+      });
+    });
+    const download = document.getElementById('btn-inline-download');
+    if (download && !download.dataset.bound) {
+      download.dataset.bound = '1';
+      download.addEventListener('click', () => this.printResume());
+    }
+    const canvas = document.getElementById('resume-canvas-body');
+    if (canvas && !canvas.dataset.inlineBound) {
+      canvas.dataset.inlineBound = '1';
+      let timer = null;
+      canvas.addEventListener('input', () => {
+        if (!this.inlineEditing) return;
+        const status = document.getElementById('inline-edit-status');
+        if (status) status.textContent = 'Saving…';
+        clearTimeout(timer);
+        timer = setTimeout(() => this.syncInlineEdits(), 350);
+      });
+      canvas.addEventListener('paste', e => {
+        if (!this.inlineEditing) return;
+        e.preventDefault();
+        document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text'));
+      });
+    }
+  }
+
   printResume() {
+    this.syncInlineEdits();
     const originalTitle = document.title;
     const cleanName = (this.resumeData && this.resumeData.name) ? this.resumeData.name.replace(/\s+/g, '_') : 'Resume';
     document.title = `${cleanName}_Resume`;
@@ -3519,6 +3630,7 @@ class ResuCraftApp {
   }
 
   exportDocx() {
+    this.syncInlineEdits();
     const data = this.resumeData || {};
     const paragraphs = [];
     const add = (text, style = '') => { if (String(text || '').trim()) paragraphs.push({ text: String(text).trim(), style }); };

@@ -1738,7 +1738,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261220_engine_v4'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261221_inline_edit'));
 });
 
 
@@ -1856,6 +1856,21 @@ Example Institute
   assert.strictEqual(parsed.experience[0].bullets.length, 2);
   assert.strictEqual(parsed.experience[1].bullets.length, 2);
   assert.strictEqual(parsed.education.length, 1);
+});
+
+
+test('55. Inline Docs-style editing is wired and syncs before download', () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  const app = fs.readFileSync('js/app.js', 'utf8');
+  const css = fs.readFileSync('css/styles.css', 'utf8');
+  assert.ok(html.includes('id="btn-inline-edit"'));
+  assert.ok(html.includes('id="inline-format-bar"'));
+  assert.ok(html.includes('id="btn-inline-download"'));
+  assert.ok(app.includes("doc.contentEditable = this.inlineEditing ? 'true' : 'false'"));
+  assert.ok(app.includes('syncInlineEdits()'));
+  assert.ok(app.includes("document.execCommand(button.getAttribute('data-format')"));
+  assert.ok(css.includes('.resume-document.inline-editing'));
+  assert.ok(css.includes('@media print{.inline-format-bar'));
 });
 
 
