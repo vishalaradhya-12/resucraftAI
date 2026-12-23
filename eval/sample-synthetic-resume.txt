@@ -1,0 +1,32 @@
+PRIYA NAIR
+Data Analyst
+priya.nair@example.com | +91 98765 43210 | Bengaluru, India
+linkedin.com/in/priya-nair-example
+
+SUMMARY
+Data analyst with 4 years of experience in retail analytics, SQL and Power BI dashboarding.
+
+SKILLS
+SQL, Python, Power BI, Excel, dbt, Snowflake
+
+EXPERIENCE
+Senior Data Analyst — RetailCo
+January 2022 - Present
+- Built sales dashboards used by 120 store managers.
+- Reduced weekly reporting time by 6 hours through automation.
+
+Data Analyst — ShopKart
+June 2020 - December 2021
+- Analysed funnel conversion and improved checkout completion by 8%.
+
+PROJECTS
+Demand Forecasting Engine
+Lead Developer | Python, Prophet
+github.com/priya-example/demand-engine
+- Forecast weekly SKU demand with 12% lower error than baseline.
+
+EDUCATION
+M.Tech in Data Science, Example Institute of Technology, 2020
+
+CERTIFICATIONS
+Microsoft Certified: Power BI Data Analyst Associate (PL-300)
