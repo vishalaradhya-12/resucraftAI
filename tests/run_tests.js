@@ -1740,7 +1740,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_chat_fix'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_chat_fix2'));
 });
 
 
@@ -2077,13 +2077,30 @@ test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () =
   assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
   assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
   assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_chat_fix') && html.includes('css/styles.css?v=20261223_chat_fix'), 'cache-bust version bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_chat_fix2') && html.includes('css/styles.css?v=20261223_chat_fix2'), 'cache-bust version bumped');
   assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
   assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
   assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
   assert.ok(app.includes('msg.textContent = text'), 'chat messages inserted via textContent (XSS-safe)');
   assert.ok(app.includes("e.key === 'Enter'") && app.includes("e.key === 'Escape'"));
   assert.ok(app.includes('_chatUndoStack') && app.includes('this.populateEditor()') && app.includes('this.renderResumePreview()'));
+});
+
+test('61. Chat-set location/title render in Classic ATS; infra skills skip Data Visualization', () => {
+  let d = chatFixture();
+  d.skills['Data Infrastructure and Engineering'] = ['AWS (Redshift, S3)'];
+  let r = chatApply(d, 'my location is Bengaluru, India');
+  assert.ok(r.changed && r.data.location === 'Bengaluru, India', r.reply); d = r.data;
+  r = chatApply(d, 'change my title to Senior Executive – Analytics');
+  assert.ok(r.changed && r.data.targetTitle === 'Senior Executive – Analytics', r.reply); d = r.data;
+  templates.setTemplate('classic-ats');
+  const html = templates.render(d, []);
+  assert.ok(html.includes('Bengaluru, India'), 'location missing from Classic ATS preview');
+  assert.ok(html.includes('classic-title') && html.includes('Senior Executive – Analytics'), 'title missing from Classic ATS preview');
+  r = chatApply(d, 'add skill Kubernetes');
+  assert.ok(r.changed, r.reply);
+  assert.ok(r.data.skills['Data Infrastructure and Engineering'].includes('Kubernetes'), JSON.stringify(r.data.skills));
+  assert.ok(!r.data.skills['Data Visualization Tools'].includes('Kubernetes'));
 });
 
 runAll();

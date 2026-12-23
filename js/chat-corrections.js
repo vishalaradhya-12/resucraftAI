@@ -169,7 +169,7 @@
     const s = norm(skill);
     const hints = [
       [/^(python|sql|java|javascript|typescript|r|scala|go|rust|c\+\+|dax|vba|pandas|numpy|excel macros?)$/, /programming|querying|languages/i],
-      [/^(kubernetes|docker|aws|azure|gcp|terraform|jenkins|airflow|spark|kafka|redshift|s3|etl|data modeling|mysql|postgres|mongodb|snowflake)$/, /infrastructure|engineering|cloud|data/i],
+      [/^(kubernetes|docker|aws|azure|gcp|terraform|jenkins|airflow|spark|kafka|redshift|s3|etl|data modeling|mysql|postgres|mongodb|snowflake)$/, /infrastructure|engineering|cloud/i],
       [/^(power bi|tableau|quicksight|looker|excel|advanced excel|google sheets)$/, /visual|tools|reporting/i],
       [/^(machine learning|deep learning|nlp|xgboost|scikit|tensorflow|pytorch|statistics|predictive)/, /analytics|ml|machine/i]
     ];
