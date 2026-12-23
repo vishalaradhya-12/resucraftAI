@@ -611,13 +611,13 @@ class ResuCraftApp {
         let finalParsed = null;
         let sourceLabel = this.isAiEnabled() ? 'GenAI Layout Parser' : 'Parsed Locally';
         if (this.isAiEnabled()) {
-          setStatus(`AI is reading ${file.name} carefully (Gemini 4 Carbon, high thinking): layout, sections and every bullet. This can take a minute...`);
+          setStatus(`GenAI is reading ${file.name}: format, layout, sections and every bullet...`);
           try {
             const result = await window.resumeParser.parseFileWithGenAI(file);
             if (seq !== this._scannerParseSeq) return;
             finalParsed = result.parsed;
             this._lastExtractedRawText = result.bundle.text || '';
-            sourceLabel = `${window.resumeParser.aiMetaLabel(result.parsed._parseMeta) || 'Gemini 4 Carbon · high thinking'} · ${result.bundle.format.toUpperCase()} · Quality ${result.quality.score}/100${result.repaired ? ' · Repaired' : ''}`;
+            sourceLabel = `GenAI ${result.bundle.format.toUpperCase()} · Quality ${result.quality.score}/100${result.repaired ? ' · Repaired' : ''}`;
           } catch (aiErr) {
             const bundle = await window.resumeParser.extractDocument(file).catch(() => null);
             const localParsed = bundle ? window.resumeParser.parseBundleLocally(bundle) : null;
@@ -688,14 +688,13 @@ class ResuCraftApp {
         this._resumeParsing = true;
         const origLabel = scannerParsePasteBtn.innerHTML;
         scannerParsePasteBtn.disabled = true;
-        scannerParsePasteBtn.innerHTML = this.isAiEnabled() ? 'AI is reading carefully...' : 'Reading your resume locally...';
+        scannerParsePasteBtn.innerHTML = this.isAiEnabled() ? 'AI is reading your resume...' : 'Reading your resume locally...';
         const localParsed = window.resumeParser.parseText(txt);
         let finalParsed = localParsed;
-        let label = this.isAiEnabled() ? 'Gemini 4 Carbon · high thinking' : 'Parsed Locally';
+        let label = this.isAiEnabled() ? 'Gemini AI' : 'Parsed Locally';
         try {
           if (this.isAiEnabled()) {
             const aiParsed = await window.resumeParser.parseWithGemini(txt, {});
-            label = window.resumeParser.aiMetaLabel(aiParsed._parseMeta) || label;
             if (seq !== this._scannerParseSeq) return;
             finalParsed = window.resumeParser.sanitizeParsedResume(window.resumeParser.reconcileWithFallback(aiParsed, localParsed), txt);
           }
@@ -785,15 +784,14 @@ class ResuCraftApp {
           this._matchBtnBusy = true;
           const origBtnHtml = btnMatchTailor.innerHTML;
           btnMatchTailor.disabled = true;
-          btnMatchTailor.innerHTML = this.isAiEnabled() ? 'AI is reading carefully...' : 'Reading your resume locally...';
+          btnMatchTailor.innerHTML = this.isAiEnabled() ? 'AI is reading your resume...' : 'Reading your resume locally...';
           try {
             const localParsed = window.resumeParser.parseText(txt);
             let finalParsed = localParsed;
-            let label = this.isAiEnabled() ? 'Gemini 4 Carbon · high thinking' : 'Parsed Locally';
+            let label = this.isAiEnabled() ? 'Gemini AI' : 'Parsed Locally';
             try {
               if (this.isAiEnabled()) {
                 const aiParsed = await window.resumeParser.parseWithGemini(txt, {});
-                label = window.resumeParser.aiMetaLabel(aiParsed._parseMeta) || label;
                 finalParsed = window.resumeParser.sanitizeParsedResume(window.resumeParser.reconcileWithFallback(aiParsed, localParsed), txt);
               }
             } catch (e) {
@@ -839,9 +837,9 @@ class ResuCraftApp {
           this._matchBtnBusy = true;
           const origBtnHtml = btnMatchTailor.innerHTML;
           btnMatchTailor.disabled = true;
-          btnMatchTailor.innerHTML = 'AI is analyzing job match carefully...';
+          btnMatchTailor.innerHTML = 'AI is analyzing job match...';
           try {
-            await Promise.race([this.ensureJDAnalysis(), new Promise(r => setTimeout(r, 90000))]);
+            await Promise.race([this.ensureJDAnalysis(), new Promise(r => setTimeout(r, 12000))]);
           } finally {
             this._matchBtnBusy = false;
             btnMatchTailor.disabled = false;
@@ -1286,7 +1284,7 @@ class ResuCraftApp {
           text: t.origBullet
         }))
       };
-      const data = await window.resumeParser.postAI(payload, 95000);
+      const data = await window.resumeParser.postAI(payload, 45000);
       const tailoredList = data && Array.isArray(data.tailoredBullets) ? data.tailoredBullets : [];
       if (seq !== this._tailorSeq || tailoredList.length === 0) return;
 
@@ -1439,7 +1437,7 @@ class ResuCraftApp {
     try {
       // Make sure the JD has been analyzed by AI so we only target real requirements
       if (!this.getCachedJDKeywords(this.jdText)) {
-        await Promise.race([this.ensureJDAnalysis(), new Promise(r => setTimeout(r, 90000))]);
+        await Promise.race([this.ensureJDAnalysis(), new Promise(r => setTimeout(r, 30000))]);
       }
       this.runATSAnalysis();
       if (!this.atsResult || !this.atsResult.missingKeywords || this.atsResult.missingKeywords.length === 0) {
@@ -1994,7 +1992,7 @@ class ResuCraftApp {
         scannerDrop.style.display = 'none';
         scannerLoaded.style.display = 'flex';
         if (srlName) srlName.innerText = (data.name || 'Candidate Resume') + ' Loaded';
-        if (srlMeta) srlMeta.innerText = isAi ? `Extracted with ${(window.resumeParser && window.resumeParser.aiMetaLabel(data._parseMeta)) || 'Gemini 4 Carbon · high thinking'}` : (data.targetTitle || 'Parsed Resume');
+        if (srlMeta) srlMeta.innerText = isAi ? 'Extracted with Gemini Flash AI' : (data.targetTitle || 'Parsed Resume');
         if (srlRoles) srlRoles.innerText = `${expCount} Roles`;
         if (srlSkills) srlSkills.innerText = `${skillCount} Skills`;
         if (srlAiBadge) srlAiBadge.innerText = isAi ? 'Gemini AI Verified' : 'Ready to Match';
@@ -2045,19 +2043,19 @@ class ResuCraftApp {
 
       if (aiDeepParseBtn) {
         aiDeepParseBtn.disabled = true;
-        aiDeepParseBtn.innerHTML = '<span>Deep Parsing carefully (Carbon, high thinking)...</span>';
+        aiDeepParseBtn.innerHTML = '<span>Deep Parsing with Gemini Flash...</span>';
       }
       if (aiStatus) {
         aiStatus.style.display = 'block';
         aiStatus.style.background = '#F0F9FF';
         aiStatus.style.color = '#0369A1';
-        aiStatus.innerHTML = '<strong>AI is reading carefully</strong> (Gemini 4 Carbon, high thinking): layouts, sections, roles and every bullet. This can take a minute...';
+        aiStatus.innerHTML = '<strong>Gemini Flash</strong> is analyzing layouts, de-duplicating text, and structuring roles...';
       }
       if (scannerBoxStatus) {
         scannerBoxStatus.style.display = 'block';
         scannerBoxStatus.style.background = '#F0F9FF';
         scannerBoxStatus.style.color = '#0369A1';
-        scannerBoxStatus.innerHTML = '<strong>AI is reading carefully</strong> (Gemini 4 Carbon, high thinking)...';
+        scannerBoxStatus.innerHTML = '<strong>Gemini Flash</strong> is analyzing your resume structure & extracting metrics...';
       }
 
       try {
@@ -2078,7 +2076,7 @@ class ResuCraftApp {
 
         const badge = document.getElementById('preview-status-badge');
         if (badge) {
-          badge.innerHTML = `${(window.resumeParser.aiMetaLabel(geminiParsed._parseMeta) || 'Gemini 4 Carbon · high thinking')} · Parse Complete${parseQuality ? ` · Quality ${parseQuality.score}/100` : ''}`;
+          badge.innerHTML = parseQuality ? `GenAI Layout Parse Complete · Quality ${parseQuality.score}/100` : 'GenAI Layout Parse Complete';
           badge.style.color = '#047857';
         }
 
@@ -2086,25 +2084,25 @@ class ResuCraftApp {
           aiStatus.style.display = 'block';
           aiStatus.style.background = '#ECFDF5';
           aiStatus.style.color = '#047857';
-          aiStatus.innerHTML = `<strong>${this.escapeHtml(window.resumeParser.aiMetaLabel(geminiParsed._parseMeta) || 'Gemini 4 Carbon · high thinking')} extraction complete.</strong> Structured cleanly into ATS format.`;
+          aiStatus.innerHTML = '<strong>Gemini Flash extraction complete.</strong> Structured cleanly into ATS format.';
         }
         if (scannerBoxStatus) {
           scannerBoxStatus.style.display = 'block';
           scannerBoxStatus.style.background = '#ECFDF5';
           scannerBoxStatus.style.color = '#047857';
-          scannerBoxStatus.innerHTML = `<strong>${this.escapeHtml(window.resumeParser.aiMetaLabel(geminiParsed._parseMeta) || 'Gemini 4 Carbon · high thinking')} extraction complete.</strong> Parsed cleanly.`;
+          scannerBoxStatus.innerHTML = '<strong>Gemini Flash extraction complete.</strong> Parsed cleanly.';
           setTimeout(() => { if (scannerBoxStatus) scannerBoxStatus.style.display = 'none'; }, 4000);
         }
         if (fileStatus) {
-          fileStatus.innerHTML = `<strong>${this.escapeHtml(window.resumeParser.aiMetaLabel(geminiParsed._parseMeta) || 'Gemini 4 Carbon · high thinking')} Parse Complete.</strong>`;
+          fileStatus.innerHTML = '<strong>Gemini Flash Parse Complete.</strong>';
         }
         if (scannerDropStatus) {
-          scannerDropStatus.innerHTML = `<strong>${this.escapeHtml(window.resumeParser.aiMetaLabel(geminiParsed._parseMeta) || 'Gemini 4 Carbon · high thinking')} Parse Complete.</strong>`;
+          scannerDropStatus.innerHTML = '<strong>Gemini Flash Parse Complete.</strong>';
         }
       } catch (err) {
         if (err.code === 'NO_API_KEY') {
           if (aiKeyBox) aiKeyBox.style.display = 'block';
-          const noKeyMsg = '<strong>Paid Gemini API Key Required:</strong> Carbon/Neon quality models have no free tier. Configure a paid <code>GEMINI_API_KEY</code>, enter your own paid key below, or pin the server models to Gemini Helium for its free tier:';
+          const noKeyMsg = '<strong>Gemini API Key Required:</strong> Configure <code>GEMINI_API_KEY</code> in Environment Variables, or enter your free Google AI Studio key below:';
           if (aiStatus) {
             aiStatus.style.display = 'block';
             aiStatus.style.background = '#FEF3C7';
@@ -2135,7 +2133,7 @@ class ResuCraftApp {
       } finally {
         if (aiDeepParseBtn) {
           aiDeepParseBtn.disabled = false;
-          aiDeepParseBtn.innerHTML = '<span>AI Deep Parse (Carbon, high thinking)</span>';
+          aiDeepParseBtn.innerHTML = '<span>AI Deep Parse (Gemini Flash)</span>';
         }
       }
     };
@@ -2172,7 +2170,7 @@ class ResuCraftApp {
       this._lastUploadedFile = file;
       const isImageResume = window.resumeParser.detectResumeFormat(file) === 'image';
       if (submitBtn) submitBtn.disabled = true;
-      const readingMsg = this.isAiEnabled() ? `AI is reading <strong>${this.escapeHtml(file.name)}</strong> carefully (Carbon, high thinking; layout, sections, every bullet)...` : `Reading <strong>${this.escapeHtml(file.name)}</strong> locally...`;
+      const readingMsg = this.isAiEnabled() ? `AI is reading <strong>${this.escapeHtml(file.name)}</strong> (layout, sections, every bullet)...` : `Reading <strong>${this.escapeHtml(file.name)}</strong> locally...`;
       if (fileStatus) fileStatus.innerHTML = readingMsg;
       if (scannerDropStatus) scannerDropStatus.innerHTML = readingMsg;
       try {
@@ -2197,12 +2195,12 @@ class ResuCraftApp {
             const finalParsed = result.parsed;
             lastExtractedRawText = result.bundle.text || text;
             this._lastExtractedRawText = lastExtractedRawText;
-            const successMsg = `<strong>${this.escapeHtml(window.resumeParser.aiMetaLabel(finalParsed._parseMeta) || 'Gemini 4 Carbon · high thinking')} read ${this.escapeHtml(file.name)} cleanly.</strong>`;
+            const successMsg = `<strong>Gemini AI read ${this.escapeHtml(file.name)} cleanly.</strong>`;
             if (fileStatus) fileStatus.innerHTML = successMsg;
             if (scannerDropStatus) scannerDropStatus.innerHTML = successMsg;
             const badge = document.getElementById('preview-status-badge');
             if (badge) {
-              badge.innerHTML = `${window.resumeParser.aiMetaLabel(result.parsed._parseMeta) || 'Gemini 4 Carbon · high thinking'} · Parse Complete · Quality ${result.quality.score}/100`;
+              badge.innerHTML = `GenAI Layout Parse Complete · Quality ${result.quality.score}/100`;
               badge.style.color = '#047857';
             }
             if (aiStatus) aiStatus.style.display = 'none';
@@ -2977,17 +2975,14 @@ class ResuCraftApp {
       return;
     }
     this._chatBusy = true;
-    const typing = this.appendChatMessage('bot', 'Thinking carefully…');
+    const typing = this.appendChatMessage('bot', 'Thinking…');
     if (typing) typing.classList.add('chat-typing');
     try {
       const ai = await window.resumeParser.chatWithAI(
         message, this.resumeData, this._chatHistory || [], this._chatContext || {});
       if (typing) typing.remove();
-      const modelNote = ai._aiMeta && window.resumeParser.aiMetaLabel(ai._aiMeta)
-        ? `\n— ${window.resumeParser.aiMetaLabel(ai._aiMeta)}${ai._aiMeta.fallbackReason ? ` (fallback: ${ai._aiMeta.fallbackReason})` : ''}`
-        : '';
       if (ai.question && (!ai.operations || !ai.operations.length)) {
-        this.botChatReply(ai.question + modelNote);
+        this.botChatReply(ai.question);
         return;
       }
       if (ai.operations && ai.operations.length) {
@@ -3001,10 +2996,10 @@ class ResuCraftApp {
           this.resumeData = applied.data;
           this.refreshAfterChatChange();
         }
-        this.botChatReply((ai.reply || applied.reply || 'Done.') + modelNote);
+        this.botChatReply(ai.reply || applied.reply || 'Done.');
         return;
       }
-      this.botChatReply((ai.reply || 'I could not work that out — try telling me the field and the correct value, e.g. "my title is Senior Data Analyst".') + modelNote);
+      this.botChatReply(ai.reply || 'I could not work that out — try telling me the field and the correct value, e.g. "my title is Senior Data Analyst".');
     } catch (err) {
       if (typing) typing.remove();
       if (err && err.code === 'AI_CONSENT_REQUIRED') {

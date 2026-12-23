@@ -5,7 +5,7 @@
   "outputDirectory": "public",
   "functions": {
     "api/parse-resume.js": {
-      "maxDuration": 180
+      "maxDuration": 60
     }
   },
   "headers": [
