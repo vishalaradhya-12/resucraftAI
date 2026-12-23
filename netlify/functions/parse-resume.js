@@ -477,13 +477,13 @@ exports.handler = async function (event, context) {
       }
     }
 
-    // Fast Flash models first (Gemini 3.5 / 3 use thinkingLevel; Gemini 2.5 uses thinkingBudget: 0)
-    // Live-verified fastest full Flash model first (gemini-3-flash-preview answers in ~3-6s; 3.5-flash/lite & ListModels as fallbacks)
+    // Same Flash models, quality-optimised: thinking HIGH (Gemini 3.x thinkingLevel;
+    // Gemini 2.5 thinkingBudget 8192). Correctness over 3-second responses.
     const candidateEndpoints = [
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget0' }
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent', thinkingMode: 'high' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'high' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'high' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget8192' }
     ];
 
     let response = null;
@@ -492,21 +492,21 @@ exports.handler = async function (event, context) {
     const attempts = [];
     const triedUrls = new Set();
     const startedAt = Date.now();
-    const TOTAL_BUDGET_MS = 55000;
-    const perModelTimeoutMs = isAuxMode ? 14000 : 9000;
+    const TOTAL_BUDGET_MS = 110000;
+    const perModelTimeoutMs = isAuxMode ? 35000 : 50000;
 
     const postToGemini = async (url, thinkingMode) => {
       const geminiUrl = url;
       const genConfig = {
         temperature: isAuxMode ? 0.2 : 0.1,
-        maxOutputTokens: isAuxMode ? 8192 : 16384,
+        maxOutputTokens: isAuxMode ? 16384 : 32768,
         responseMimeType: 'application/json',
         ...(isAuxMode ? {} : { responseSchema: resumeResponseSchema() })
       };
-      if (thinkingMode === 'minimal') {
-        genConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
-      } else if (thinkingMode === 'budget0') {
-        genConfig.thinkingConfig = { thinkingBudget: 0 };
+      if (thinkingMode === 'high') {
+        genConfig.thinkingConfig = { thinkingLevel: 'HIGH' };
+      } else if (thinkingMode === 'budget8192') {
+        genConfig.thinkingConfig = { thinkingBudget: 8192 };
       }
       const fetchOpts = {
         method: 'POST',
@@ -614,7 +614,7 @@ exports.handler = async function (event, context) {
             .sort((a, b) => scoreModel(b) - scoreModel(a))
             .map(m => {
               const name = (m.name || '').toLowerCase();
-              const thinkingMode = /gemini-3/.test(name) ? 'minimal' : (name.includes('2.5') ? 'budget0' : 'none');
+              const thinkingMode = /gemini-3/.test(name) ? 'high' : (name.includes('2.5') ? 'budget8192' : 'none');
               return { url: `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent`, thinkingMode };
             })
             .filter(obj => !triedUrls.has(obj.url))

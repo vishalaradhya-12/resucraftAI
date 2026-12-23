@@ -1415,7 +1415,7 @@ test('33. AI JD scoring (buildJDAnalysisFromAI), serverless modes & Vercel maxDu
   assert.strictEqual(evalRes.breakdown.totalCount, 4, 'Total keyword count must match AI keyword set');
 
   const vercelCfg = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
-  assert.strictEqual(vercelCfg.functions['api/parse-resume.js'].maxDuration, 60, 'vercel.json must configure 60s maxDuration for /api/parse-resume');
+  assert.strictEqual(vercelCfg.functions['api/parse-resume.js'].maxDuration, 180, 'vercel.json must configure 180s maxDuration for /api/parse-resume');
 
   const fnSrc = fs.readFileSync('netlify/functions/parse-resume.js', 'utf8');
   assert.ok(fnSrc.includes("payload.mode === 'jd'") && fnSrc.includes("payload.mode === 'tailor_full'"), 'Serverless endpoint must support AI jd and tailor_full modes');
@@ -1740,7 +1740,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_project_period'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_flash_high'));
 });
 
 
@@ -2078,7 +2078,7 @@ test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () =
   assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
   assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
   assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_project_period') && html.includes('css/styles.css?v=20261223_project_period'), 'cache-bust version bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_flash_high') && html.includes('css/styles.css?v=20261223_flash_high'), 'cache-bust version bumped');
   assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
   assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
   assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
@@ -2271,7 +2271,7 @@ test('67. Chat hybrid wiring: consent gating, typing, enable-AI retry, history/c
   assert.ok(app.includes('result.unknown') && app.includes('this.isAiEnabled()'), 'unknown routes by consent state');
   assert.ok(app.includes('applyOperations'), 'AI operations validated locally before applying');
   assert.ok(html.includes('only with your consent'), 'panel copy must be honest about consent');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_project_period'), 'cache-bust bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_flash_high'), 'cache-bust bumped');
   assert.ok(app.includes('add country code +91'), 'chips include realistic follow-up');
 });
 
@@ -2350,7 +2350,7 @@ test('70. Editor period field, DOCX/plain-text period, inline-sync period wiring
   assert.ok(app.includes('.classic-proj-period, .proj-period'), 'inline sync reads period element');
   assert.ok(app.includes("period: x.period || prev.period || ''"), 'inline sync writes period back');
   const html = fs.readFileSync('index.html', 'utf8');
-  assert.ok(html.includes('js/templates.js?v=20261223_project_period'), 'cache-bust bumped');
+  assert.ok(html.includes('js/templates.js?v=20261223_flash_high'), 'cache-bust bumped');
 });
 
 test('71. Chat layout complaints, why-guard, set project dates, set_project_dates op', () => {
@@ -2402,6 +2402,19 @@ test('71. Chat layout complaints, why-guard, set project dates, set_project_date
   const fn = require('../netlify/functions/parse-resume');
   assert.ok(fn._security.CHAT_SYSTEM_INSTRUCTION.includes('set_project_dates'), 'server prompt allowlists set_project_dates');
   assert.ok(fn._security.CHAT_SYSTEM_INSTRUCTION.includes('why project date is down'), 'server prompt covers layout question');
+});
+
+// 72. Old Flash models, quality-optimised thinking (no MINIMAL / budget 0)
+test('72. Old Flash models with HIGH thinking, no minimal/budget0', () => {
+  for (const f of ['netlify/functions/parse-resume.js', 'js/resume-parser.js']) {
+    const src = fs.readFileSync(f, 'utf8');
+    assert.ok(src.includes('gemini-3-flash-preview'), f + ' keeps old primary model');
+    assert.ok(!/gemini-4-carbon|gemini-4-neon|gemini-helium/.test(src), f + ' has no Carbon/Neon/Helium');
+    assert.ok(!src.includes("thinkingLevel: 'MINIMAL'"), f + ' no MINIMAL thinking');
+    assert.ok(!src.includes('thinkingBudget: 0'), f + ' no zero thinking budget');
+    assert.ok(src.includes("thinkingLevel: 'HIGH'"), f + ' HIGH thinking');
+    assert.ok(src.includes('thinkingBudget: 8192'), f + ' 2.5 budget 8192');
+  }
 });
 
 runAll();

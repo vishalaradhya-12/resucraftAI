@@ -2621,10 +2621,10 @@ class ResumeParser {
 
   async parseDirectWithGemini(rawText, apiKey, images = [], options = {}) {
     const modelUrls = [
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget0' }
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent', thinkingMode: 'high' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'high' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'high' },
+      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget8192' }
     ];
 
     const systemPrompt = `You are an expert ATS Resume Parsing Engine. Extract 100% of information from the provided raw resume across ALL pages into a strictly structured JSON object.
@@ -2663,9 +2663,9 @@ Create one experience entry per employer/role, never one per line or sentence; s
     }
 
     const postDirect = async (url, thinkingMode) => {
-      const genConfig = { responseMimeType: 'application/json', responseSchema: this.resumeResponseSchema(), temperature: 0.1, maxOutputTokens: 16384 };
-      if (thinkingMode === 'minimal') genConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
-      else if (thinkingMode === 'budget0') genConfig.thinkingConfig = { thinkingBudget: 0 };
+      const genConfig = { responseMimeType: 'application/json', responseSchema: this.resumeResponseSchema(), temperature: 0.1, maxOutputTokens: 32768 };
+      if (thinkingMode === 'high') genConfig.thinkingConfig = { thinkingLevel: 'HIGH' };
+      else if (thinkingMode === 'budget8192') genConfig.thinkingConfig = { thinkingBudget: 8192 };
       return fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
@@ -2717,7 +2717,7 @@ Create one experience entry per employer/role, never one per line or sentence; s
           }).sort((a, b) => scoreModel(b) - scoreModel(a));
           for (const m of avail.slice(0, 4)) {
             const name = (m.name || '').toLowerCase();
-            const thinkingMode = /gemini-3/.test(name) ? 'minimal' : (name.includes('2.5') ? 'budget0' : 'none');
+            const thinkingMode = /gemini-3/.test(name) ? 'high' : (name.includes('2.5') ? 'budget8192' : 'none');
             const dynUrl = `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent`;
             let r = await postDirect(dynUrl, thinkingMode);
             if (!r.ok && r.status === 400 && thinkingMode !== 'none') {
@@ -2870,7 +2870,7 @@ Create one experience entry per employer/role, never one per line or sentence; s
   /**
    * Shared POST to the serverless Gemini endpoint (Vercel /api first, Netlify fallback), with timeout.
    */
-  async postAI(payload, timeoutMs = 45000) {
+  async postAI(payload, timeoutMs = 90000) {
     this.assertAiConsent();
     const apiKey = this.getStoredGeminiKey();
     const headers = { 'Content-Type': 'application/json' };
@@ -2901,7 +2901,7 @@ Create one experience entry per employer/role, never one per line or sentence; s
    * AI JD analysis: returns clean ATS keywords [{term, importance, category, aliases}] or throws.
    */
   async analyzeJDWithAI(jdText) {
-    const data = await this.postAI({ mode: 'jd', jdText: String(jdText || '') }, 30000);
+    const data = await this.postAI({ mode: 'jd', jdText: String(jdText || '') }, 60000);
     const list = Array.isArray(data.keywords) ? data.keywords : [];
     const seen = new Set();
     const out = [];

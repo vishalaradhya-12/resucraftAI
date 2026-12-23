@@ -6,7 +6,7 @@
  *   node eval/run.js --mode chat             local chat-engine ceiling
  *   node eval/run.js --mode ats              Classic ATS render->reparse round-trip
  *   node eval/run.js --mode all              local + chat + ats
- *   node eval/run.js --mode ai --model gemini-3-flash-preview --thinking minimal
+ *   node eval/run.js --mode ai --model gemini-3-flash-preview --thinking high
  *        AI bake-off. Requires GEMINI_API_KEY in env. NEVER run without
  *        explicit budget approval: each case is a paid API call.
  *
@@ -172,8 +172,8 @@ function runAts(engine, cases) {
 
 /* ---------------- AI mode (interface only unless key present) ---------------- */
 const BAKE_OFF = [
-  { name: 'flash-minimal (current prod)', model: 'gemini-3-flash-preview', thinking: 'minimal', estCostPerCaseUsd: 0.012 },
-  { name: 'flash-thinking', model: 'gemini-3-flash-preview', thinking: 'medium', estCostPerCaseUsd: 0.02 },
+  { name: 'flash-high (current prod)', model: 'gemini-3-flash-preview', thinking: 'high', estCostPerCaseUsd: 0.025 },
+  { name: 'flash-minimal (legacy)', model: 'gemini-3-flash-preview', thinking: 'minimal', estCostPerCaseUsd: 0.012 },
   { name: 'flash-lite-minimal', model: 'gemini-3.5-flash-lite', thinking: 'minimal', estCostPerCaseUsd: 0.009 },
   { name: 'stronger-thinking', model: 'gemini-3.8-flash', thinking: 'medium', estCostPerCaseUsd: 0.035 }
 ];
@@ -190,7 +190,7 @@ async function runAi(cases) {
     return;
   }
   const model = arg('model', 'gemini-3-flash-preview');
-  const thinking = arg('thinking', 'minimal');
+  const thinking = arg('thinking', 'high');
   const { loadEngine: _unused, ...rest } = {};
   void _unused; void rest;
   // Reuse the production prompt/schema by calling the same endpoint shape the
