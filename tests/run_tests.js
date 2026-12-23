@@ -1740,7 +1740,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_chat_fix2'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_chat_fix3'));
 });
 
 
@@ -2077,7 +2077,7 @@ test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () =
   assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
   assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
   assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_chat_fix2') && html.includes('css/styles.css?v=20261223_chat_fix2'), 'cache-bust version bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_chat_fix3') && html.includes('css/styles.css?v=20261223_chat_fix3'), 'cache-bust version bumped');
   assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
   assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
   assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
@@ -2101,6 +2101,35 @@ test('61. Chat-set location/title render in Classic ATS; infra skills skip Data 
   assert.ok(r.changed, r.reply);
   assert.ok(r.data.skills['Data Infrastructure and Engineering'].includes('Kubernetes'), JSON.stringify(r.data.skills));
   assert.ok(!r.data.skills['Data Visualization Tools'].includes('Kubernetes'));
+});
+
+test('62. Chat field synonyms: number/contact/mail/designation land in right fields', () => {
+  // Vishal's exact phrasing that failed live: "change my number to ..."
+  let d = chatFixture();
+  let r = chatApply(d, 'change my number to 9000000001');
+  assert.ok(r.changed && r.data.phone === '9000000001', r.reply); d = r.data;
+  const cases = [
+    ['my number is 9000000002', 'phone', '9000000002'],
+    ['change my contact number to 9000000003', 'phone', '9000000003'],
+    ['update my mobile to 9000000004', 'phone', '9000000004'],
+    ['set contact to 9000000005', 'phone', '9000000005'],
+    ['phone: 9000000006', 'phone', '9000000006'],
+    ['change my mail id to vishal@example.com', 'email', 'vishal@example.com'],
+    ['my gmail is vishal2@example.com', 'email', 'vishal2@example.com'],
+    ['change my designation to Senior Executive', 'targetTitle', 'Senior Executive'],
+    ['my city is Bengaluru', 'location', 'Bengaluru'],
+    ['i am based in Bengaluru, India', 'location', 'Bengaluru, India'],
+    ['change my linkedin id to linkedin.com/in/example', 'linkedin', 'linkedin.com/in/example'],
+    ['change my github link to github.com/example', 'github', 'github.com/example']
+  ];
+  for (const [msg, prop, expected] of cases) {
+    r = chatApply(d, msg);
+    assert.ok(r.changed && r.data[prop] === expected, `${msg} -> ${r.reply}`);
+    d = r.data;
+  }
+  // Replace-anywhere still works for non-field text.
+  r = chatApply(d, 'change RapidMiner to Python');
+  assert.ok(r.changed && !JSON.stringify(r.data.skills).includes('RapidMiner'), r.reply);
 });
 
 runAll();

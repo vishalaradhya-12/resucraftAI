@@ -83,17 +83,21 @@
   }
 
   /* ---------- scalar fields ---------- */
+  // Label-first synonyms, same idea as the parser: people say "number",
+  // "contact", "mail id", "designation" — all of those must land in the
+  // right field instead of being treated as text to search for.
   const FIELD_ALIASES = [
-    ['targetTitle', 'title', /^(target title|job title|role title|headline|title|role)$/i],
-    ['name', 'name', /^(full name|candidate name|name)$/i],
-    ['location', 'location', /^(current location|location|city|address)$/i],
-    ['email', 'email', /^(e-?mail( id| address)?)$/i],
-    ['phone', 'phone', /^(phone( number)?|mobile( number)?|contact number|telephone)$/i],
-    ['linkedin', 'LinkedIn', /^(linked ?in( profile| url)?)$/i],
-    ['github', 'GitHub', /^(git ?hub( profile| url)?)$/i],
-    ['portfolio', 'portfolio', /^(portfolio( website| url)?|website|personal website)$/i],
-    ['summary', 'summary', /^(professional summary|profile summary|summary|objective|profile)$/i]
+    ['targetTitle', 'title', /^(target title|job title|role title|headline|designation|position|title|role)$/i],
+    ['name', 'name', /^(full name|candidate name|applicant name|name)$/i],
+    ['location', 'location', /^(current location|present address|location|city|place|address|hometown)$/i],
+    ['email', 'email', /^(e-?mail( id| address)?|mail( id| address)?|gmail( id)?)$/i],
+    ['phone', 'phone', /^(phone( number| no\.?)?|mobile( number| no\.?)?|contact( number| no\.?)?|telephone( number)?|cell( number)?|whatsapp( number)?|number|phone|mobile|contact|telephone|cell|whatsapp|ph\.? no\.?|mob\.? no\.?)$/i],
+    ['linkedin', 'LinkedIn', /^(linked ?in( profile| url| id| link)?)$/i],
+    ['github', 'GitHub', /^(git ?hub( profile| url| id| link)?)$/i],
+    ['portfolio', 'portfolio', /^(portfolio( website| url| link)?|personal website|website|site)$/i],
+    ['summary', 'summary', /^(professional summary|profile summary|summary|objective|about me|about|profile)$/i]
   ];
+  const FIELD_LABEL = '(full name|candidate name|applicant name|name|target title|job title|role title|headline|designation|position|title|role|current location|present address|location|city|place|address|hometown|e-?mail(?: id| address)?|mail(?: id| address)?|gmail(?: id)?|phone number|mobile number|contact number|telephone number|cell number|whatsapp number|phone no\\.?|mobile no\\.?|contact no\\.?|ph\\.? no\\.?|mob\\.? no\\.?|number|phone|mobile|contact|telephone|cell|whatsapp|linked ?in(?: profile| url| id| link)?|git ?hub(?: profile| url| id| link)?|portfolio(?: website| url| link)?|personal website|website|site|professional summary|profile summary|summary|objective|about me|about|profile)';
   function fieldFor(label) {
     const l = cleanValue(label).toLowerCase();
     for (const [prop, display, re] of FIELD_ALIASES) if (re.test(l)) return { prop, display };
@@ -526,12 +530,20 @@
       return done(data, `Done — removed experience "${label}". Say "undo" if that was a mistake.`);
     }
 
-    // Scalar fields: "my location is X", "set title to X", "change my name to X", "add location X"
-    if ((m = msg.match(/^(?:change|set|update|fix|correct) (?:my )?(full name|candidate name|name|target title|job title|role title|headline|title|role|current location|location|city|address|e-?mail(?: id| address)?|phone(?: number)?|mobile(?: number)?|contact number|linked ?in(?: profile| url)?|git ?hub(?: profile| url)?|portfolio(?: website| url)?|website|professional summary|profile summary|summary|objective|profile) (?:to|as|is) (.+)$/i)) ||
-        (m = msg.match(/^my (full name|candidate name|name|target title|job title|role title|headline|title|role|current location|location|city|address|e-?mail(?: id| address)?|phone(?: number)?|mobile(?: number)?|contact number|linked ?in(?: profile| url)?|git ?hub(?: profile| url)?|portfolio(?: website| url)?|website|professional summary|profile summary|summary|objective|profile) is (.+)$/i)) ||
-        (m = msg.match(/^add (?:my )?(location|city|headline|title|summary|portfolio|website|linked ?in|git ?hub)[:\s]+(?:is |as )?(.+)$/i))) {
+    // Scalar fields: "my location is X", "set title to X", "change my
+    // number to X", "add location X", "phone: X", "I am based in X".
+    // This must run before replace-anywhere, or "change my number to ..."
+    // gets misread as searching the resume for the text "my number".
+    if ((m = msg.match(new RegExp('^(?:change|set|update|fix|correct|edit) (?:my |the )?' + FIELD_LABEL + '(?:\\s+(?:to|as|is)|\\s*[:=])\\s*(.+)$', 'i'))) ||
+        (m = msg.match(new RegExp('^my ' + FIELD_LABEL + '(?:\\s+is|\\s*[:=])\\s*(.+)$', 'i'))) ||
+        (m = msg.match(new RegExp('^' + FIELD_LABEL + '\\s*[:=]\\s*(.+)$', 'i'))) ||
+        (m = msg.match(new RegExp('^add (?:my )?' + FIELD_LABEL + '[:\\s]+(?:is |as )?(.+)$', 'i')))) {
       const field = fieldFor(m[1]);
       if (field) return setField(orig, data, field, m[2]);
+    }
+    if ((m = msg.match(/^(?:i am|i'm) (?:based|located|living) in (.+)$/i)) ||
+        (m = msg.match(/^i live in (.+)$/i))) {
+      return setField(orig, data, fieldFor('location'), m[1]);
     }
 
     // Replace text anywhere
