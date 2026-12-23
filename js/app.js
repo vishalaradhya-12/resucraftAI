@@ -1324,7 +1324,9 @@ class ResuCraftApp {
    * touches out-of-range bullets, or adds keywords the AI judged unsupported.
    */
   applyAITailoring(plan, missingKeywords, selected = null) {
-    const result = { skillsAdded: [], bulletsUpdated: 0, summaryUpdated: false, gaps: [] };
+    const result = { skillsAdded: [], confirmedSkillsAdded: [], bulletsUpdated: 0, summaryUpdated: false, upskillingAdded: false, gaps: [] };
+    // Skills the user explicitly claimed in the review modal ("I genuinely have / have used X").
+    const confirmedLow = new Set(selected ? Array.from(selected).filter(id => String(id).startsWith('confirm-skill:')).map(id => String(id).slice('confirm-skill:'.length).toLowerCase()) : []);
     if (!plan || typeof plan !== 'object') return result;
     const data = this.resumeData;
     const missingLow = new Set((missingKeywords || []).map(k => String(k.term || k).toLowerCase()));
@@ -1354,6 +1356,7 @@ class ResuCraftApp {
         blockedTools.add(low);
       }
     }
+    for (const low of confirmedLow) blockedTools.delete(low);
     const mentionsBlockedTool = (txt) => Array.from(blockedTools).some(t => {
       const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       return new RegExp(`(^|[^a-zA-Z0-9])${esc}([^a-zA-Z0-9]|$)`, 'i').test(txt);
@@ -1384,6 +1387,23 @@ class ResuCraftApp {
       data.skills[cat].push(term);
       existingAll.add(low);
       result.skillsAdded.push(term);
+    }
+
+    // 1b. User-confirmed gap skills: only terms that were JD gaps the user
+    // explicitly claimed in the review modal. Unticked gaps stay out.
+    for (const low of confirmedLow) {
+      if (!missingLow.has(low) || !unsupported.has(low) || existingAll.has(low)) continue;
+      const kw = (missingKeywords || []).find(k => String(k.term || k).toLowerCase() === low);
+      const term = String((kw && (kw.term || kw)) || low).trim();
+      const ent = window.resumeEngine?.ontology?.find(e => e.canonical.toLowerCase() === low || (e.aliases && e.aliases.includes(low)));
+      const cat = window.resumeEngine
+        ? window.resumeEngine.resolveTargetCategory(data.skills, ent, { category: (kw && kw.category) || (ent && ent.category) || 'Core Competencies' })
+        : 'Core Competencies';
+      if (!data.skills[cat]) data.skills[cat] = [];
+      data.skills[cat].push(ent ? ent.canonical : term);
+      existingAll.add(low);
+      result.skillsAdded.push(ent ? ent.canonical : term);
+      result.confirmedSkillsAdded.push(ent ? ent.canonical : term);
     }
 
     // 2. Bullet edits (max 4 total, 2 per role, metric-preserving, no invented metrics)
@@ -1424,6 +1444,21 @@ class ResuCraftApp {
       if (okLen && keepsNums && inventsNone && !badPhrasing.test(newSum) && !mentionsBlockedTool(newSum) && newSum !== origSum.trim()) {
         data.summary = newSum;
         result.summaryUpdated = true;
+      }
+    }
+
+    // 4. Optional honest upskilling line for remaining (unconfirmed) gaps.
+    if (selected && selected.has('upskilling')) {
+      const remaining = result.gaps.filter(g => !confirmedLow.has(String(g).toLowerCase())).slice(0, 3);
+      if (remaining.length) {
+        const list = remaining.length === 1 ? remaining[0]
+          : remaining.slice(0, -1).join(', ') + ' and ' + remaining[remaining.length - 1];
+        const sentence = `Actively upskilling in ${list}.`;
+        const cur = String(data.summary || '').trim();
+        if (!cur.toLowerCase().includes('actively upskilling in')) {
+          data.summary = cur ? `${cur.replace(/\s+$/, '')} ${sentence}` : sentence;
+          result.upskillingAdded = true;
+        }
       }
     }
     return result;
@@ -3893,7 +3928,9 @@ class ResuCraftApp {
       items.push({ id: `bullet:${edit.expIdx}:${edit.bIdx}`, title: `Rewrite bullet — ${exp.title || 'Experience'}${exp.company ? ` at ${exp.company}` : ''}`, body: `Before: ${original}\nAfter: ${edit.text || ''}` });
     });
     if (plan.summary) items.push({ id: 'summary', title: 'Replace professional summary', body: `Before: ${this.resumeData.summary || ''}\nAfter: ${plan.summary}` });
-    const gaps = Array.from(new Set([...(plan.gaps || []), ...((plan.decisions || []).filter(d => d.status === 'unsupported').map(d => d.term))].filter(Boolean)));
+    const gapLow = new Set([...(plan.gaps || []), ...((plan.decisions || []).filter(d => d.status === 'unsupported').map(d => d.term))].filter(Boolean).map(g => String(g).toLowerCase()));
+    const gaps = (missing || []).filter(k => gapLow.has(String(k.term || k).toLowerCase())).map(k => String(k.term || k));
+    for (const g of gapLow) if (!gaps.some(x => x.toLowerCase() === g)) gaps.push(g);
     const body = document.getElementById('ai-diff-body');
     body.innerHTML = `
       ${items.length ? items.map(item => `
@@ -3901,20 +3938,27 @@ class ResuCraftApp {
           <span style="display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" class="ai-diff-choice" value="${this.escapeHtml(item.id)}" checked><strong>${this.escapeHtml(item.title)}</strong></span>
           ${item.body ? `<span style="display:block;white-space:pre-wrap;margin:8px 0 0 24px;font-size:13px;line-height:1.5;color:var(--text-muted);">${this.escapeHtml(item.body)}</span>` : ''}
         </label>`).join('') : '<p>No truthful AI edits were proposed.</p>'}
-      ${gaps.length ? `<div style="padding:12px;border-radius:10px;background:#FFFBEB;color:#92400E;"><strong>Not added — no evidence:</strong> ${this.escapeHtml(gaps.join(', '))}. Add these only if you genuinely have them.</div>` : ''}
-      <p style="font-size:12px;color:var(--text-muted);margin-top:12px;">Final validation still blocks invented metrics and unsupported named tools.</p>`;
+      ${gaps.length ? `<div style="padding:12px;border-radius:10px;background:#FFFBEB;color:#92400E;">
+        <strong>Not in your resume — no evidence found.</strong>
+        <span style="display:block;font-size:13px;margin:6px 0 10px;">Tick a skill only if you genuinely have it or have used it — ticking is you claiming it, and it will be added to your Skills. Leave unticked anything you cannot defend in an interview.</span>
+        ${gaps.map(g => `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;cursor:pointer;"><input type="checkbox" class="ai-diff-confirm-skill" value="${this.escapeHtml(g)}"><span>I genuinely have / have used <strong>${this.escapeHtml(g)}</strong></span></label>`).join('')}
+        <label style="display:flex;gap:8px;align-items:flex-start;padding:10px 0 0;cursor:pointer;border-top:1px solid #FDE68A;margin-top:8px;"><input type="checkbox" class="ai-diff-upskilling" value="upskilling"><span>Add upskilling line for gaps — appends “Actively upskilling in ${this.escapeHtml(gaps.slice(0, 3).join(', '))}.” to your summary for skills you did not claim above.</span></label>
+      </div>` : ''}
+      <p style="font-size:12px;color:var(--text-muted);margin-top:12px;">Final validation still blocks invented metrics and named tools you have not claimed above.</p>`;
     this.openModal(document.getElementById('modal-ai-diff'));
   }
 
   applySelectedAITailoring() {
     if (!this._pendingAIPlan) return;
     const selected = new Set(Array.from(document.querySelectorAll('.ai-diff-choice:checked')).map(input => input.value));
+    document.querySelectorAll('.ai-diff-confirm-skill:checked').forEach(input => selected.add(`confirm-skill:${String(input.value).toLowerCase()}`));
+    if (document.querySelector('.ai-diff-upskilling:checked')) selected.add('upskilling');
     this._preTailorSnapshot = JSON.parse(JSON.stringify(this.resumeData));
     const applied = this.applyAITailoring(this._pendingAIPlan, this._pendingAIMissing || [], selected);
     this._pendingAIPlan = null;
     document.getElementById('modal-ai-diff').style.display = 'none';
     this.populateEditor(); this.runATSAnalysis(); this.renderResumePreview();
-    const changed = applied.skillsAdded.length + applied.bulletsUpdated + (applied.summaryUpdated ? 1 : 0);
+    const changed = applied.skillsAdded.length + applied.bulletsUpdated + (applied.summaryUpdated ? 1 : 0) + (applied.upskillingAdded ? 1 : 0);
     this.showToast(changed ? `Applied ${changed} selected change${changed === 1 ? '' : 's'}. Use Undo Changes to revert.` : 'No selected changes passed truthfulness validation.', changed ? 'success' : 'info');
   }
 

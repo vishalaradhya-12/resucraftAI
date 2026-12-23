@@ -238,8 +238,9 @@ const TAILOR_SYSTEM_INSTRUCTION = `You are a Principal Technical Resume Writer. 
 
 Strict rules:
 1. STRICT GROUNDING: Preserve every real employer domain detail, tool context, and EVERY original number, percentage, or currency metric verbatim (e.g. keep 12%, 25K+, Rs/INR/USD exact — NEVER invent metrics or fabricate companies). NEVER transplant the target JD's team, department, or job title (such as "for Product Controllers" or "Analytics Solutions Associate") or unrelated degree majors ("Computer Science") into a past employer bullet.
-2. EXECUTIVE GRAMMAR: Write ONE crisp, cohesive Google XYZ accomplishment sentence (~18-32 words). NEVER glue repetitive comma-tails (like "while sustaining 12% operational impact"), NEVER duplicate words (like "workflows workflows"), and NEVER output leading bullet glyphs.
-3. Return ONLY raw JSON: { "tailoredBullets": [ { "expIdx": 0, "bIdx": 0, "text": "..." } ] }`;
+2. KEYWORD MIRRORING: Where the original bullet evidences the work, rewrite using the JD's exact terminology for that same work (e.g. bullet describes tracking stock movement -> "inventory turnover analysis" only if that is what the bullet actually describes). Surface evidenced skills by naming them as the JD names them. For adjacent experience, frame generically (e.g. Power BI/Tableau work -> "BI dashboarding") and NEVER claim a named tool/platform not present in the original bullet.
+3. EXECUTIVE GRAMMAR: Write ONE crisp, cohesive Google XYZ accomplishment sentence (~18-32 words). NEVER glue repetitive comma-tails (like "while sustaining 12% operational impact"), NEVER duplicate words (like "workflows workflows"), and NEVER output leading bullet glyphs.
+4. Return ONLY raw JSON: { "tailoredBullets": [ { "expIdx": 0, "bIdx": 0, "text": "..." } ] }`;
 
 const JD_SYSTEM_INSTRUCTION = `You are a senior technical recruiter configuring an ATS screen. From the job description, extract the 8-14 concrete, resume-matchable requirements the ATS should screen candidates for.
 
@@ -264,10 +265,11 @@ Step 1 - For EVERY missing keyword decide a status:
 - "adjacent": ONLY for broad conceptual skills or methodologies clearly demonstrated by described work (e.g. automated Excel/SQL reports -> "Reporting Automation"; worked on AWS Redshift -> "Data Warehousing"; validated data accuracy -> "Data Quality" or "Data Governance").
 - "unsupported": CRITICAL RULE — ANY named software product, cloud platform, database, programming language, or specific tool NOT explicitly present in the resume MUST be marked "unsupported" (NEVER "adjacent"). Examples: Excel/VBA/SQL experience does NOT justify adding "Alteryx", "Snowflake", "Databricks", "Python", or "Jira"; GitHub/Docker/Linux experience does NOT justify adding "Jira", "Tableau", "Alteryx", or "Snowflake"; Pharmacovigilance experience does NOT justify adding "SQL" or "AWS". NEVER add unsupported keywords anywhere — neither in skillsToAdd, nor bulletEdits, nor summary.
 
-Step 2 - Produce edits ONLY from evidenced/adjacent keywords:
-1. skillsToAdd: each with "targetCategory" = the best-fitting EXISTING skills category name copied exactly; only use a new short category name if none fits.
+Step 2 - Produce edits ONLY from evidenced/adjacent keywords. Be aggressive within the truth: this is ATS tailoring, so maximise keyword coverage for work the candidate ACTUALLY did.
+0. KEYWORD MIRRORING: Rewrite summary and bullets using the JD's exact terminology and phrasing for evidenced work (same work, JD's words — e.g. bullet about analysing stock movement for a JD asking "Inventory Turnover" may say "inventory turnover analysis" ONLY if the bullet truly describes that analysis). Scan experience bullets, projects and certifications for evidenced skills missing from the Skills section and surface them via skillsToAdd. For adjacent experience frame generically (e.g. Power BI/Tableau dashboards -> "BI dashboarding", "data visualisation") without ever claiming the JD's named tool (e.g. never "AWS QuickSight") unless it is explicitly in the resume.
+1. skillsToAdd: include every evidenced/adjacent keyword not already in Skills, each with "targetCategory" = the best-fitting EXISTING skills category name copied exactly; only use a new short category name if none fits.
 2. bulletEdits: at most 4 total and at most 2 per role, only where the keyword fits the work ACTUALLY described in that bullet. Rewrite as ONE natural, fluent sentence (max ~35 words) starting with a strong past-tense verb (present tense only for a current role if the original uses it). Keep every number, %, currency amount, and proper noun from the original bullet exactly. Do not add new numbers, tools, employers, or outcomes. Never mention the target company, its teams/departments, or the target job title. Never append keyword lists or tails like ", leveraging X, Y and Z" or "while sustaining ...". Never repeat a word twice in a row.
-3. summary: rewrite the existing summary in the same voice, 2-4 sentences, max 75 words. Keep years of experience, domain, employers mentioned, and credentials exactly as stated. Weave in at most 3 evidenced/adjacent keywords naturally. No tacked-on "Skilled in X, Y." sentences, no buzzword lists, no claims of unsupported skills. If the resume has no summary, write one strictly from resume facts.
+3. summary: rewrite the existing summary in the same voice, 2-4 sentences, max 75 words. Keep years of experience, domain, employers mentioned, and credentials exactly as stated. Mirror the JD's exact terminology for evidenced work and weave in up to 4 evidenced/adjacent keywords naturally. No tacked-on "Skilled in X, Y." sentences, no buzzword lists, no claims of unsupported skills. If the resume has no summary, write one strictly from resume facts.
 4. gaps: every unsupported keyword (the candidate can add these manually if they truly have them).
 
 Return ONLY raw JSON: {"decisions": [{"term": "...", "status": "evidenced|adjacent|unsupported", "reason": "short"}], "skillsToAdd": [{"term": "...", "targetCategory": "..."}], "bulletEdits": [{"expIdx": 0, "bIdx": 0, "text": "..."}], "summary": "...", "gaps": ["..."]}`;
@@ -726,4 +728,4 @@ exports.handler = async function (event, context) {
   }
 };
 
-exports._security = { isAllowedOrigin, validatePayload, resetRateLimit: () => rateLimitBuckets.clear(), CHAT_SYSTEM_INSTRUCTION };
+exports._security = { isAllowedOrigin, validatePayload, resetRateLimit: () => rateLimitBuckets.clear(), CHAT_SYSTEM_INSTRUCTION, TAILOR_SYSTEM_INSTRUCTION, TAILOR_FULL_SYSTEM_INSTRUCTION };
