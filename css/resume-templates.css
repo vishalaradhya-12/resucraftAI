@@ -689,6 +689,14 @@ mark.kw-matched {
   color: #475569;
 }
 
+.tpl-tech .summary-text {
+  /* Justified text compresses sentence spacing visually in this
+     template; left alignment keeps normal spaces after full stops. */
+  text-align: left;
+  word-spacing: normal;
+  white-space: normal;
+}
+
 .tpl-tech .contact-item {
   display: inline-flex;
   align-items: center;

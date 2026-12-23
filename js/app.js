@@ -194,6 +194,7 @@ class ResuCraftApp {
       document.querySelectorAll('.gallery-card').forEach(c => {
         c.classList.toggle('active', c.getAttribute('data-tpl') === tplName);
       });
+      if (this.inlineEditing) this.syncInlineEdits();
       window.resumeTemplates.setTemplate(tplName);
       this.renderResumePreview();
       this.resetCanvasScroll();
@@ -262,6 +263,7 @@ class ResuCraftApp {
         const target = e.currentTarget;
         target.classList.add('active');
         const theme = target.getAttribute('data-theme');
+        if (this.inlineEditing) this.syncInlineEdits();
         window.resumeTemplates.setColorTheme(theme);
         this.renderResumePreview();
       });
@@ -271,6 +273,7 @@ class ResuCraftApp {
     const highlightToggle = document.getElementById('toggle-kw-highlight');
     if (highlightToggle) {
       highlightToggle.addEventListener('change', (e) => {
+        if (this.inlineEditing) this.syncInlineEdits();
         window.resumeTemplates.toggleHighlight(e.target.checked);
         this.renderResumePreview();
       });
@@ -283,6 +286,7 @@ class ResuCraftApp {
         fontFamilySelect.value = window.resumeTemplates.fontFamily;
       }
       fontFamilySelect.addEventListener('change', (e) => {
+        if (this.inlineEditing) this.syncInlineEdits();
         window.resumeTemplates.setFontFamily(e.target.value);
         this.renderResumePreview();
       });
@@ -292,6 +296,7 @@ class ResuCraftApp {
     const fontSizeSelect = document.getElementById('font-size-select');
     if (fontSizeSelect) {
       fontSizeSelect.addEventListener('change', (e) => {
+        if (this.inlineEditing) this.syncInlineEdits();
         window.resumeTemplates.setFontSize(e.target.value);
         this.renderResumePreview();
       });
@@ -2732,10 +2737,19 @@ class ResuCraftApp {
     const doc = document.getElementById('printable-resume');
     if (!doc || !this.resumeData) return;
     const text = el => el ? el.innerText.replace(/\s+/g, ' ').trim() : '';
+    const richHtml = el => {
+      if (!el || !window.resumeTemplates) return '';
+      const clean = window.resumeTemplates.sanitizeInlineHtml(el.innerHTML);
+      return /<(?:strong|em|u)>/.test(clean) ? clean : '';
+    };
     const name = doc.querySelector('.classic-name, .candidate-name, h1');
     if (name && text(name)) this.resumeData.name = text(name);
     const summary = doc.querySelector('.classic-summary-text, .summary-text, .profile-summary');
-    if (summary) this.resumeData.summary = text(summary);
+    if (summary) {
+      this.resumeData.summary = text(summary);
+      const summaryHtml = richHtml(summary);
+      if (summaryHtml) this.resumeData.summaryHtml = summaryHtml; else delete this.resumeData.summaryHtml;
+    }
     const skillRows = doc.querySelectorAll('.classic-skill-row');
     if (skillRows.length) {
       const skills = {};
@@ -2758,10 +2772,11 @@ class ResuCraftApp {
         role: text(item.querySelector('.proj-role')).replace(/^[•·\s]+/, ''),
         tech: text(item.querySelector('.proj-tech-list')),
         period: text(item.querySelector('.classic-proj-period, .proj-period, .classic-exp-period, .exp-period, .exp-date')),
+        bulletEls: Array.from(item.querySelectorAll('li')).filter(li => text(li)),
         bullets: Array.from(item.querySelectorAll('li')).map(li => text(li)).filter(Boolean)
       })).filter(x => x.title || x.company || x.bullets.length);
       if (heading.includes('EXPERIENCE') && parsed.length) {
-        this.resumeData.experience = parsed.map((x, i) => ({ ...(this.resumeData.experience?.[i] || {}), title: x.title, company: x.company, period: x.period, bullets: x.bullets }));
+        this.resumeData.experience = parsed.map((x, i) => ({ ...(this.resumeData.experience?.[i] || {}), title: x.title, company: x.company, period: x.period, bullets: x.bullets, bulletsHtml: x.bulletEls.map(li => richHtml(li)) }));
       }
       if (heading.includes('PROJECT') && parsed.length) {
         this.resumeData.projects = parsed.map((x, i) => {
@@ -2774,7 +2789,8 @@ class ResuCraftApp {
             role: x.role || rowRole || '',
             tech: x.tech || rowTech.join(', ') || prev.tech || '',
             period: x.period || prev.period || '',
-            bullets: x.bullets
+            bullets: x.bullets,
+            bulletsHtml: x.bulletEls.map(li => richHtml(li))
           };
         });
       }

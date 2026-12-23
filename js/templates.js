@@ -199,6 +199,76 @@ class ResumeTemplates {
     return result;
   }
 
+
+  // Inline (Docs-style) formatting persistence: plain text stays the
+  // source of truth in summary/bullets; summaryHtml/bulletsHtml carry
+  // ONLY user bold/italic/underline. Stored HTML is re-sanitised on
+  // every render, so tampered/imported data cannot inject markup.
+  decodeEntities(str) {
+    return String(str || '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&#(\d+);/g, (_, n) => { const c = Number(n); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ''; })
+      .replace(/&#x([0-9a-f]+);/gi, (_, n) => { const c = parseInt(n, 16); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ''; })
+      .replace(/&quot;/gi, '"').replace(/&#0?39;|&apos;/gi, "'")
+      .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&');
+  }
+
+  sanitizeInlineHtml(html) {
+    const allowed = { b: 'strong', strong: 'strong', i: 'em', em: 'em', u: 'u' };
+    const autoClasses = /\b(?:phrase-bold|kw-bold|metric-bold|kw-matched)\b/;
+    let out = '';
+    const stack = [];
+    const tokenRe = /<[^>]*>|[^<]+/g;
+    let m;
+    const src = String(html || '').replace(/<(script|style|iframe|object|embed)[\s\S]*?<\/\1\s*>/gi, ' ');
+    while ((m = tokenRe.exec(src)) !== null) {
+      const tok = m[0];
+      if (tok[0] !== '<') { out += this.escapeHtml(this.decodeEntities(tok)); continue; }
+      const tagMatch = tok.match(/^<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9]*)([^>]*)>$/);
+      if (!tagMatch) continue;
+      const closing = tagMatch[1] === '/';
+      const rawTag = tagMatch[2].toLowerCase();
+      const attrs = tagMatch[3] || '';
+      if (rawTag === 'br') { if (!closing) out += ' '; continue; }
+      // Auto-generated highlight/bold markup is not user formatting:
+      // unwrap it so it never becomes permanently stored.
+      if (rawTag === 'mark' || autoClasses.test(attrs)) continue;
+      // execCommand with styleWithCSS can emit styled spans.
+      let tag = allowed[rawTag];
+      if (!tag && rawTag === 'span') {
+        if (/font-weight\s*:\s*(?:bold|[6-9]00)/i.test(attrs)) tag = 'strong';
+        else if (/font-style\s*:\s*italic/i.test(attrs)) tag = 'em';
+        else if (/text-decoration[^;]*underline/i.test(attrs)) tag = 'u';
+      }
+      if (!tag) continue;
+      if (!closing) { out += `<${tag}>`; stack.push(tag); }
+      else {
+        const idx = stack.lastIndexOf(tag);
+        if (idx === -1) continue;
+        while (stack.length > idx) out += `</${stack.pop()}>`;
+      }
+    }
+    while (stack.length) out += `</${stack.pop()}>`;
+    return out.replace(/\s+/g, ' ').trim();
+  }
+
+  inlineHtmlText(html) {
+    return this.decodeEntities(String(html || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ''))
+      .replace(/\s+/g, ' ').trim();
+  }
+
+  // Render user formatting when it still matches the plain text;
+  // if the text was edited elsewhere (form/chat/tailor) the stale
+  // HTML is ignored and normal auto-highlighting applies.
+  renderRichText(text, html, matchedKeywords = [], context = 'bullet') {
+    if (html) {
+      const clean = this.sanitizeInlineHtml(html);
+      const plain = String(text || '').replace(/\s+/g, ' ').trim();
+      if (clean && /<(?:strong|em|u)>/.test(clean) && this.inlineHtmlText(clean) === plain) return clean;
+    }
+    return this.processText(text, matchedKeywords, context);
+  }
+
   escapeHtml(str) {
     if (str === null || str === undefined) return '';
     if (typeof str === 'object') {
@@ -361,7 +431,7 @@ class ResumeTemplates {
         ${data.summary ? `
           <section class="classic-section">
             <h2 class="classic-section-title">SUMMARY</h2>
-            <p class="classic-summary-text">${this.processText(data.summary, matchedKeywords)}</p>
+            <p class="classic-summary-text">${this.renderRichText(data.summary, data.summaryHtml, matchedKeywords, 'summary')}</p>
           </section>
         ` : ''}
 
@@ -431,8 +501,8 @@ class ResumeTemplates {
             </div>
             ${exp.bullets && Array.isArray(exp.bullets) ? `
               <ul class="classic-bullets">
-                ${exp.bullets.map(bullet => `
-                  <li class="classic-bullet-point">${this.processText(bullet, matchedKeywords)}</li>
+                ${exp.bullets.map((bullet, bi) => `
+                  <li class="classic-bullet-point">${this.renderRichText(bullet, exp.bulletsHtml && exp.bulletsHtml[bi], matchedKeywords)}</li>
                 `).join('')}
               </ul>
             ` : ''}
@@ -463,8 +533,8 @@ class ResumeTemplates {
             </div>` : ''}
             ${proj.bullets && Array.isArray(proj.bullets) ? `
               <ul class="classic-bullets">
-                ${proj.bullets.map(b => `
-                  <li class="classic-bullet-point">${this.processText(b, matchedKeywords)}</li>
+                ${proj.bullets.map((b, bi) => `
+                  <li class="classic-bullet-point">${this.renderRichText(b, proj.bulletsHtml && proj.bulletsHtml[bi], matchedKeywords)}</li>
                 `).join('')}
               </ul>
             ` : ''}
@@ -533,7 +603,7 @@ class ResumeTemplates {
         ${data.summary ? `
           <section class="resume-section section-summary">
             <h2 class="section-title">Professional Summary</h2>
-            <p class="summary-text">${this.processText(data.summary, matchedKeywords)}</p>
+            <p class="summary-text">${this.renderRichText(data.summary, data.summaryHtml, matchedKeywords, 'summary')}</p>
           </section>
         ` : ''}
 
@@ -571,7 +641,7 @@ class ResumeTemplates {
         ${data.summary ? `
           <section class="resume-section section-summary">
             <h2 class="section-title">Executive Profile</h2>
-            <p class="summary-text">${this.processText(data.summary, matchedKeywords)}</p>
+            <p class="summary-text">${this.renderRichText(data.summary, data.summaryHtml, matchedKeywords, 'summary')}</p>
           </section>
         ` : ''}
 
@@ -598,7 +668,7 @@ class ResumeTemplates {
         ${data.summary ? `
           <section class="resume-section">
             <h2 class="section-title">STATEMENT</h2>
-            <p class="summary-text">${this.processText(data.summary, matchedKeywords)}</p>
+            <p class="summary-text">${this.renderRichText(data.summary, data.summaryHtml, matchedKeywords, 'summary')}</p>
           </section>
         ` : ''}
 
@@ -640,7 +710,7 @@ class ResumeTemplates {
             ${data.summary ? `
               <section class="resume-section">
                 <h2 class="section-title">About Me</h2>
-                <p class="summary-text">${this.processText(data.summary, matchedKeywords)}</p>
+                <p class="summary-text">${this.renderRichText(data.summary, data.summaryHtml, matchedKeywords, 'summary')}</p>
               </section>
             ` : ''}
 
@@ -723,8 +793,8 @@ class ResumeTemplates {
             </div>
             ${exp.bullets && Array.isArray(exp.bullets) ? `
               <ul class="exp-bullets">
-                ${exp.bullets.map(bullet => `
-                  <li class="bullet-point">${this.processText(bullet, matchedKeywords)}</li>
+                ${exp.bullets.map((bullet, bi) => `
+                  <li class="bullet-point">${this.renderRichText(bullet, exp.bulletsHtml && exp.bulletsHtml[bi], matchedKeywords)}</li>
                 `).join('')}
               </ul>
             ` : ''}
@@ -765,8 +835,8 @@ class ResumeTemplates {
             ` : ''}
             ${proj.bullets && Array.isArray(proj.bullets) ? `
               <ul class="proj-bullets">
-                ${proj.bullets.map(bullet => `
-                  <li class="bullet-point">${this.processText(bullet, matchedKeywords)}</li>
+                ${proj.bullets.map((bullet, bi) => `
+                  <li class="bullet-point">${this.renderRichText(bullet, proj.bulletsHtml && proj.bulletsHtml[bi], matchedKeywords)}</li>
                 `).join('')}
               </ul>
             ` : ''}

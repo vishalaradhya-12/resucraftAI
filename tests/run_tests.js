@@ -1740,7 +1740,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_cross_role_dedupe'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_inline_format'));
 });
 
 
@@ -2078,7 +2078,7 @@ test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () =
   assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
   assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
   assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_cross_role_dedupe') && html.includes('css/styles.css?v=20261223_cross_role_dedupe'), 'cache-bust version bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_inline_format') && html.includes('css/styles.css?v=20261223_inline_format'), 'cache-bust version bumped');
   assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
   assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
   assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
@@ -2271,7 +2271,7 @@ test('67. Chat hybrid wiring: consent gating, typing, enable-AI retry, history/c
   assert.ok(app.includes('result.unknown') && app.includes('this.isAiEnabled()'), 'unknown routes by consent state');
   assert.ok(app.includes('applyOperations'), 'AI operations validated locally before applying');
   assert.ok(html.includes('only with your consent'), 'panel copy must be honest about consent');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_cross_role_dedupe'), 'cache-bust bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_inline_format'), 'cache-bust bumped');
   assert.ok(app.includes('add country code +91'), 'chips include realistic follow-up');
 });
 
@@ -2350,7 +2350,7 @@ test('70. Editor period field, DOCX/plain-text period, inline-sync period wiring
   assert.ok(app.includes('.classic-proj-period, .proj-period'), 'inline sync reads period element');
   assert.ok(app.includes("period: x.period || prev.period || ''"), 'inline sync writes period back');
   const html = fs.readFileSync('index.html', 'utf8');
-  assert.ok(html.includes('js/templates.js?v=20261223_cross_role_dedupe'), 'cache-bust bumped');
+  assert.ok(html.includes('js/templates.js?v=20261223_inline_format'), 'cache-bust bumped');
 });
 
 test('71. Chat layout complaints, why-guard, set project dates, set_project_dates op', () => {
@@ -2462,6 +2462,55 @@ test('73. Cross-role duplicate bullet kept only under source-heading owner', () 
   ] }, repeatSource);
   assert.strictEqual(out.experience[0].bullets.length, 1, 'genuine repeat kept in first role');
   assert.strictEqual(out.experience[1].bullets.length, 1, 'genuine repeat kept in second role');
+});
+
+// 74. Inline formatting persists across templates, sanitised; Tech spacing
+test('74. Inline bold/italic/underline persist across all templates safely', () => {
+  const clean = templates.sanitizeInlineHtml(
+    '<b>Bold</b> <i>ital</i> <u>under</u><script>alert(1)</script>' +
+    '<img src=x onerror="alert(2)"><a href="javascript:alert(3)">link</a> ' +
+    '<strong class="phrase-bold">auto</strong> <mark class="kw-matched">SQL</mark> ' +
+    '<span style="font-weight: 700">spanbold</span>');
+  assert.ok(clean.includes('<strong>Bold</strong>'), clean);
+  assert.ok(clean.includes('<em>ital</em>') && clean.includes('<u>under</u>'), clean);
+  assert.ok(!/script|onerror|javascript:|<img|<a |<mark|phrase-bold/.test(clean), 'no XSS/auto markup: ' + clean);
+  assert.ok(clean.includes('auto') && clean.includes('SQL'), 'auto markup unwrapped, text kept');
+  assert.ok(clean.includes('<strong>spanbold</strong>'), 'styled span bold kept');
+
+  const data = {
+    name: 'Test Candidate', targetTitle: 'Analyst', email: 't@example.com',
+    summary: 'First sentence here. Second sentence follows.',
+    summaryHtml: '<b>First</b> sentence here. Second <em>sentence</em> follows.',
+    skills: { Core: ['SQL'] },
+    experience: [{ title: 'Analyst', company: 'Acme', period: '2022 - Present',
+      bullets: ['Improved sales by 10%.'], bulletsHtml: ['Improved <u>sales</u> by 10%.'] }],
+    projects: [{ name: 'Engine', role: 'Lead', tech: 'Python', period: '07/2026',
+      bullets: ['Built it.'], bulletsHtml: ['<b>Built</b> it.'] }],
+    education: [], certifications: []
+  };
+  for (const tpl of ['classic-ats', 'tech', 'executive', 'minimal', 'nordic']) {
+    templates.setTemplate(tpl);
+    const out = templates.render(data, []);
+    assert.ok(out.includes('<strong>First</strong>'), tpl + ' summary bold');
+    assert.ok(out.includes('<em>sentence</em>'), tpl + ' summary italic');
+    assert.ok(out.includes('<u>sales</u>'), tpl + ' bullet underline');
+    assert.ok(out.includes('<strong>Built</strong>'), tpl + ' project bullet bold');
+    assert.ok(out.includes('here. Second'), tpl + ' sentence spacing preserved');
+  }
+  // Stale HTML (text edited elsewhere) is ignored, not rendered.
+  assert.ok(!templates.renderRichText('Changed text.', '<b>Old</b> text.', []).includes('<strong>'));
+  // Tampered stored HTML cannot inject even if text matches.
+  const evil = templates.renderRichText('Hi there.', '<b onclick="alert(1)">Hi</b> there.<script>alert(2)</script>', []);
+  assert.ok(!/onclick|script/.test(evil), evil);
+
+  const app = fs.readFileSync('js/app.js', 'utf8');
+  assert.ok(app.includes('this.resumeData.summaryHtml = summaryHtml'), 'sync stores summary formatting');
+  assert.ok(app.includes('bulletsHtml: x.bulletEls.map'), 'sync stores bullet formatting');
+  assert.ok(app.includes('if (this.inlineEditing) this.syncInlineEdits();\n      window.resumeTemplates.setTemplate'),
+    'template switch syncs inline edits first');
+  const css = fs.readFileSync('css/resume-templates.css', 'utf8');
+  assert.ok(/\.tpl-tech \.summary-text \{[^}]*text-align: left/.test(css), 'Tech summary not justified');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261223_inline_format'), 'cache-bust bumped');
 });
 
 runAll();
