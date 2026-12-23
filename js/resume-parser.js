@@ -51,6 +51,47 @@ class ResumeParser {
   }
 
   /**
+   * Quality-first Gemini routing. This mirrors netlify/functions/parse-resume.js
+   * exactly for the direct-browser parse path. Interactive modes run through
+   * the server, which applies the same catalog plus env overrides.
+   * Parse/repair: Carbon HIGH. Tailor/JD/chat/cover: Neon HIGH.
+   * Carbon and Neon require a paid key (no free tier); Helium is the first
+   * free-tier fallback. Typical parse: Carbon ~₹13, Neon ~₹10, Helium ~₹5.
+   */
+  aiModelCatalog() {
+    return [
+      { model: 'gemini-4-carbon', label: 'Gemini 4 Carbon', maxThinking: 'HIGH', defaultThinking: 'HIGH', freeTier: false },
+      { model: 'gemini-4-neon', label: 'Gemini 4 Neon', maxThinking: 'XHIGH', defaultThinking: 'HIGH', freeTier: false },
+      { model: 'gemini-helium', label: 'Gemini Helium', maxThinking: 'XHIGH', defaultThinking: 'HIGH', freeTier: true },
+      { model: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', maxThinking: 'HIGH', defaultThinking: 'HIGH', freeTier: true },
+      { model: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', maxThinking: 'MINIMAL', defaultThinking: 'MINIMAL', freeTier: true }
+    ];
+  }
+
+  aiModelRoute(task = 'parse') {
+    const catalog = this.aiModelCatalog();
+    const primaryModel = task === 'parse' ? 'gemini-4-carbon' : 'gemini-4-neon';
+    const startIdx = catalog.findIndex(m => m.model === primaryModel);
+    return {
+      task: task === 'parse' ? 'parse' : 'interactive',
+      primaryModel,
+      primaryThinking: 'HIGH',
+      chain: catalog.slice(startIdx).map(info => ({
+        ...info,
+        thinkingLevel: info.defaultThinking,
+        url: `https://generativelanguage.googleapis.com/v1beta/models/${info.model}:generateContent`
+      }))
+    };
+  }
+
+  aiMetaLabel(meta) {
+    if (!meta || !meta.usedModel) return '';
+    const info = this.aiModelCatalog().find(m => m.model === meta.usedModel);
+    const label = info ? info.label : meta.usedModel;
+    return `${label}${meta.thinkingLevel ? ` · ${String(meta.thinkingLevel).toLowerCase()} thinking` : ''}${meta.fallbackReason ? ' · fallback' : ''}`;
+  }
+
+  /**
    * Main entry point to extract text from any uploaded File
    * @param {File} file - PDF, DOCX, TXT, or MD file
    * @returns {Promise<string>} Extracted plain text
@@ -2544,6 +2585,7 @@ class ResumeParser {
       return { parsed: bundle.structured, bundle, quality: this.assessParseQuality(bundle.structured, bundle.text), repaired: false };
     }
     const localParsed = this.parseBundleLocally(bundle);
+    let aiMeta = null;
     let parsed = await this.parseWithGemini(bundle.text || '', {
       images: bundle.images,
       document: bundle.document,
@@ -2552,6 +2594,7 @@ class ResumeParser {
       warnings: bundle.warnings,
       apiKey: options.apiKey
     });
+    aiMeta = parsed._parseMeta || null;
     if (localParsed) parsed = this.reconcileWithFallback(parsed, localParsed, bundle.text || '');
     let quality = this.assessParseQuality(parsed, bundle.text);
     let repaired = false;
@@ -2567,6 +2610,7 @@ class ResumeParser {
           repairContext: { previous: parsed, issues: quality.issues }
         });
         const candidate = localParsed ? this.reconcileWithFallback(repairedParsed, localParsed, bundle.text || '') : repairedParsed;
+        if (repairedParsed._parseMeta) candidate._parseMeta = repairedParsed._parseMeta;
         const candidateQuality = this.assessParseQuality(candidate, bundle.text);
         if (candidateQuality.score >= quality.score) {
           parsed = candidate;
@@ -2578,6 +2622,7 @@ class ResumeParser {
     parsed = this.sanitizeParsedResume(parsed, bundle.text || '');
     quality = this.assessParseQuality(parsed, bundle.text);
     parsed._parseMeta = {
+      ...(aiMeta || {}),
       ...(parsed._parseMeta || {}),
       sourceFormat: bundle.format,
       layoutType: bundle.layout?.type || bundle.format,
@@ -2620,12 +2665,8 @@ class ResumeParser {
   }
 
   async parseDirectWithGemini(rawText, apiKey, images = [], options = {}) {
-    const modelUrls = [
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget0' }
-    ];
+    const route = this.aiModelRoute('parse');
+    const modelUrls = route.chain;
 
     const systemPrompt = `You are an expert ATS Resume Parsing Engine. Extract 100% of information from the provided raw resume across ALL pages into a strictly structured JSON object.
 Rules:
@@ -2662,77 +2703,72 @@ Create one experience entry per employer/role, never one per line or sentence; s
       }
     }
 
-    const postDirect = async (url, thinkingMode) => {
-      const genConfig = { responseMimeType: 'application/json', responseSchema: this.resumeResponseSchema(), temperature: 0.1, maxOutputTokens: 16384 };
-      if (thinkingMode === 'minimal') genConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
-      else if (thinkingMode === 'budget0') genConfig.thinkingConfig = { thinkingBudget: 0 };
-      return fetch(url, {
+    const startedAt = Date.now();
+    const TOTAL_BUDGET_MS = 115000;
+    const postDirect = async (endpointObj, thinkingLevel) => {
+      const genConfig = {
+        responseMimeType: 'application/json',
+        responseSchema: this.resumeResponseSchema(),
+        temperature: 0.1,
+        // Thinking + structured output both need room.
+        maxOutputTokens: 32768
+      };
+      if (thinkingLevel && thinkingLevel !== 'DEFAULT') {
+        genConfig.thinkingConfig = { thinkingLevel };
+      }
+      const opts = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: genConfig })
-      });
+      };
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+        opts.signal = AbortSignal.timeout(Math.max(4000, Math.min(110000, remaining)));
+      }
+      return fetch(endpointObj.url, opts);
     };
 
     let resp = null;
     let lastErrMsg = '';
-    for (const modelObj of modelUrls) {
-      const mode = modelObj.thinkingMode || 'none';
-      let r = await postDirect(modelObj.url, mode);
-      if (!r.ok && r.status === 400 && mode !== 'none') {
-        const errBody = await r.json().catch(() => ({}));
-        lastErrMsg = errBody?.error?.message || `HTTP ${r.status}`;
-        if (/thinking/i.test(lastErrMsg)) {
-          r = await postDirect(modelObj.url, 'none');
-        }
-      }
-      if (r.ok) {
-        resp = r;
-        break;
-      }
-      const errBody = await r.json().catch(() => ({}));
-      lastErrMsg = errBody?.error?.message || lastErrMsg || `HTTP ${r.status}`;
-      if (r.status === 401 || r.status === 403 || r.status === 429) break;
-    }
-
-    // Dynamic ListModels fallback if hardcoded model names rotate
-    if (!resp) {
+    let usedModel = route.primaryModel;
+    let usedThinkingLevel = route.primaryThinking;
+    let fallbackReason = null;
+    const attempts = [];
+    for (const endpointObj of modelUrls) {
+      if (Date.now() - startedAt > TOTAL_BUDGET_MS - 4000) break;
+      const t0 = Date.now();
       try {
-        const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models', { headers: { 'x-goog-api-key': apiKey } });
-        if (listRes.ok) {
-          const listData = await listRes.json();
-          const scoreModel = (m) => {
-            const name = (m.name || '').toLowerCase();
-            const verMatch = name.match(/gemini-(\d+(?:\.\d+)?)/);
-            const ver = verMatch ? parseFloat(verMatch[1]) : 1.0;
-            return ver * 100 + (name.includes('flash') ? 50 : 0) + (name.includes('lite') ? 5 : 0) - (/(exp|preview)/.test(name) ? 10 : 0);
-          };
-          const avail = (listData.models || []).filter(m => {
-            const name = (m.name || '').toLowerCase();
-            const methods = m.supportedGenerationMethods || [];
-            return methods.includes('generateContent') &&
-              name.includes('gemini') &&
-              !/-(tts|image|audio|robotics|computer-use|live)/.test(name) &&
-              !name.includes('embedding') &&
-              !name.includes('aqa');
-          }).sort((a, b) => scoreModel(b) - scoreModel(a));
-          for (const m of avail.slice(0, 4)) {
-            const name = (m.name || '').toLowerCase();
-            const thinkingMode = /gemini-3/.test(name) ? 'minimal' : (name.includes('2.5') ? 'budget0' : 'none');
-            const dynUrl = `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent`;
-            let r = await postDirect(dynUrl, thinkingMode);
-            if (!r.ok && r.status === 400 && thinkingMode !== 'none') {
-              const errBody = await r.json().catch(() => ({}));
-              if (/thinking/i.test(errBody?.error?.message || '')) {
-                r = await postDirect(dynUrl, 'none');
-              }
-            }
-            if (r.ok) {
-              resp = r;
-              break;
-            }
+        let thinkingLevel = endpointObj.thinkingLevel;
+        let r = await postDirect(endpointObj, thinkingLevel);
+        if (!r.ok && r.status === 400) {
+          const errBody = await r.clone().json().catch(() => ({}));
+          const msg = errBody?.error?.message || `HTTP ${r.status}`;
+          if (/thinking/i.test(msg)) {
+            thinkingLevel = 'DEFAULT';
+            r = await postDirect(endpointObj, thinkingLevel);
           }
         }
-      } catch (listErr) { }
+        attempts.push({ model: endpointObj.model, thinkingLevel, status: r.status, ms: Date.now() - t0 });
+        if (r.ok) {
+          resp = r;
+          usedModel = endpointObj.model;
+          usedThinkingLevel = thinkingLevel;
+          if (usedModel !== route.primaryModel && !fallbackReason) {
+            fallbackReason = `${route.primaryModel} unavailable or quota-limited`;
+          }
+          break;
+        }
+        const errBody = await r.json().catch(() => ({}));
+        lastErrMsg = errBody?.error?.message || `HTTP ${r.status}`;
+        // Auth/malformed errors surface; only quota/unavailable may downgrade.
+        if (![404, 408, 429, 500, 502, 503, 504].includes(r.status)) break;
+        if (!fallbackReason) fallbackReason = `${endpointObj.model} returned HTTP ${r.status}: ${lastErrMsg.slice(0, 120)}`;
+      } catch (err) {
+        lastErrMsg = err.message || String(err);
+        attempts.push({ model: endpointObj.model, thinkingLevel: endpointObj.thinkingLevel, status: 'ERR', ms: Date.now() - t0, err: lastErrMsg.slice(0, 140) });
+        if (!fallbackReason) fallbackReason = `${endpointObj.model} request failed: ${lastErrMsg.slice(0, 120)}`;
+        if (Date.now() - startedAt > TOTAL_BUDGET_MS - 4000) break;
+      }
     }
 
     if (!resp) {
@@ -2749,12 +2785,20 @@ Create one experience entry per employer/role, never one per line or sentence; s
       parsedObj = JSON.parse(cleaned);
     }
 
-    return this.normalizeGeminiOutput(parsedObj);
+    const normalized = this.normalizeGeminiOutput(parsedObj);
+    normalized._parseMeta = {
+      ...(normalized._parseMeta || {}),
+      usedModel,
+      thinkingLevel: usedThinkingLevel,
+      fallbackReason,
+      attempts
+    };
+    return normalized;
   }
 
   /**
-   * AI Deep Parse using Google Gemini Flash
-   * Automatically prioritizes direct browser call when API key is present to save Netlify credits!
+   * AI Deep Parse: Gemini 4 Carbon HIGH via server, or direct-browser Carbon
+   * HIGH when the user supplied their own (paid) key.
    */
   async parseWithGemini(rawText, options = {}) {
     const hasImages = Array.isArray(options.images) && options.images.length > 0;
@@ -2804,28 +2848,24 @@ Create one experience entry per employer/role, never one per line or sentence; s
       headers['x-gemini-key'] = apiKey;
     }
 
+    const fetchParseEndpoint = (url) => {
+      const opts = { method: 'POST', headers, body: JSON.stringify(payload) };
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        // Carbon HIGH is deliberate; allow the full quality budget.
+        opts.signal = AbortSignal.timeout(125000);
+      }
+      return fetch(url, opts);
+    };
     let response;
     try {
-      response = await fetch('/api/parse-resume', {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify(payload)
-      });
+      response = await fetchParseEndpoint('/api/parse-resume');
       if (response.status === 404) {
-        response = await fetch('/.netlify/functions/parse-resume', {
-          method: 'POST',
-          headers: headers,
-          body: JSON.stringify(payload)
-        });
+        response = await fetchParseEndpoint('/.netlify/functions/parse-resume');
       }
     } catch (netErr) {
       // Fallback to Netlify function endpoint if /api/parse-resume failed on network
       try {
-        response = await fetch('/.netlify/functions/parse-resume', {
-          method: 'POST',
-          headers: headers,
-          body: JSON.stringify(payload)
-        });
+        response = await fetchParseEndpoint('/.netlify/functions/parse-resume');
       } catch (err2) {
         if (apiKey) {
           return await this.parseDirectWithGemini(rawText, apiKey, options.images, options);
@@ -2839,7 +2879,7 @@ Create one experience entry per employer/role, never one per line or sentence; s
       if (apiKey) {
         return await this.parseDirectWithGemini(rawText, apiKey, options.images, options);
       }
-      const customErr = new Error('Netlify credit limit reached. Please enter your free Google Gemini API key to parse resumes directly with 0 server costs.');
+      const customErr = new Error('AI quota or hosting limit reached. Carbon/Neon quality models require a paid Gemini key; enter your own paid key, or pin the server to Gemini Helium for its free tier.');
       customErr.code = 'NO_API_KEY';
       throw customErr;
     }
@@ -2863,14 +2903,23 @@ Create one experience entry per employer/role, never one per line or sentence; s
       throw new Error('AI returned an invalid response structure.');
     }
 
-    // Sanitize and ensure full ResuCraft schema compliance
-    return this.normalizeGeminiOutput(data);
+    // Sanitize and ensure full ResuCraft schema compliance, preserving the
+    // actual model/thinking/fallback metadata returned by the server.
+    const normalized = this.normalizeGeminiOutput(data);
+    normalized._parseMeta = {
+      ...(normalized._parseMeta || {}),
+      usedModel: result.usedModel || result.model || null,
+      thinkingLevel: result.thinkingLevel || null,
+      fallbackReason: result.fallbackReason || null,
+      attempts: Array.isArray(result.attempts) ? result.attempts : []
+    };
+    return normalized;
   }
 
   /**
    * Shared POST to the serverless Gemini endpoint (Vercel /api first, Netlify fallback), with timeout.
    */
-  async postAI(payload, timeoutMs = 45000) {
+  async postAI(payload, timeoutMs = 95000) {
     this.assertAiConsent();
     const apiKey = this.getStoredGeminiKey();
     const headers = { 'Content-Type': 'application/json' };
@@ -2892,7 +2941,19 @@ Create one experience entry per employer/role, never one per line or sentence; s
     }
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.success || !json.data) {
-      throw new Error(json.message || `AI request failed (HTTP ${res.status})`);
+      const err = new Error(json.message || `AI request failed (HTTP ${res.status})`);
+      err.usedModel = json.usedModel || null;
+      err.thinkingLevel = json.thinkingLevel || null;
+      err.fallbackReason = json.fallbackReason || null;
+      throw err;
+    }
+    if (json.data && typeof json.data === 'object') {
+      json.data._aiMeta = {
+        usedModel: json.usedModel || json.model || null,
+        thinkingLevel: json.thinkingLevel || null,
+        fallbackReason: json.fallbackReason || null,
+        attempts: Array.isArray(json.attempts) ? json.attempts : []
+      };
     }
     return json.data;
   }
@@ -2901,7 +2962,7 @@ Create one experience entry per employer/role, never one per line or sentence; s
    * AI JD analysis: returns clean ATS keywords [{term, importance, category, aliases}] or throws.
    */
   async analyzeJDWithAI(jdText) {
-    const data = await this.postAI({ mode: 'jd', jdText: String(jdText || '') }, 30000);
+    const data = await this.postAI({ mode: 'jd', jdText: String(jdText || '') }, 95000);
     const list = Array.isArray(data.keywords) ? data.keywords : [];
     const seen = new Set();
     const out = [];
@@ -2948,7 +3009,7 @@ Create one experience entry per employer/role, never one per line or sentence; s
       resume: compact,
       missingKeywords: (missingKeywords || []).map(k => (typeof k === 'string' ? k : k.term)).filter(Boolean),
       jdText: String(jdText || '')
-    }, 50000);
+    }, 95000);
   }
 
   /**
@@ -2987,12 +3048,13 @@ Create one experience entry per employer/role, never one per line or sentence; s
       context: context && typeof context === 'object'
         ? { lastField: context.lastField || null, lastChange: context.lastChange || null }
         : null
-    }, 45000);
+    }, 95000);
     if (!data || typeof data !== 'object') throw new Error('AI chat returned an invalid response.');
     return {
       reply: typeof data.reply === 'string' ? data.reply.slice(0, 2000) : '',
       question: typeof data.question === 'string' ? data.question.slice(0, 1000) : '',
-      operations: Array.isArray(data.operations) ? data.operations.slice(0, 20) : []
+      operations: Array.isArray(data.operations) ? data.operations.slice(0, 20) : [],
+      _aiMeta: data._aiMeta || null
     };
   }
 

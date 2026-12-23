@@ -28,6 +28,59 @@ const MAX_CHAT_RESUME_CHARS = 60_000;
 const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const rateLimitBuckets = new Map();
 
+/* ---------------- Quality-first model routing ----------------
+ * Canonical order is strongest -> weakest. A pinned model starts the chain
+ * at its own position, so pinning a cheaper model cannot fall "up" into a
+ * more expensive one. Flash-Lite is a disclosed last resort only.
+ */
+const THINKING_LEVELS = ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH', 'XHIGH'];
+const MODEL_CATALOG = [
+  { model: 'gemini-4-carbon', label: 'Gemini 4 Carbon', maxThinking: 'HIGH', defaultThinking: 'HIGH', inputUsdPer1M: 4, outputUsdPer1M: 20, freeTier: false },
+  { model: 'gemini-4-neon', label: 'Gemini 4 Neon', maxThinking: 'XHIGH', defaultThinking: 'HIGH', inputUsdPer1M: 3, outputUsdPer1M: 15, freeTier: false },
+  { model: 'gemini-helium', label: 'Gemini Helium', maxThinking: 'XHIGH', defaultThinking: 'HIGH', inputUsdPer1M: 1.5, outputUsdPer1M: 7.5, freeTier: true },
+  { model: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', maxThinking: 'HIGH', defaultThinking: 'HIGH', inputUsdPer1M: 0.75, outputUsdPer1M: 3.75, freeTier: true },
+  { model: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', maxThinking: 'MINIMAL', defaultThinking: 'MINIMAL', inputUsdPer1M: 0.3, outputUsdPer1M: 2.5, freeTier: true }
+];
+const MODEL_BY_ID = new Map(MODEL_CATALOG.map(m => [m.model, m]));
+
+function clampThinking(requested, modelInfo) {
+  const wanted = THINKING_LEVELS.includes(requested) ? requested : modelInfo.defaultThinking;
+  const wantedIdx = THINKING_LEVELS.indexOf(wanted);
+  const maxIdx = THINKING_LEVELS.indexOf(modelInfo.maxThinking);
+  // Flash-Lite only supports MINIMAL; every quality model defaults HIGH.
+  return THINKING_LEVELS[Math.min(wantedIdx, maxIdx)];
+}
+
+function resolveModelRoute(task, env = process.env) {
+  const tier = task === 'parse' ? 'parse' : 'interactive';
+  const envModel = String((tier === 'parse' ? env.RESUCRAFT_MODEL_PARSE : env.RESUCRAFT_MODEL_CHAT) || '').trim().toLowerCase();
+  const envThinkingRaw = String(env.RESUCRAFT_THINKING || '').trim().toUpperCase();
+  const envThinking = THINKING_LEVELS.includes(envThinkingRaw) ? envThinkingRaw : null;
+  const defaultModel = tier === 'parse' ? 'gemini-4-carbon' : 'gemini-4-neon';
+  const primaryModel = MODEL_BY_ID.has(envModel) ? envModel : defaultModel;
+  const startIdx = MODEL_CATALOG.findIndex(m => m.model === primaryModel);
+  const chain = MODEL_CATALOG.slice(startIdx).map((info, idx) => ({
+    ...info,
+    thinkingLevel: clampThinking(idx === 0 && envThinking ? envThinking : (envThinking && info.maxThinking !== 'MINIMAL' ? envThinking : info.defaultThinking), info),
+    url: `https://generativelanguage.googleapis.com/v1beta/models/${info.model}:generateContent`
+  }));
+  return {
+    task: tier,
+    primaryModel,
+    primaryThinking: chain[0].thinkingLevel,
+    pinned: MODEL_BY_ID.has(envModel),
+    invalidModelOverride: envModel && !MODEL_BY_ID.has(envModel) ? envModel : null,
+    invalidThinkingOverride: envThinkingRaw && !envThinking ? envThinkingRaw : null,
+    chain
+  };
+}
+
+function isFallbackEligible(status) {
+  // Only quota / model-unavailable / transient upstream failures may downgrade.
+  // Auth and malformed-request errors must surface, not silently change model.
+  return [404, 408, 429, 500, 502, 503, 504].includes(Number(status));
+}
+
 function configuredAllowedOrigins() {
   const extra = String(process.env.ALLOWED_ORIGINS || '')
     .split(',').map(v => v.trim()).filter(Boolean);
@@ -385,7 +438,7 @@ exports.handler = async function (event, context) {
         body: JSON.stringify({
           success: false,
           error: 'NO_API_KEY',
-          message: 'Gemini API key is not configured. Please set GEMINI_API_KEY in your Netlify Site Configuration (Environment variables), or enter your free Google AI Studio key in the ResuCraft settings.'
+          message: 'Gemini API key is not configured. Quality routing uses Gemini 4 Carbon/Neon, which require a paid Gemini key (no free tier). Set GEMINI_API_KEY in the server environment, pin RESUCRAFT_MODEL_PARSE/RESUCRAFT_MODEL_CHAT to gemini-helium for its free tier, or enter your own key in ResuCraft settings.'
         })
       };
     }
@@ -477,36 +530,33 @@ exports.handler = async function (event, context) {
       }
     }
 
-    // Fast Flash models first (Gemini 3.5 / 3 use thinkingLevel; Gemini 2.5 uses thinkingBudget: 0)
-    // Live-verified fastest full Flash model first (gemini-3-flash-preview answers in ~3-6s; 3.5-flash/lite & ListModels as fallbacks)
-    const candidateEndpoints = [
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', thinkingMode: 'minimal' },
-      { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', thinkingMode: 'budget0' }
-    ];
-
+    const route = resolveModelRoute(isAuxMode ? 'interactive' : 'parse');
+    const candidateEndpoints = route.chain;
     let response = null;
     let lastErrMsg = '';
-    let usedModel = 'gemini-3.5-flash';
+    let usedModel = route.primaryModel;
+    let usedThinkingLevel = route.primaryThinking;
+    let fallbackReason = null;
     const attempts = [];
-    const triedUrls = new Set();
     const startedAt = Date.now();
-    const TOTAL_BUDGET_MS = 55000;
-    const perModelTimeoutMs = isAuxMode ? 14000 : 9000;
+    // Deliberate quality models need real time. Parse gets ~2 minutes total;
+    // interactive work gets 90s. Vercel maxDuration is raised in vercel.json;
+    // Netlify plan function limits may still cap this (see eval/README.md).
+    const TOTAL_BUDGET_MS = isAuxMode ? 90000 : 115000;
+    const perModelTimeoutMs = isAuxMode ? 80000 : 110000;
 
-    const postToGemini = async (url, thinkingMode) => {
-      const geminiUrl = url;
+    const postToGemini = async (endpointObj, thinkingLevel) => {
       const genConfig = {
+        // Extraction stays near-deterministic; interactive writing gets a
+        // little more variation without sacrificing truthfulness constraints.
         temperature: isAuxMode ? 0.2 : 0.1,
-        maxOutputTokens: isAuxMode ? 8192 : 16384,
+        // Thinking tokens count against output, so leave room for both.
+        maxOutputTokens: isAuxMode ? 16384 : 32768,
         responseMimeType: 'application/json',
         ...(isAuxMode ? {} : { responseSchema: resumeResponseSchema() })
       };
-      if (thinkingMode === 'minimal') {
-        genConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
-      } else if (thinkingMode === 'budget0') {
-        genConfig.thinkingConfig = { thinkingBudget: 0 };
+      if (thinkingLevel && thinkingLevel !== 'DEFAULT') {
+        genConfig.thinkingConfig = { thinkingLevel };
       }
       const fetchOpts = {
         method: 'POST',
@@ -520,55 +570,56 @@ exports.handler = async function (event, context) {
         const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
         fetchOpts.signal = AbortSignal.timeout(Math.max(4000, Math.min(perModelTimeoutMs, remaining)));
       }
-      return fetch(geminiUrl, fetchOpts);
+      return fetch(endpointObj.url, fetchOpts);
     };
 
     const tryEndpoint = async (endpointObj) => {
       const t0 = Date.now();
-      const modelName = (endpointObj.url.match(/models\/([^:]+)/) || [])[1] || endpointObj.url;
-      triedUrls.add(endpointObj.url);
-      const mode = endpointObj.thinkingMode || 'none';
-      let res = await postToGemini(endpointObj.url, mode);
+      let thinkingLevel = endpointObj.thinkingLevel;
+      let res = await postToGemini(endpointObj, thinkingLevel);
       if (res.ok) {
-        attempts.push({ model: modelName, status: res.status, ms: Date.now() - t0 });
-        return { ok: true, res };
+        attempts.push({ model: endpointObj.model, thinkingLevel, status: res.status, ms: Date.now() - t0 });
+        return { ok: true, res, thinkingLevel };
       }
       let errText = await res.text();
-      if (res.status === 400 && mode !== 'none' && /thinking/i.test(errText)) {
-        res = await postToGemini(endpointObj.url, 'none');
+      if (res.status === 400 && /thinking/i.test(errText)) {
+        // Compatibility retry only: same model, provider-default thinking.
+        thinkingLevel = 'DEFAULT';
+        res = await postToGemini(endpointObj, thinkingLevel);
         if (res.ok) {
-          attempts.push({ model: modelName, status: res.status, ms: Date.now() - t0 });
-          return { ok: true, res };
+          attempts.push({ model: endpointObj.model, thinkingLevel, status: res.status, ms: Date.now() - t0, thinkingRetry: true });
+          return { ok: true, res, thinkingLevel };
         }
         errText = await res.text();
       }
       let errMsg = `HTTP ${res.status}`;
       try {
         const parsedErr = JSON.parse(errText);
-        if (parsedErr.error && parsedErr.error.message) {
-          errMsg = parsedErr.error.message;
-        }
+        if (parsedErr.error && parsedErr.error.message) errMsg = parsedErr.error.message;
       } catch (e) { }
-      attempts.push({ model: modelName, status: res.status, ms: Date.now() - t0, err: errMsg.slice(0, 140) });
+      attempts.push({ model: endpointObj.model, thinkingLevel, status: res.status, ms: Date.now() - t0, err: errMsg.slice(0, 140) });
       return { ok: false, status: res.status, errMsg };
     };
 
     for (const endpointObj of candidateEndpoints) {
-      if (Date.now() - startedAt > TOTAL_BUDGET_MS - 4000) break;
+      if (Date.now() - startedAt > TOTAL_BUDGET_MS - 4000) {
+        if (!fallbackReason) fallbackReason = `${route.primaryModel} exceeded the ${Math.round(TOTAL_BUDGET_MS / 1000)}s quality budget`;
+        break;
+      }
       const t0 = Date.now();
-      const modelName = (endpointObj.url.match(/models\/([^:]+)/) || [])[1] || endpointObj.url;
       try {
         const result = await tryEndpoint(endpointObj);
         if (result.ok) {
           response = result.res;
-          usedModel = modelName;
+          usedModel = endpointObj.model;
+          usedThinkingLevel = result.thinkingLevel;
+          if (usedModel !== route.primaryModel && !fallbackReason) {
+            fallbackReason = `${route.primaryModel} unavailable or quota-limited`;
+          }
           break;
         }
-
         lastErrMsg = result.errMsg;
-
-        // Only invalid/unauthorized API keys should short-circuit immediately; 429/503/404 fall through to next model bucket
-        if (result.status === 401 || result.status === 403) {
+        if (!isFallbackEligible(result.status)) {
           return {
             statusCode: result.status,
             headers,
@@ -576,68 +627,22 @@ exports.handler = async function (event, context) {
               success: false,
               error: 'GEMINI_API_ERROR',
               message: result.errMsg,
+              usedModel: endpointObj.model,
+              thinkingLevel: endpointObj.thinkingLevel,
+              fallbackReason: null,
               attempts
             })
           };
         }
+        if (!fallbackReason) fallbackReason = `${endpointObj.model} returned HTTP ${result.status}: ${result.errMsg.slice(0, 120)}`;
       } catch (networkErr) {
         lastErrMsg = networkErr.message;
-        attempts.push({ model: modelName, status: 'ERR', ms: Date.now() - t0, err: String(networkErr.message || networkErr).slice(0, 140) });
+        attempts.push({ model: endpointObj.model, thinkingLevel: endpointObj.thinkingLevel, status: 'ERR', ms: Date.now() - t0, err: String(networkErr.message || networkErr).slice(0, 140) });
+        if (!fallbackReason) fallbackReason = `${endpointObj.model} request failed: ${String(networkErr.message || networkErr).slice(0, 120)}`;
+        // A timeout on the deliberate primary leaves no honest room to pretend
+        // a weaker fallback is equivalent; continue only if budget remains.
+        if (Date.now() - startedAt > TOTAL_BUDGET_MS - 4000) break;
       }
-    }
-
-    // Dynamic ListModels fallback ONLY if all hardcoded candidate models failed (skipping already-tried URLs)
-    if (!response && Date.now() - startedAt < TOTAL_BUDGET_MS - 6000) {
-      try {
-        const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
-          headers: { 'x-goog-api-key': apiKey },
-          signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(6000) : undefined
-        });
-        if (listRes.ok) {
-          const listData = await listRes.json();
-          const scoreModel = (m) => {
-            const name = (m.name || '').toLowerCase();
-            const verMatch = name.match(/gemini-(\d+(?:\.\d+)?)/);
-            const ver = verMatch ? parseFloat(verMatch[1]) : 1.0;
-            return ver * 100 + (name.includes('flash') ? 50 : 0) + (name.includes('lite') ? 5 : 0) - (/(exp|preview)/.test(name) ? 10 : 0);
-          };
-          const dynModels = (listData.models || [])
-            .filter(m => {
-              const name = (m.name || '').toLowerCase();
-              const methods = m.supportedGenerationMethods || [];
-              return methods.includes('generateContent') &&
-                name.includes('gemini') &&
-                !/-(tts|image|audio|robotics|computer-use|live)/.test(name) &&
-                !name.includes('embedding') &&
-                !name.includes('aqa');
-            })
-            .sort((a, b) => scoreModel(b) - scoreModel(a))
-            .map(m => {
-              const name = (m.name || '').toLowerCase();
-              const thinkingMode = /gemini-3/.test(name) ? 'minimal' : (name.includes('2.5') ? 'budget0' : 'none');
-              return { url: `https://generativelanguage.googleapis.com/v1beta/${m.name}:generateContent`, thinkingMode };
-            })
-            .filter(obj => !triedUrls.has(obj.url))
-            .slice(0, 4);
-          for (const dynObj of dynModels) {
-            if (Date.now() - startedAt > TOTAL_BUDGET_MS - 4000) break;
-            const t0 = Date.now();
-            const modelName = (dynObj.url.match(/models\/([^:]+)/) || [])[1] || dynObj.url;
-            try {
-              const result = await tryEndpoint(dynObj);
-              if (result.ok) {
-                response = result.res;
-                usedModel = modelName;
-                break;
-              }
-              if (result.errMsg) lastErrMsg = result.errMsg;
-            } catch (dynErr) {
-              lastErrMsg = dynErr.message;
-              attempts.push({ model: modelName, status: 'ERR', ms: Date.now() - t0, err: String(dynErr.message || dynErr).slice(0, 140) });
-            }
-          }
-        }
-      } catch (e) { }
     }
 
     if (!response || !response.ok) {
@@ -648,6 +653,9 @@ exports.handler = async function (event, context) {
           success: false,
           error: 'GEMINI_API_ERROR',
           message: lastErrMsg || 'Failed to reach any supported Gemini model.',
+          usedModel: null,
+          thinkingLevel: null,
+          fallbackReason,
           attempts
         })
       };
@@ -708,6 +716,9 @@ exports.handler = async function (event, context) {
       body: JSON.stringify({
         success: true,
         model: usedModel,
+        usedModel,
+        thinkingLevel: usedThinkingLevel,
+        fallbackReason,
         attempts,
         data: parsedResume
       })
@@ -727,3 +738,4 @@ exports.handler = async function (event, context) {
 };
 
 exports._security = { isAllowedOrigin, validatePayload, resetRateLimit: () => rateLimitBuckets.clear(), CHAT_SYSTEM_INSTRUCTION };
+exports._quality = { MODEL_CATALOG, THINKING_LEVELS, resolveModelRoute, clampThinking, isFallbackEligible };

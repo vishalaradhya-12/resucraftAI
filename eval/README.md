@@ -48,21 +48,61 @@ DOM order (list items get bullet glyphs, as a PDF text layer would), re-parses
 locally, scores field survival. This measures template parseability, not
 visual quality. It is a proxy: real PDF export must also be checked.
 
+## Production model routing (quality-first)
+
+| Task | Primary | Thinking | Fallback order (disclosed in metadata/UI) |
+|---|---|---|---|
+| Parse / deep parse / repair | `gemini-4-carbon` | HIGH | Carbon → Neon HIGH → Helium HIGH → 3.8 Flash HIGH → 3.5 Flash-Lite MINIMAL |
+| Tailor / JD / chat / cover | `gemini-4-neon` | HIGH | Neon → Helium HIGH → 3.8 Flash HIGH → 3.5 Flash-Lite MINIMAL |
+
+Carbon is deliberate and strongest, so it owns extraction where latency is
+acceptable. Neon is the interactive quality tier: still HIGH thinking, but
+chosen to avoid making chat feel like a batch job. No primary path uses
+MINIMAL or a zero thinking budget. Fallbacks happen only on quota /
+model-unavailable / transient upstream errors; auth and malformed-request
+errors surface. Every AI response carries `usedModel`, `thinkingLevel`, and
+`fallbackReason`; parse badges and chat replies surface the actual model.
+
+Server env overrides (allowlist-validated; invalid values are ignored and
+reported by the resolver in tests):
+
+```bash
+RESUCRAFT_MODEL_PARSE=gemini-helium   # pin cheaper / free-tier parse model
+RESUCRAFT_MODEL_CHAT=gemini-helium    # pin cheaper / free-tier interactive model
+RESUCRAFT_THINKING=HIGH               # MINIMAL|LOW|MEDIUM|HIGH|XHIGH, clamped per model
+```
+
+A pinned model starts the fallback chain at its own position, so pinning
+Helium cannot fall "up" into paid Carbon/Neon. Carbon max thinking is HIGH;
+Neon/Helium support XHIGH; Flash-Lite is MINIMAL-only last resort.
+
+Costs (Dec 2026 list, typical parse ~8k input / ~2.5k visible output plus
+thinking): Carbon $4/$20 per 1M ≈ ₹13/parse, Neon $3/$15 ≈ ₹10,
+Helium $1.50/$7.50 ≈ ₹5. A typical full session (Carbon parse + Neon tailor
++ 10 Neon chats + cover) is roughly ₹35–45, versus the earlier ~₹5
+Flash-minimal estimate. **Carbon and Neon have no free tier — a paid Gemini
+key is required.** Helium has a free tier and is the pin for free-tier use.
+
+Timeouts: parse budget 115s server / 125s client, interactive 90s server /
+95s client, `vercel.json` function `maxDuration` 180. Netlify function time
+limits depend on plan and may cap below the parse budget; verify the deployed
+plan limit before promising Carbon latency there.
+
 ## AI bake-off (paid, approval required)
 
 ```bash
+GEMINI_API_KEY=... node eval/run.js --mode ai --model gemini-4-carbon --thinking high
+GEMINI_API_KEY=... node eval/run.js --mode ai --model gemini-4-neon --thinking high
+GEMINI_API_KEY=... node eval/run.js --mode ai --model gemini-helium --thinking high
 GEMINI_API_KEY=... node eval/run.js --mode ai --model gemini-3-flash-preview --thinking minimal
-GEMINI_API_KEY=... node eval/run.js --mode ai --model gemini-3-flash-preview --thinking medium
-GEMINI_API_KEY=... node eval/run.js --mode ai --model gemini-3.5-flash-lite --thinking minimal
-GEMINI_API_KEY=... node eval/run.js --mode ai --model gemini-3.8-flash --thinking medium
 ```
 
 Without `GEMINI_API_KEY` the runner refuses and prints the matrix with
-estimated cost (~$0.01-0.035/case, ~$0.72-$2.80 per 80-case arm at Dec 2026
-Flash pricing; thinking tokens vary). Arms to compare: current production
-(flash, minimal thinking) vs flash with real thinking vs flash-lite vs
-stronger model. Add verifier/repair-pass arms as separate modes before
-concluding; compare mean, min, hard failures and cost/case together.
+estimated cost (~$0.012-$0.144/case, ~$0.96-$11.52 per 80-case arm; thinking
+tokens vary). Arms: carbon-high (production parse), neon-high, helium-high,
+and flash-minimal as the legacy baseline. Add verifier/repair-pass arms as
+separate modes before concluding; compare mean, min, hard failures, latency
+and cost/case together.
 
 Note: AI mode currently sends extracted text only. Before drawing conclusions
 about production AI quality, extend it to send layout blocks + page images

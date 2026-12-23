@@ -6,7 +6,7 @@
  *   node eval/run.js --mode chat             local chat-engine ceiling
  *   node eval/run.js --mode ats              Classic ATS render->reparse round-trip
  *   node eval/run.js --mode all              local + chat + ats
- *   node eval/run.js --mode ai --model gemini-3-flash-preview --thinking minimal
+ *   node eval/run.js --mode ai --model gemini-4-carbon --thinking high
  *        AI bake-off. Requires GEMINI_API_KEY in env. NEVER run without
  *        explicit budget approval: each case is a paid API call.
  *
@@ -172,10 +172,10 @@ function runAts(engine, cases) {
 
 /* ---------------- AI mode (interface only unless key present) ---------------- */
 const BAKE_OFF = [
-  { name: 'flash-minimal (current prod)', model: 'gemini-3-flash-preview', thinking: 'minimal', estCostPerCaseUsd: 0.012 },
-  { name: 'flash-thinking', model: 'gemini-3-flash-preview', thinking: 'medium', estCostPerCaseUsd: 0.02 },
-  { name: 'flash-lite-minimal', model: 'gemini-3.5-flash-lite', thinking: 'minimal', estCostPerCaseUsd: 0.009 },
-  { name: 'stronger-thinking', model: 'gemini-3.8-flash', thinking: 'medium', estCostPerCaseUsd: 0.035 }
+  { name: 'carbon-high (production parse)', model: 'gemini-4-carbon', thinking: 'high', estCostPerCaseUsd: 0.144 },
+  { name: 'neon-high (production interactive)', model: 'gemini-4-neon', thinking: 'high', estCostPerCaseUsd: 0.111 },
+  { name: 'helium-high (free-tier fallback)', model: 'gemini-helium', thinking: 'high', estCostPerCaseUsd: 0.056 },
+  { name: 'flash-minimal (legacy baseline)', model: 'gemini-3-flash-preview', thinking: 'minimal', estCostPerCaseUsd: 0.012 }
 ];
 
 async function runAi(cases) {
@@ -189,8 +189,8 @@ async function runAi(cases) {
     process.exitCode = 2;
     return;
   }
-  const model = arg('model', 'gemini-3-flash-preview');
-  const thinking = arg('thinking', 'minimal');
+  const model = arg('model', 'gemini-4-carbon');
+  const thinking = arg('thinking', 'high');
   const { loadEngine: _unused, ...rest } = {};
   void _unused; void rest;
   // Reuse the production prompt/schema by calling the same endpoint shape the
@@ -199,7 +199,7 @@ async function runAi(cases) {
   const results = [];
   for (const c of cases) {
     const prompt = 'Extract this resume into JSON with keys name,targetTitle,email,phone,location,linkedin,github,portfolio,summary,skills(object of category arrays),experience[{title,company,location,period,bullets}],projects[{name,role,period,link,tech,bullets}],education[{degree,institution,location,year}],certifications[string]. Never invent employers, dates, metrics or contact details. Output ONLY JSON.\n\n' + c.bundle.text;
-    const genConfig = { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 16384 };
+    const genConfig = { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 32768 };
     if (thinking !== 'none') genConfig.thinkingConfig = { thinkingLevel: thinking.toUpperCase() };
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
