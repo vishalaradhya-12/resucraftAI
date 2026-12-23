@@ -32,7 +32,7 @@ async function runAll() {
 test('All JS & serverless files pass Node syntax check', () => {
   const files = [
     'js/app.js', 'js/engine.js', 'js/parser-v3.js', 'js/resume-parser.js',
-    'js/templates.js', 'js/sample-data.js', 'api/parse-resume.js'
+    'js/templates.js', 'js/sample-data.js', 'js/chat-corrections.js', 'api/parse-resume.js'
   ];
   for (const f of files) {
     execSync(`node -c ${f}`, { stdio: 'pipe' });
@@ -66,10 +66,12 @@ vm.runInContext(fs.readFileSync('js/parser-v3.js', 'utf8'), ctx);
 vm.runInContext(fs.readFileSync('js/resume-parser.js', 'utf8'), ctx);
 vm.runInContext(fs.readFileSync('js/engine.js', 'utf8'), ctx);
 vm.runInContext(fs.readFileSync('js/templates.js', 'utf8'), ctx);
+vm.runInContext(fs.readFileSync('js/chat-corrections.js', 'utf8'), ctx);
 
 const parser = ctx.window.resumeParser;
 const engine = ctx.window.resumeEngine;
 const templates = ctx.window.resumeTemplates;
+const chat = ctx.window.ResuCraftChat;
 
 // 4. Non-Tech Pharmacy Persona (Vivek Aradhya)
 test('Pharmacy resume parses title/company accurately and never leaks tech/Titan/Amazon', () => {
@@ -1738,7 +1740,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261221_inline_edit'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_chat_fix'));
 });
 
 
@@ -1942,6 +1944,146 @@ test('56. Wrapped project title + wrapped GitHub link parse as one project; prin
   assert.ok(/mark\.kw-matched\s*\{[^}]*background:\s*transparent\s*!important/.test(printCss), 'kw highlight must be transparent in print');
   const stylesCss = fs.readFileSync('css/styles.css', 'utf8');
   assert.ok(stylesCss.includes('@media print{.inline-format-bar,#btn-inline-edit,#inline-edit-status{display:none!important}'), 'editor UI must be hidden in print');
+});
+
+const chatFixture = () => ({
+  name: 'DATAANALYST', targetTitle: '', location: '', email: '', phone: '',
+  linkedin: '', github: '', portfolio: '',
+  summary: 'Analyst skilled in RapidMiner and SQL.',
+  skills: {
+    'Programming & Querying': ['Python', 'SQL'],
+    'Data Visualization Tools': ['RapidMiner', 'Power BI', 'python']
+  },
+  experience: [
+    { id: 'e1', title: 'Data Science Intern', company: 'Altair', location: '', period: 'August 2022 - July 2023', bullets: ['Built dashboards.', 'Built dashboards.'] },
+    { id: 'e2', title: 'Data Analyst', company: 'Amazon', location: '', period: 'November 2023 - November 2025', bullets: ['Analysed defect trends.'] },
+    { id: 'e3', title: 'Senior Executive', company: 'Titan Company Ltd', location: '', period: '', bullets: [] },
+    { id: 'e4', title: 'Analyst', company: 'Amazon Web Services', location: '', period: '2020 - 2021', bullets: [] }
+  ],
+  projects: [
+    { id: 'p1', name: 'Engine', role: '', tech: '', link: '', bullets: [] },
+    { id: 'p2', name: 'Engine', role: 'Lead Architect & Developer', tech: 'Python, LangChain', link: 'github.com/example/engine', bullets: ['Shipped the copilot.'] }
+  ],
+  education: [],
+  certifications: ['Microsoft Certified: Power BI Data Analyst Associate (PL-300)', 'Udemy SQL Bootcamp', 'Microsoft Certified: Power BI Data Analyst Associate (PL-300)']
+});
+const chatApply = (data, msg) => {
+  const r = chat.applyCommand(data, msg);
+  assert.ok(r && typeof r.reply === 'string' && r.reply.length > 0, `no reply for: ${msg}`);
+  return r;
+};
+
+test('57. Chat corrections: fields, replace-anywhere, skills, certs, education', () => {
+  let d = chatFixture();
+  let r = chatApply(d, 'please change my name to Vishal Aradhya JC');
+  assert.ok(r.changed && r.data.name === 'Vishal Aradhya JC' && r.reply.includes('DATAANALYST')); d = r.data;
+  r = chatApply(d, 'set my title as Senior Executive – Analytics');
+  assert.ok(r.changed && r.data.targetTitle === 'Senior Executive – Analytics'); d = r.data;
+  r = chatApply(d, 'my location is Bengaluru, India');
+  assert.ok(r.changed && r.data.location === 'Bengaluru, India'); d = r.data;
+  r = chatApply(d, 'my email is candidate@example.com');
+  assert.ok(r.changed && r.data.email === 'candidate@example.com'); d = r.data;
+
+  r = chatApply(d, 'replace RapidMiner with Python');
+  assert.ok(r.changed && r.reply.includes('2 places'), r.reply);
+  assert.ok(!JSON.stringify(r.data).includes('RapidMiner')); d = r.data;
+
+  r = chatApply(d, 'add skill Kubernetes');
+  assert.ok(r.changed && JSON.stringify(r.data.skills).includes('Kubernetes')); d = r.data;
+  r = chatApply(d, 'add skill SQL');
+  assert.ok(!r.changed && /already/.test(r.reply), r.reply);
+  r = chatApply(d, 'remove Power BI from skills');
+  assert.ok(r.changed && !JSON.stringify(r.data.skills).includes('Power BI')); d = r.data;
+
+  r = chatApply(d, 'add certification AWS Cloud Practitioner');
+  assert.ok(r.changed && r.data.certifications.includes('AWS Cloud Practitioner')); d = r.data;
+  r = chatApply(d, 'remove Udemy certification');
+  assert.ok(r.changed && !r.data.certifications.some(c => c.includes('Udemy'))); d = r.data;
+
+  r = chatApply(d, 'add education M.Tech in Big Data Analytics from VIT, 2023');
+  assert.ok(r.changed, r.reply);
+  assert.deepStrictEqual(
+    (({ degree, institution, year }) => ({ degree, institution, year }))(r.data.education[0]),
+    { degree: 'M.Tech in Big Data Analytics', institution: 'VIT', year: '2023' });
+  d = r.data;
+  r = chatApply(d, 'remove education VIT');
+  assert.ok(r.changed && r.data.education.length === 0);
+});
+
+test('58. Chat corrections: experience/project fixes, duplicates, ambiguity', () => {
+  let d = chatFixture();
+  let r = chatApply(d, 'change company Altair to Altair Engineering');
+  assert.ok(r.changed && r.data.experience[0].company === 'Altair Engineering'); d = r.data;
+  r = chatApply(d, 'my title at Titan is Senior Executive – Analytics');
+  assert.ok(r.changed && r.data.experience[2].title === 'Senior Executive – Analytics'); d = r.data;
+  r = chatApply(d, 'Titan dates are November 2025 to Present');
+  assert.ok(r.changed && r.data.experience[2].period === 'November 2025 - Present'); d = r.data;
+  r = chatApply(d, 'add bullet to Amazon: Automated SQL validation checks, improving accuracy by 25%.');
+  assert.ok(r.changed && r.data.experience[1].bullets.length === 2, r.reply); d = r.data;
+  r = chatApply(d, 'remove bullet containing dashboards from Altair Engineering');
+  assert.ok(r.changed && r.data.experience[0].bullets.length === 0, r.reply); d = r.data;
+
+  // Ambiguous company prefix must clarify, not guess, and not mutate.
+  const before = JSON.stringify(d);
+  r = chatApply(d, 'move Amazon to top');
+  // Exact "Amazon" beats "Amazon Web Services", so this one is unambiguous.
+  assert.ok(r.changed && r.data.experience[0].company === 'Amazon', r.reply); d = r.data;
+  assert.notStrictEqual(JSON.stringify(d), before);
+  r = chatApply(d, 'add bullet to Amazo: Should not land anywhere.');
+  assert.ok(!r.changed && /matching|Which/.test(r.reply), r.reply);
+
+  // Duplicate project names: rename asks to dedupe first; dedupe merges.
+  r = chatApply(d, 'rename project Engine to GenAI Retail Analytics Engine');
+  assert.ok(!r.changed && /remove duplicates/.test(r.reply), r.reply);
+  r = chatApply(d, 'remove duplicates');
+  assert.ok(r.changed, r.reply);
+  assert.strictEqual(r.data.projects.length, 1);
+  assert.strictEqual(r.data.projects[0].role, 'Lead Architect & Developer');
+  assert.strictEqual(r.data.projects[0].bullets.length, 1);
+  assert.strictEqual(r.data.certifications.length, 2);
+  assert.ok(!JSON.stringify(r.data.skills).includes('"python"'));
+  d = r.data;
+  r = chatApply(d, 'rename project Engine to GenAI Retail Analytics Engine');
+  assert.ok(r.changed && r.data.projects[0].name === 'GenAI Retail Analytics Engine'); d = r.data;
+  r = chatApply(d, 'add project Sales Forecasting Dashboard');
+  assert.ok(r.changed && r.data.projects.length === 2); d = r.data;
+  r = chatApply(d, 'remove project Sales Forecasting Dashboard');
+  assert.ok(r.changed && r.data.projects.length === 1); d = r.data;
+  r = chatApply(d, 'remove experience at Amazon Web Services');
+  assert.ok(r.changed && !r.data.experience.some(e => e.company === 'Amazon Web Services'));
+});
+
+test('59. Chat corrections: unknown/help/undo never mutate input', () => {
+  const d = chatFixture();
+  const snapshot = JSON.stringify(d);
+  let r = chatApply(d, 'make it pop more please');
+  assert.ok(!r.ok && !r.changed && /help/.test(r.reply));
+  assert.strictEqual(JSON.stringify(d), snapshot, 'unknown command mutated input');
+  r = chatApply(d, 'change NonexistentThing to Something');
+  assert.ok(!r.ok && !r.changed && /could not find/.test(r.reply));
+  assert.strictEqual(JSON.stringify(d), snapshot, 'failed replace mutated input');
+  r = chatApply(d, 'help');
+  assert.ok(r.ok && !r.changed && r.reply.includes('my location is'));
+  r = chatApply(d, 'undo that');
+  assert.ok(r.ok && !r.changed && r.intent === 'undo');
+  assert.strictEqual(JSON.stringify(d), snapshot);
+});
+
+test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  const app = fs.readFileSync('js/app.js', 'utf8');
+  const css = fs.readFileSync('css/styles.css', 'utf8');
+  const build = fs.readFileSync('scripts/build-public.js', 'utf8');
+  assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
+  assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
+  assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_chat_fix') && html.includes('css/styles.css?v=20261223_chat_fix'), 'cache-bust version bumped');
+  assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
+  assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
+  assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
+  assert.ok(app.includes('msg.textContent = text'), 'chat messages inserted via textContent (XSS-safe)');
+  assert.ok(app.includes("e.key === 'Enter'") && app.includes("e.key === 'Escape'"));
+  assert.ok(app.includes('_chatUndoStack') && app.includes('this.populateEditor()') && app.includes('this.renderResumePreview()'));
 });
 
 runAll();

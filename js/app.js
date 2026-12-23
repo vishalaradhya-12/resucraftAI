@@ -53,6 +53,7 @@ class ResuCraftApp {
 
   init() {
     this.bindEvents();
+    this.initChatCorrections();
     this.initAccessibility();
     this.bindTools();
     this.setAiEnabled(this.aiConsent);
@@ -2788,6 +2789,118 @@ class ResuCraftApp {
         document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text'));
       });
     }
+  }
+
+  /* ----------------- CORRECTION CHATBOT ----------------- */
+  initChatCorrections() {
+    const fab = document.getElementById('btn-chat-corrections');
+    const panel = document.getElementById('chat-corrections-panel');
+    const closeBtn = document.getElementById('btn-chat-close');
+    const input = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('btn-chat-send');
+    const chips = document.getElementById('chat-chips');
+    if (!fab || !panel || !input || !sendBtn || fab.dataset.bound) return;
+    fab.dataset.bound = '1';
+    this._chatUndoStack = [];
+
+    const setOpen = open => {
+      panel.hidden = !open;
+      fab.setAttribute('aria-expanded', String(open));
+      if (open) input.focus();
+      else fab.focus();
+    };
+    fab.addEventListener('click', () => setOpen(panel.hidden));
+    if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
+    panel.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
+    });
+    sendBtn.addEventListener('click', () => this.sendChatCorrection());
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); this.sendChatCorrection(); }
+    });
+
+    if (chips && !chips.childElementCount) {
+      const examples = [
+        'my location is Bengaluru, India',
+        'add education M.Tech in Big Data Analytics from VIT, 2023',
+        'remove RapidMiner from skills',
+        'remove duplicates',
+        'help',
+        'undo'
+      ];
+      examples.forEach(text => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chat-chip';
+        chip.textContent = text;
+        chip.addEventListener('click', () => {
+          input.value = text;
+          this.sendChatCorrection();
+        });
+        chips.appendChild(chip);
+      });
+    }
+
+    this.appendChatMessage('bot',
+      'Hi! If the parsed resume differs from your real one, tell me what to change and I will fix it instantly — no re-upload, and nothing leaves this browser.\n' +
+      'Try: "my location is Bengaluru, India", "remove RapidMiner from skills", "change company Altair to Altair Engineering", or type "help".');
+  }
+
+  appendChatMessage(who, text) {
+    const box = document.getElementById('chat-messages');
+    if (!box) return;
+    const msg = document.createElement('div');
+    msg.className = `chat-msg chat-msg-${who === 'user' ? 'user' : 'bot'}`;
+    msg.textContent = text;
+    box.appendChild(msg);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  refreshAfterChatChange() {
+    this.populateEditor();
+    this.runATSAnalysis();
+    this.renderResumePreview();
+    this.updateProfileStatusUI();
+    this.saveSession();
+  }
+
+  sendChatCorrection() {
+    const input = document.getElementById('chat-input');
+    if (!input) return;
+    const message = input.value.trim();
+    if (!message) return;
+    input.value = '';
+    this.appendChatMessage('user', message);
+
+    if (!window.ResuCraftChat || typeof window.ResuCraftChat.applyCommand !== 'function') {
+      this.appendChatMessage('bot', 'The correction chat failed to load. Please hard-refresh the page and try again.');
+      return;
+    }
+    if (this.inlineEditing) this.syncInlineEdits();
+    if (!Array.isArray(this._chatUndoStack)) this._chatUndoStack = [];
+
+    const result = window.ResuCraftChat.applyCommand(this.resumeData, message);
+
+    if (result.intent === 'undo') {
+      const snapshot = this._chatUndoStack.pop();
+      if (!snapshot) {
+        this.appendChatMessage('bot', 'Nothing to undo yet — make a chat correction first.');
+        return;
+      }
+      this.resumeData = snapshot;
+      this.refreshAfterChatChange();
+      this.appendChatMessage('bot', 'Done — undid the last chat change.');
+      return;
+    }
+
+    if (result.changed) {
+      this._chatUndoStack.push(JSON.parse(JSON.stringify(this.resumeData)));
+      if (this._chatUndoStack.length > 20) this._chatUndoStack.shift();
+      this.resumeData = result.data;
+      this.refreshAfterChatChange();
+    }
+    this.appendChatMessage('bot', result.reply);
+    input.focus();
   }
 
   printResume() {

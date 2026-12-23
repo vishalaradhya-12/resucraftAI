@@ -15,7 +15,8 @@ const productionFiles = [
   'js/parser-v3.js',
   'js/resume-parser.js',
   'js/sample-data.js',
-  'js/templates.js'
+  'js/templates.js',
+  'js/chat-corrections.js'
 ];
 
 fs.rmSync(publicDir, { recursive: true, force: true });

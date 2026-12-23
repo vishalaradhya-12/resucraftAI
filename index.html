@@ -38,8 +38,8 @@
     rel="stylesheet">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/styles.css?v=20261221_inline_edit">
-  <link rel="stylesheet" href="css/resume-templates.css?v=20261221_inline_edit">
+  <link rel="stylesheet" href="css/styles.css?v=20261223_chat_fix">
+  <link rel="stylesheet" href="css/resume-templates.css?v=20261223_chat_fix">
 
   <style>
     .quickstart-guide {
@@ -1120,6 +1120,30 @@
     </main>
   </div><!-- /#view-results -->
 
+  <!-- ================= CORRECTION CHATBOT ================= -->
+  <button type="button" id="btn-chat-corrections" class="chat-fab" aria-haspopup="dialog"
+    aria-controls="chat-corrections-panel" aria-expanded="false"
+    title="Tell ResuCraft what to fix in plain English">
+    <span aria-hidden="true">💬</span> Fix by chat
+  </button>
+  <section id="chat-corrections-panel" class="chat-panel" role="dialog" aria-modal="false"
+    aria-labelledby="chat-panel-title" hidden>
+    <div class="chat-panel-header">
+      <div>
+        <h2 id="chat-panel-title">Fix by chat</h2>
+        <p>Parsed output differs from your real resume? Tell me what to change — I apply it instantly, locally.</p>
+      </div>
+      <button type="button" id="btn-chat-close" class="chat-close" aria-label="Close correction chat">✕</button>
+    </div>
+    <div id="chat-messages" class="chat-messages" aria-live="polite" aria-label="Correction chat messages"></div>
+    <div class="chat-chips" id="chat-chips" aria-label="Example corrections"></div>
+    <div class="chat-input-row">
+      <label class="chat-input-label" for="chat-input">What should I change?</label>
+      <input type="text" id="chat-input" class="chat-input" autocomplete="off"
+        placeholder="e.g. my location is Bengaluru, India" />
+      <button type="button" id="btn-chat-send" class="chat-send">Send</button>
+    </div>
+  </section>
 
   <!-- ================= UNIVERSAL RESUME IMPORTER MODAL ================= -->
   <div class="modal-backdrop" id="modal-resume-import" style="display: none;">
@@ -1580,12 +1604,13 @@
   <!-- Third-Party PDF & Word Client-Side Extraction Engines -->
 
   <!-- Script Modules with Cache Busters -->
-  <script src="js/sample-data.js?v=20261221_inline_edit"></script>
-  <script src="js/parser-v3.js?v=20261221_inline_edit"></script>
-  <script src="js/resume-parser.js?v=20261221_inline_edit"></script>
-  <script src="js/engine.js?v=20261221_inline_edit"></script>
-  <script src="js/templates.js?v=20261221_inline_edit"></script>
-  <script src="js/app.js?v=20261221_inline_edit"></script>
+  <script src="js/sample-data.js?v=20261223_chat_fix"></script>
+  <script src="js/parser-v3.js?v=20261223_chat_fix"></script>
+  <script src="js/resume-parser.js?v=20261223_chat_fix"></script>
+  <script src="js/engine.js?v=20261223_chat_fix"></script>
+  <script src="js/templates.js?v=20261223_chat_fix"></script>
+  <script src="js/chat-corrections.js?v=20261223_chat_fix"></script>
+  <script src="js/app.js?v=20261223_chat_fix"></script>
 </body>
 
 </html>
