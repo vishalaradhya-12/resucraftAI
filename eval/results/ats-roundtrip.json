@@ -1,0 +1,4497 @@
+{
+  "meta": {
+    "seed": 20261223,
+    "count": 80,
+    "generatedAt": "2026-12-23T14:42:49.928Z",
+    "mode": "all"
+  },
+  "aggregate": {
+    "cases": 80,
+    "mean": 90.3,
+    "median": 93.4,
+    "min": 55.4,
+    "max": 99.8,
+    "pctAtLeast90": 76.3,
+    "pctBelow80": 7.5,
+    "hardFailureCount": 8,
+    "casesWithHardFailures": 5,
+    "byLayout": {
+      "classic-ats-roundtrip": {
+        "mean": 90.3,
+        "min": 55.4,
+        "cases": 80
+      }
+    },
+    "byField": {
+      "identity": 100,
+      "experience": 88.3,
+      "bullets": 96.5,
+      "skills": 99.1,
+      "educationCerts": 87.5,
+      "projects": 53.8,
+      "summaryTitle": 98.1
+    },
+    "worst10": [
+      {
+        "id": "case-004",
+        "layout": "classic-ats-roundtrip",
+        "profession": "teacher",
+        "tags": [
+          "numeric-dates",
+          "same-title-roles",
+          "table-rows"
+        ],
+        "composite": 55.4,
+        "fields": {
+          "identity": 100,
+          "experience": 11.1,
+          "bullets": 33.3,
+          "skills": 100,
+          "educationCerts": 94.4,
+          "projects": 40,
+          "summaryTitle": 50
+        },
+        "hardFailures": [
+          "role dropped: Mathematics Teacher at Riverbend Academy",
+          "role dropped: Mathematics Teacher at St Thomas School",
+          "roles merged into one entry"
+        ],
+        "diffs": {
+          "name": {
+            "truth": "Sneha Reddy",
+            "parsed": "Sneha Reddy"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Mathematics Teacher @ Bright Minds Institute (11/2025 - Present)",
+              "parsed": "Riverbend Academy @ Mathematics Teacher (2025 - Present)"
+            },
+            {
+              "truth": "Mathematics Teacher @ Riverbend Academy (03/2023 - 10/2025)",
+              "parsed": "(dropped)"
+            },
+            {
+              "truth": "Mathematics Teacher @ St Thomas School (08/2022 - 02/2023)",
+              "parsed": "(dropped)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook () role=\"\""
+            }
+          ]
+        }
+      },
+      {
+        "id": "case-074",
+        "layout": "classic-ats-roundtrip",
+        "profession": "teacher",
+        "tags": [
+          "numeric-dates",
+          "same-title-roles",
+          "sidebar-interleaved-text"
+        ],
+        "composite": 60.3,
+        "fields": {
+          "identity": 100,
+          "experience": 16.7,
+          "bullets": 50,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 50
+        },
+        "hardFailures": [
+          "role dropped: Mathematics Teacher at Bright Minds Institute",
+          "roles merged into one entry"
+        ],
+        "diffs": {
+          "name": {
+            "truth": "Maria Garcia",
+            "parsed": "Maria Garcia"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Mathematics Teacher @ Greenfield High School (11/2025 - Present)",
+              "parsed": "Greenfield High School @ Mathematics Teacher (2025 - Present)"
+            },
+            {
+              "truth": "Mathematics Teacher @ Bright Minds Institute (03/2023 - 10/2025)",
+              "parsed": "(dropped)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook () role=\"\""
+            }
+          ]
+        }
+      },
+      {
+        "id": "case-063",
+        "layout": "classic-ats-roundtrip",
+        "profession": "nurse",
+        "tags": [
+          "numeric-dates",
+          "missing-summary",
+          "wrapped-title-link"
+        ],
+        "composite": 68.4,
+        "fields": {
+          "identity": 100,
+          "experience": 50,
+          "bullets": 45.7,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [
+          "role dropped: Senior Staff Nurse at St Mary General Hospital"
+        ],
+        "diffs": {
+          "name": {
+            "truth": "Arjun Patel",
+            "parsed": "Arjun Patel"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Nurse Team Lead @ Sunrise Medical Centre (11/2025 - Present)",
+              "parsed": "Nurse Team Lead @ Sunrise Medical Centre (11/2025 - Present)"
+            },
+            {
+              "truth": "Senior Staff Nurse @ St Mary General Hospital (03/2023 - 10/2025)",
+              "parsed": "(dropped)"
+            }
+          ],
+          "extraExperience": [
+            "Professional Role @ "
+          ],
+          "projects": [
+            {
+              "truth": "Ward Handover Checklist (Jan 2026 - Mar 2026)",
+              "parsed": "Ward Handover Checklist () role=\"\""
+            }
+          ]
+        }
+      },
+      {
+        "id": "case-053",
+        "layout": "classic-ats-roundtrip",
+        "profession": "nurse",
+        "tags": [
+          "same-title-roles",
+          "missing-certifications",
+          "labelled-contact"
+        ],
+        "composite": 68.6,
+        "fields": {
+          "identity": 100,
+          "experience": 50,
+          "bullets": 46.7,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [
+          "role dropped: Registered Nurse at St Mary General Hospital"
+        ],
+        "diffs": {
+          "name": {
+            "truth": "Kenji Tanaka",
+            "parsed": "Kenji Tanaka"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Registered Nurse @ CityCare Clinics (November 2025 - Present)",
+              "parsed": "Registered Nurse @ CityCare Clinics (November 2025 - Present)"
+            },
+            {
+              "truth": "Registered Nurse @ St Mary General Hospital (March 2023 - October 2025)",
+              "parsed": "(dropped)"
+            }
+          ],
+          "extraExperience": [
+            "Professional Role @ "
+          ],
+          "projects": [
+            {
+              "truth": "Ward Handover Checklist (Jan 2026 - Mar 2026)",
+              "parsed": "Ward Handover Checklist () role=\"\""
+            }
+          ]
+        }
+      },
+      {
+        "id": "case-014",
+        "layout": "classic-ats-roundtrip",
+        "profession": "teacher",
+        "tags": [
+          "shuffled-sections",
+          "synonym-headings"
+        ],
+        "composite": 71.2,
+        "fields": {
+          "identity": 100,
+          "experience": 50,
+          "bullets": 47.1,
+          "skills": 100,
+          "educationCerts": 79.2,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [
+          "role dropped: Senior Teacher at Bright Minds Institute"
+        ],
+        "diffs": {
+          "name": {
+            "truth": "Maria Garcia",
+            "parsed": "Maria Garcia"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Head of Department @ St Thomas School (November 2025 - Present)",
+              "parsed": "Head of Department @ St Thomas School (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior Teacher @ Bright Minds Institute (March 2023 - October 2025)",
+              "parsed": "(dropped)"
+            }
+          ],
+          "extraExperience": [
+            "Professional Role @ "
+          ],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook 07/2026 GitHub Repo ↗ () role=\"Author\""
+            }
+          ]
+        }
+      },
+      {
+        "id": "case-060",
+        "layout": "classic-ats-roundtrip",
+        "profession": "executive",
+        "tags": [
+          "same-title-roles",
+          "table-rows"
+        ],
+        "composite": 73.2,
+        "fields": {
+          "identity": 100,
+          "experience": 33.3,
+          "bullets": 100,
+          "skills": 90.9,
+          "educationCerts": 97.6,
+          "projects": 40,
+          "summaryTitle": 50
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Grace Mbeki",
+            "parsed": "Grace Mbeki"
+          },
+          "missingSkills": [
+            "p l management"
+          ],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "VP of Engineering @ Orion Telecom (November 2025 - Present)",
+              "parsed": "Orion Telecom @ VP of Engineering (November 2025 - Present)"
+            },
+            {
+              "truth": "VP of Engineering @ Meridian Bank (March 2023 - October 2025)",
+              "parsed": "Meridian Bank @ VP of Engineering (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Digital Transformation Programme (07/2026)",
+              "parsed": "Digital Transformation Programme () role=\"\""
+            }
+          ]
+        }
+      },
+      {
+        "id": "case-040",
+        "layout": "classic-ats-roundtrip",
+        "profession": "executive",
+        "tags": [
+          "numeric-dates"
+        ],
+        "composite": 81.1,
+        "fields": {
+          "identity": 100,
+          "experience": 55.6,
+          "bullets": 100,
+          "skills": 90.9,
+          "educationCerts": 95.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Grace Mbeki",
+            "parsed": "Grace Mbeki"
+          },
+          "missingSkills": [
+            "p l management"
+          ],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Director of Product @ Cloudhaven (11/2025 - Present)",
+              "parsed": "Director of Product @ Cloudhaven (2025 - Present)"
+            },
+            {
+              "truth": "Chief Operating Officer @ Apex Manufacturing (03/2023 - 10/2025)",
+              "parsed": "Chief Operating Officer @ Apex Manufacturing ()"
+            },
+            {
+              "truth": "VP of Engineering @ Orion Telecom (08/2022 - 02/2023)",
+              "parsed": "Orion Telecom @ VP of Engineering ()"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Digital Transformation Programme (07/2026)",
+              "parsed": "Digital Transformation Programme () role=\"\""
+            }
+          ]
+        }
+      },
+      {
+        "id": "case-023",
+        "layout": "classic-ats-roundtrip",
+        "profession": "nurse",
+        "tags": [
+          "numeric-dates",
+          "missing-summary",
+          "wrapped-title-link"
+        ],
+        "composite": 81.3,
+        "fields": {
+          "identity": 100,
+          "experience": 50,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 98.1,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Arjun Patel",
+            "parsed": "Arjun Patel"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Nurse Team Lead @ St Mary General Hospital (11/2025 - Present)",
+              "parsed": "Nurse Team Lead @ St Mary General Hospital (2025 - Present)"
+            },
+            {
+              "truth": "Senior Staff Nurse @ Sunrise Medical Centre (03/2023 - 10/2025)",
+              "parsed": "Sunrise Medical Centre @ Senior Staff Nurse ()"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Ward Handover Checklist (Jan 2026 - Mar 2026)",
+              "parsed": "Ward Handover Checklist () role=\"\""
+            }
+          ]
+        }
+      },
+      {
+        "id": "case-034",
+        "layout": "classic-ats-roundtrip",
+        "profession": "teacher",
+        "tags": [
+          "promotion-same-company",
+          "sidebar-interleaved-text"
+        ],
+        "composite": 82.3,
+        "fields": {
+          "identity": 100,
+          "experience": 55.6,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 94.4,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Maria Garcia",
+            "parsed": "Maria Garcia"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Head of Department @ Greenfield High School (Nov 2025 - Present)",
+              "parsed": "Head of Department @ Greenfield High School (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Teacher @ Greenfield High School (Mar 2023 - Oct 2025)",
+              "parsed": "Greenfield High School @ Senior Teacher (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Mathematics Teacher @ Bright Minds Institute (Aug 2022 - Feb 2023)",
+              "parsed": "Bright Minds Institute @ Mathematics Teacher (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook () role=\"\""
+            }
+          ]
+        }
+      },
+      {
+        "id": "case-064",
+        "layout": "classic-ats-roundtrip",
+        "profession": "teacher",
+        "tags": [],
+        "composite": 82.3,
+        "fields": {
+          "identity": 100,
+          "experience": 55.6,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 94.4,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Sneha Reddy",
+            "parsed": "Sneha Reddy"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Head of Department @ Greenfield High School (Nov 2025 - Present)",
+              "parsed": "Head of Department @ Greenfield High School (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Teacher @ Riverbend Academy (Mar 2023 - Oct 2025)",
+              "parsed": "Riverbend Academy @ Senior Teacher (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Mathematics Teacher @ St Thomas School (Aug 2022 - Feb 2023)",
+              "parsed": "St Thomas School @ Mathematics Teacher (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook () role=\"\""
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "results": [
+    {
+      "id": "case-001",
+      "layout": "classic-ats-roundtrip",
+      "profession": "data",
+      "tags": [],
+      "score": {
+        "composite": 93.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Aarav Sharma",
+            "parsed": "Aarav Sharma"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Analytics Lead @ Meridian Bank (Nov 2025 - Present)",
+              "parsed": "Analytics Lead @ Meridian Bank (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Data Analyst @ Northwind Retail (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Data Analyst @ Northwind Retail (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Data Analyst @ FreshKart (Aug 2022 - Feb 2023)",
+              "parsed": "Data Analyst @ FreshKart (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Sales Forecasting Engine (Jan 2026 - Mar 2026)",
+              "parsed": "Sales Forecasting Engine () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-002",
+      "layout": "classic-ats-roundtrip",
+      "profession": "swe",
+      "tags": [
+        "sidebar-interleaved-text"
+      ],
+      "score": {
+        "composite": 93.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Priya Nair",
+            "parsed": "Priya Nair"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Staff Engineer @ Finloop (Nov 2025 - Present)",
+              "parsed": "Staff Engineer @ Finloop (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Software Engineer @ Datastream Inc (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Software Engineer @ Datastream Inc (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Task Queue Platform (07/2026)",
+              "parsed": "Task Queue Platform () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-003",
+      "layout": "classic-ats-roundtrip",
+      "profession": "nurse",
+      "tags": [
+        "missing-projects",
+        "skill-bars",
+        "decorative-headings"
+      ],
+      "score": {
+        "composite": 91.5,
+        "fields": {
+          "identity": 100,
+          "experience": 66.7,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 98.1,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Arjun Patel",
+            "parsed": "Arjun Patel"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Nurse Team Lead @ Sunrise Medical Centre (Nov 2025 - Present)",
+              "parsed": "Nurse Team Lead @ Sunrise Medical Centre (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Staff Nurse @ CityCare Clinics (Mar 2023 - Oct 2025)",
+              "parsed": "CityCare Clinics @ Senior Staff Nurse (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      }
+    },
+    {
+      "id": "case-004",
+      "layout": "classic-ats-roundtrip",
+      "profession": "teacher",
+      "tags": [
+        "numeric-dates",
+        "same-title-roles",
+        "table-rows"
+      ],
+      "score": {
+        "composite": 55.4,
+        "fields": {
+          "identity": 100,
+          "experience": 11.1,
+          "bullets": 33.3,
+          "skills": 100,
+          "educationCerts": 94.4,
+          "projects": 40,
+          "summaryTitle": 50
+        },
+        "hardFailures": [
+          "role dropped: Mathematics Teacher at Riverbend Academy",
+          "role dropped: Mathematics Teacher at St Thomas School",
+          "roles merged into one entry"
+        ],
+        "diffs": {
+          "name": {
+            "truth": "Sneha Reddy",
+            "parsed": "Sneha Reddy"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Mathematics Teacher @ Bright Minds Institute (11/2025 - Present)",
+              "parsed": "Riverbend Academy @ Mathematics Teacher (2025 - Present)"
+            },
+            {
+              "truth": "Mathematics Teacher @ Riverbend Academy (03/2023 - 10/2025)",
+              "parsed": "(dropped)"
+            },
+            {
+              "truth": "Mathematics Teacher @ St Thomas School (08/2022 - 02/2023)",
+              "parsed": "(dropped)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-005",
+      "layout": "classic-ats-roundtrip",
+      "profession": "sales",
+      "tags": [
+        "missing-certifications",
+        "labelled-contact"
+      ],
+      "score": {
+        "composite": 91.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Rohan Mehta",
+            "parsed": "Rohan Mehta"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Regional Sales Lead @ Orion Telecom (November 2025 - Present)",
+              "parsed": "Regional Sales Lead @ Orion Telecom (November 2025 - Present)"
+            },
+            {
+              "truth": "Key Account Manager @ BluePeak Insurance (March 2023 - October 2025)",
+              "parsed": "Key Account Manager @ BluePeak Insurance (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Territory Expansion Playbook (Jan 2026 - Mar 2026)",
+              "parsed": "Territory Expansion Playbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-006",
+      "layout": "classic-ats-roundtrip",
+      "profession": "designer",
+      "tags": [
+        "promotion-same-company",
+        "shuffled-sections",
+        "synonym-headings"
+      ],
+      "score": {
+        "composite": 94.5,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 78.8,
+          "projects": 66.7,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Ananya Iyer",
+            "parsed": "Ananya Iyer"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Design Lead @ Craftly (Nov 2025 - Present)",
+              "parsed": "Design Lead @ Craftly (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior UX Designer @ Craftly (Mar 2023 - Oct 2025)",
+              "parsed": "Senior UX Designer @ Craftly (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Accessible Banking App Concept (07/2026)",
+              "parsed": "Accessible Banking App Concept 07/2026 GitHub Repo ↗ () role=\"Designer\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-007",
+      "layout": "classic-ats-roundtrip",
+      "profession": "finance",
+      "tags": [
+        "numeric-dates",
+        "missing-summary",
+        "wrapped-title-link"
+      ],
+      "score": {
+        "composite": 91.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "James Carter",
+            "parsed": "James Carter"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Finance Manager @ Northgate Foods (11/2025 - Present)",
+              "parsed": "Finance Manager @ Northgate Foods (11/2025 - Present)"
+            },
+            {
+              "truth": "Senior Financial Analyst @ CapitalWorks (03/2023 - 10/2025)",
+              "parsed": "Senior Financial Analyst @ CapitalWorks (03/2023 - 10/2025)"
+            },
+            {
+              "truth": "Financial Analyst @ Meridian Bank (08/2022 - 02/2023)",
+              "parsed": "Financial Analyst @ Meridian Bank (08/2022 - 02/2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Working Capital Dashboard (Jan 2026 - Mar 2026)",
+              "parsed": "Working Capital Dashboard () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-008",
+      "layout": "classic-ats-roundtrip",
+      "profession": "ops",
+      "tags": [],
+      "score": {
+        "composite": 94.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 80,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Emily Nguyen",
+            "parsed": "Emily Nguyen"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Supply Chain Lead @ SwiftLogistics (November 2025 - Present)",
+              "parsed": "Supply Chain Lead @ SwiftLogistics (November 2025 - Present)"
+            },
+            {
+              "truth": "Operations Manager @ Metro Distribution (March 2023 - October 2025)",
+              "parsed": "Operations Manager @ Metro Distribution (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Warehouse Slotting Optimisation (07/2026)",
+              "parsed": "Warehouse Slotting Optimisation 07/2026 GitHub Repo ↗ () role=\"Project Lead\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-009",
+      "layout": "classic-ats-roundtrip",
+      "profession": "fresher",
+      "tags": [],
+      "score": {
+        "composite": 93.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Michael Osei",
+            "parsed": "Michael Osei"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Junior Analyst @ CityCare Clinics (Nov 2025 - Present)",
+              "parsed": "Junior Analyst @ CityCare Clinics (Nov 2025 - Present)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Superstore Sales Analysis (Jan 2026 - Mar 2026)",
+              "parsed": "Superstore Sales Analysis () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-010",
+      "layout": "classic-ats-roundtrip",
+      "profession": "executive",
+      "tags": [
+        "sidebar-interleaved-text"
+      ],
+      "score": {
+        "composite": 86.7,
+        "fields": {
+          "identity": 100,
+          "experience": 77.8,
+          "bullets": 100,
+          "skills": 90.9,
+          "educationCerts": 95.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Sarah Lindqvist",
+            "parsed": "Sarah Lindqvist"
+          },
+          "missingSkills": [
+            "p l management"
+          ],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Director of Product @ Apex Manufacturing (Nov 2025 - Present)",
+              "parsed": "Director of Product @ Apex Manufacturing (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Chief Operating Officer @ Cloudhaven (Mar 2023 - Oct 2025)",
+              "parsed": "Chief Operating Officer @ Cloudhaven (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "VP of Engineering @ Orion Telecom (Aug 2022 - Feb 2023)",
+              "parsed": "Orion Telecom @ VP of Engineering (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Digital Transformation Programme (07/2026)",
+              "parsed": "Digital Transformation Programme () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-011",
+      "layout": "classic-ats-roundtrip",
+      "profession": "data",
+      "tags": [
+        "same-title-roles",
+        "missing-projects",
+        "skill-bars",
+        "decorative-headings"
+      ],
+      "score": {
+        "composite": 99.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 98.1,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Lucas Meyer",
+            "parsed": "Lucas Meyer"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Data Analyst @ FreshKart (Nov 2025 - Present)",
+              "parsed": "Data Analyst @ FreshKart (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Data Analyst @ Quantia Labs (Mar 2023 - Oct 2025)",
+              "parsed": "Data Analyst @ Quantia Labs (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      }
+    },
+    {
+      "id": "case-012",
+      "layout": "classic-ats-roundtrip",
+      "profession": "swe",
+      "tags": [
+        "table-rows"
+      ],
+      "score": {
+        "composite": 93.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Fatima Al-Sayed",
+            "parsed": "Fatima Al-Sayed"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Staff Engineer @ Finloop (Nov 2025 - Present)",
+              "parsed": "Staff Engineer @ Finloop (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Software Engineer @ OpenCartel (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Software Engineer @ OpenCartel (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Task Queue Platform (07/2026)",
+              "parsed": "Task Queue Platform () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-013",
+      "layout": "classic-ats-roundtrip",
+      "profession": "nurse",
+      "tags": [
+        "promotion-same-company",
+        "missing-certifications",
+        "labelled-contact"
+      ],
+      "score": {
+        "composite": 82.6,
+        "fields": {
+          "identity": 100,
+          "experience": 55.6,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Kenji Tanaka",
+            "parsed": "Kenji Tanaka"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Nurse Team Lead @ CityCare Clinics (November 2025 - Present)",
+              "parsed": "Nurse Team Lead @ CityCare Clinics (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior Staff Nurse @ CityCare Clinics (March 2023 - October 2025)",
+              "parsed": "CityCare Clinics @ Senior Staff Nurse (March 2023 - October 2025)"
+            },
+            {
+              "truth": "Registered Nurse @ Harbour Health (August 2022 - February 2023)",
+              "parsed": "Harbour Health @ Registered Nurse (August 2022 - February 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Ward Handover Checklist (Jan 2026 - Mar 2026)",
+              "parsed": "Ward Handover Checklist () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-014",
+      "layout": "classic-ats-roundtrip",
+      "profession": "teacher",
+      "tags": [
+        "shuffled-sections",
+        "synonym-headings"
+      ],
+      "score": {
+        "composite": 71.2,
+        "fields": {
+          "identity": 100,
+          "experience": 50,
+          "bullets": 47.1,
+          "skills": 100,
+          "educationCerts": 79.2,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [
+          "role dropped: Senior Teacher at Bright Minds Institute"
+        ],
+        "diffs": {
+          "name": {
+            "truth": "Maria Garcia",
+            "parsed": "Maria Garcia"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Head of Department @ St Thomas School (November 2025 - Present)",
+              "parsed": "Head of Department @ St Thomas School (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior Teacher @ Bright Minds Institute (March 2023 - October 2025)",
+              "parsed": "(dropped)"
+            }
+          ],
+          "extraExperience": [
+            "Professional Role @ "
+          ],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook 07/2026 GitHub Repo ↗ () role=\"Author\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-015",
+      "layout": "classic-ats-roundtrip",
+      "profession": "sales",
+      "tags": [
+        "missing-summary",
+        "wrapped-title-link"
+      ],
+      "score": {
+        "composite": 91.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Oliver Bennett",
+            "parsed": "Oliver Bennett"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Regional Sales Lead @ Orion Telecom (November 2025 - Present)",
+              "parsed": "Regional Sales Lead @ Orion Telecom (November 2025 - Present)"
+            },
+            {
+              "truth": "Key Account Manager @ TradeNest (March 2023 - October 2025)",
+              "parsed": "Key Account Manager @ TradeNest (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Territory Expansion Playbook (Jan 2026 - Mar 2026)",
+              "parsed": "Territory Expansion Playbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-016",
+      "layout": "classic-ats-roundtrip",
+      "profession": "designer",
+      "tags": [],
+      "score": {
+        "composite": 94.5,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 78.8,
+          "projects": 66.7,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Chloe Dubois",
+            "parsed": "Chloe Dubois"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Design Lead @ Craftly (Nov 2025 - Present)",
+              "parsed": "Design Lead @ Craftly (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior UX Designer @ Studio North (Mar 2023 - Oct 2025)",
+              "parsed": "Senior UX Designer @ Studio North (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Product Designer @ AppForge (Aug 2022 - Feb 2023)",
+              "parsed": "Product Designer @ AppForge (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Accessible Banking App Concept (07/2026)",
+              "parsed": "Accessible Banking App Concept 07/2026 GitHub Repo ↗ () role=\"Designer\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-017",
+      "layout": "classic-ats-roundtrip",
+      "profession": "finance",
+      "tags": [],
+      "score": {
+        "composite": 91.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Diego Fernandez",
+            "parsed": "Diego Fernandez"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Finance Manager @ CapitalWorks (Nov 2025 - Present)",
+              "parsed": "Finance Manager @ CapitalWorks (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Working Capital Dashboard (Jan 2026 - Mar 2026)",
+              "parsed": "Working Capital Dashboard () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-018",
+      "layout": "classic-ats-roundtrip",
+      "profession": "ops",
+      "tags": [
+        "same-title-roles",
+        "sidebar-interleaved-text"
+      ],
+      "score": {
+        "composite": 94.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 80,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Aisha Khan",
+            "parsed": "Aisha Khan"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Operations Executive @ FreshKart (Nov 2025 - Present)",
+              "parsed": "Operations Executive @ FreshKart (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Operations Executive @ Metro Distribution (Mar 2023 - Oct 2025)",
+              "parsed": "Operations Executive @ Metro Distribution (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Warehouse Slotting Optimisation (07/2026)",
+              "parsed": "Warehouse Slotting Optimisation 07/2026 GitHub Repo ↗ () role=\"Project Lead\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-019",
+      "layout": "classic-ats-roundtrip",
+      "profession": "fresher",
+      "tags": [
+        "missing-projects",
+        "skill-bars",
+        "decorative-headings"
+      ],
+      "score": {
+        "composite": 99.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 94.4,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Nimal Perera",
+            "parsed": "Nimal Perera"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Junior Analyst @ Quantia Labs (Nov 2025 - Present)",
+              "parsed": "Junior Analyst @ Quantia Labs (Nov 2025 - Present)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      }
+    },
+    {
+      "id": "case-020",
+      "layout": "classic-ats-roundtrip",
+      "profession": "executive",
+      "tags": [
+        "numeric-dates",
+        "promotion-same-company",
+        "table-rows"
+      ],
+      "score": {
+        "composite": 92.9,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 90.9,
+          "educationCerts": 78.8,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Grace Mbeki",
+            "parsed": "Grace Mbeki"
+          },
+          "missingSkills": [
+            "p l management"
+          ],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Director of Product @ Cloudhaven (11/2025 - Present)",
+              "parsed": "Director of Product @ Cloudhaven (11/2025 - Present)"
+            },
+            {
+              "truth": "Chief Operating Officer @ Cloudhaven (03/2023 - 10/2025)",
+              "parsed": "Chief Operating Officer @ Cloudhaven (03/2023 - 10/2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Digital Transformation Programme (07/2026)",
+              "parsed": "Digital Transformation Programme 07/2026 GitHub Repo ↗ () role=\"Executive Sponsor\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-021",
+      "layout": "classic-ats-roundtrip",
+      "profession": "data",
+      "tags": [
+        "missing-certifications",
+        "labelled-contact"
+      ],
+      "score": {
+        "composite": 93.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 98.1,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Aarav Sharma",
+            "parsed": "Aarav Sharma"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Analytics Lead @ Northwind Retail (Nov 2025 - Present)",
+              "parsed": "Analytics Lead @ Northwind Retail (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Data Analyst @ Quantia Labs (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Data Analyst @ Quantia Labs (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Sales Forecasting Engine (Jan 2026 - Mar 2026)",
+              "parsed": "Sales Forecasting Engine () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-022",
+      "layout": "classic-ats-roundtrip",
+      "profession": "swe",
+      "tags": [
+        "shuffled-sections",
+        "synonym-headings"
+      ],
+      "score": {
+        "composite": 93.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 94.4,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Priya Nair",
+            "parsed": "Priya Nair"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Staff Engineer @ Finloop (Nov 2025 - Present)",
+              "parsed": "Staff Engineer @ Finloop (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Software Engineer @ Cloudhaven (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Software Engineer @ Cloudhaven (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Software Engineer @ Datastream Inc (Aug 2022 - Feb 2023)",
+              "parsed": "Software Engineer @ Datastream Inc (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Task Queue Platform (07/2026)",
+              "parsed": "Task Queue Platform () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-023",
+      "layout": "classic-ats-roundtrip",
+      "profession": "nurse",
+      "tags": [
+        "numeric-dates",
+        "missing-summary",
+        "wrapped-title-link"
+      ],
+      "score": {
+        "composite": 81.3,
+        "fields": {
+          "identity": 100,
+          "experience": 50,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 98.1,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Arjun Patel",
+            "parsed": "Arjun Patel"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Nurse Team Lead @ St Mary General Hospital (11/2025 - Present)",
+              "parsed": "Nurse Team Lead @ St Mary General Hospital (2025 - Present)"
+            },
+            {
+              "truth": "Senior Staff Nurse @ Sunrise Medical Centre (03/2023 - 10/2025)",
+              "parsed": "Sunrise Medical Centre @ Senior Staff Nurse ()"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Ward Handover Checklist (Jan 2026 - Mar 2026)",
+              "parsed": "Ward Handover Checklist () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-024",
+      "layout": "classic-ats-roundtrip",
+      "profession": "teacher",
+      "tags": [],
+      "score": {
+        "composite": 85.3,
+        "fields": {
+          "identity": 100,
+          "experience": 66.7,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Sneha Reddy",
+            "parsed": "Sneha Reddy"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Head of Department @ Greenfield High School (November 2025 - Present)",
+              "parsed": "Head of Department @ Greenfield High School (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior Teacher @ St Thomas School (March 2023 - October 2025)",
+              "parsed": "St Thomas School @ Senior Teacher (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-025",
+      "layout": "classic-ats-roundtrip",
+      "profession": "sales",
+      "tags": [
+        "same-title-roles"
+      ],
+      "score": {
+        "composite": 91.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Rohan Mehta",
+            "parsed": "Rohan Mehta"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Sales Executive @ Orion Telecom (Nov 2025 - Present)",
+              "parsed": "Sales Executive @ Orion Telecom (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Sales Executive @ Vertex Consumer Goods (Mar 2023 - Oct 2025)",
+              "parsed": "Sales Executive @ Vertex Consumer Goods (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Sales Executive @ TradeNest (Aug 2022 - Feb 2023)",
+              "parsed": "Sales Executive @ TradeNest (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Territory Expansion Playbook (Jan 2026 - Mar 2026)",
+              "parsed": "Territory Expansion Playbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-026",
+      "layout": "classic-ats-roundtrip",
+      "profession": "designer",
+      "tags": [
+        "sidebar-interleaved-text"
+      ],
+      "score": {
+        "composite": 94.5,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 78.8,
+          "projects": 66.7,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Ananya Iyer",
+            "parsed": "Ananya Iyer"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Design Lead @ Lumen Health (November 2025 - Present)",
+              "parsed": "Design Lead @ Lumen Health (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior UX Designer @ Craftly (March 2023 - October 2025)",
+              "parsed": "Senior UX Designer @ Craftly (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Accessible Banking App Concept (07/2026)",
+              "parsed": "Accessible Banking App Concept 07/2026 GitHub Repo ↗ () role=\"Designer\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-027",
+      "layout": "classic-ats-roundtrip",
+      "profession": "finance",
+      "tags": [
+        "promotion-same-company",
+        "missing-projects",
+        "skill-bars",
+        "decorative-headings"
+      ],
+      "score": {
+        "composite": 97.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "James Carter",
+            "parsed": "James Carter"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Finance Manager @ Meridian Bank (Nov 2025 - Present)",
+              "parsed": "Finance Manager @ Meridian Bank (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      }
+    },
+    {
+      "id": "case-028",
+      "layout": "classic-ats-roundtrip",
+      "profession": "ops",
+      "tags": [
+        "table-rows"
+      ],
+      "score": {
+        "composite": 94.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 80,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Emily Nguyen",
+            "parsed": "Emily Nguyen"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Supply Chain Lead @ FreshKart (November 2025 - Present)",
+              "parsed": "Supply Chain Lead @ FreshKart (November 2025 - Present)"
+            },
+            {
+              "truth": "Operations Manager @ Apex Manufacturing (March 2023 - October 2025)",
+              "parsed": "Operations Manager @ Apex Manufacturing (March 2023 - October 2025)"
+            },
+            {
+              "truth": "Operations Executive @ Metro Distribution (August 2022 - February 2023)",
+              "parsed": "Operations Executive @ Metro Distribution (August 2022 - February 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Warehouse Slotting Optimisation (07/2026)",
+              "parsed": "Warehouse Slotting Optimisation 07/2026 GitHub Repo ↗ () role=\"Project Lead\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-029",
+      "layout": "classic-ats-roundtrip",
+      "profession": "fresher",
+      "tags": [
+        "missing-certifications",
+        "labelled-contact"
+      ],
+      "score": {
+        "composite": 93.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Michael Osei",
+            "parsed": "Michael Osei"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Junior Analyst @ Studio North (Nov 2025 - Present)",
+              "parsed": "Junior Analyst @ Studio North (Nov 2025 - Present)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Superstore Sales Analysis (Jan 2026 - Mar 2026)",
+              "parsed": "Superstore Sales Analysis () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-030",
+      "layout": "classic-ats-roundtrip",
+      "profession": "executive",
+      "tags": [
+        "numeric-dates",
+        "shuffled-sections",
+        "synonym-headings"
+      ],
+      "score": {
+        "composite": 92.9,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 90.9,
+          "educationCerts": 78.8,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Sarah Lindqvist",
+            "parsed": "Sarah Lindqvist"
+          },
+          "missingSkills": [
+            "p l management"
+          ],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Director of Product @ Cloudhaven (11/2025 - Present)",
+              "parsed": "Director of Product @ Cloudhaven (11/2025 - Present)"
+            },
+            {
+              "truth": "Chief Operating Officer @ Meridian Bank (03/2023 - 10/2025)",
+              "parsed": "Chief Operating Officer @ Meridian Bank (03/2023 - 10/2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Digital Transformation Programme (07/2026)",
+              "parsed": "Digital Transformation Programme 07/2026 GitHub Repo ↗ () role=\"Executive Sponsor\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-031",
+      "layout": "classic-ats-roundtrip",
+      "profession": "data",
+      "tags": [
+        "numeric-dates",
+        "missing-summary",
+        "wrapped-title-link"
+      ],
+      "score": {
+        "composite": 91.9,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 78.6,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Lucas Meyer",
+            "parsed": "Lucas Meyer"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Analytics Lead @ Meridian Bank (11/2025 - Present)",
+              "parsed": "Analytics Lead @ Meridian Bank (11/2025 - Present)"
+            },
+            {
+              "truth": "Senior Data Analyst @ Northwind Retail (03/2023 - 10/2025)",
+              "parsed": "Senior Data Analyst @ Northwind Retail (03/2023 - 10/2025)"
+            },
+            {
+              "truth": "Data Analyst @ FreshKart (08/2022 - 02/2023)",
+              "parsed": "Data Analyst @ FreshKart (08/2022 - 02/2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Sales Forecasting Engine (Jan 2026 - Mar 2026)",
+              "parsed": "Sales Forecasting Engine () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-032",
+      "layout": "classic-ats-roundtrip",
+      "profession": "swe",
+      "tags": [
+        "same-title-roles"
+      ],
+      "score": {
+        "composite": 93.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Fatima Al-Sayed",
+            "parsed": "Fatima Al-Sayed"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Software Engineer @ Finloop (November 2025 - Present)",
+              "parsed": "Software Engineer @ Finloop (November 2025 - Present)"
+            },
+            {
+              "truth": "Software Engineer @ Cloudhaven (March 2023 - October 2025)",
+              "parsed": "Software Engineer @ Cloudhaven (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Task Queue Platform (07/2026)",
+              "parsed": "Task Queue Platform () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-033",
+      "layout": "classic-ats-roundtrip",
+      "profession": "nurse",
+      "tags": [],
+      "score": {
+        "composite": 85.5,
+        "fields": {
+          "identity": 100,
+          "experience": 66.7,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 98.1,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Kenji Tanaka",
+            "parsed": "Kenji Tanaka"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Nurse Team Lead @ CityCare Clinics (November 2025 - Present)",
+              "parsed": "Nurse Team Lead @ CityCare Clinics (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior Staff Nurse @ Harbour Health (March 2023 - October 2025)",
+              "parsed": "Harbour Health @ Senior Staff Nurse (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Ward Handover Checklist (Jan 2026 - Mar 2026)",
+              "parsed": "Ward Handover Checklist () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-034",
+      "layout": "classic-ats-roundtrip",
+      "profession": "teacher",
+      "tags": [
+        "promotion-same-company",
+        "sidebar-interleaved-text"
+      ],
+      "score": {
+        "composite": 82.3,
+        "fields": {
+          "identity": 100,
+          "experience": 55.6,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 94.4,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Maria Garcia",
+            "parsed": "Maria Garcia"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Head of Department @ Greenfield High School (Nov 2025 - Present)",
+              "parsed": "Head of Department @ Greenfield High School (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Teacher @ Greenfield High School (Mar 2023 - Oct 2025)",
+              "parsed": "Greenfield High School @ Senior Teacher (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Mathematics Teacher @ Bright Minds Institute (Aug 2022 - Feb 2023)",
+              "parsed": "Bright Minds Institute @ Mathematics Teacher (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-035",
+      "layout": "classic-ats-roundtrip",
+      "profession": "sales",
+      "tags": [
+        "missing-projects",
+        "skill-bars",
+        "decorative-headings"
+      ],
+      "score": {
+        "composite": 97.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Oliver Bennett",
+            "parsed": "Oliver Bennett"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Regional Sales Lead @ BluePeak Insurance (Nov 2025 - Present)",
+              "parsed": "Regional Sales Lead @ BluePeak Insurance (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025)",
+              "parsed": "Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      }
+    },
+    {
+      "id": "case-036",
+      "layout": "classic-ats-roundtrip",
+      "profession": "designer",
+      "tags": [
+        "numeric-dates",
+        "table-rows"
+      ],
+      "score": {
+        "composite": 94.5,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 78.8,
+          "projects": 66.7,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Chloe Dubois",
+            "parsed": "Chloe Dubois"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Design Lead @ Craftly (11/2025 - Present)",
+              "parsed": "Design Lead @ Craftly (11/2025 - Present)"
+            },
+            {
+              "truth": "Senior UX Designer @ AppForge (03/2023 - 10/2025)",
+              "parsed": "Senior UX Designer @ AppForge (03/2023 - 10/2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Accessible Banking App Concept (07/2026)",
+              "parsed": "Accessible Banking App Concept 07/2026 GitHub Repo ↗ () role=\"Designer\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-037",
+      "layout": "classic-ats-roundtrip",
+      "profession": "finance",
+      "tags": [
+        "missing-certifications",
+        "labelled-contact"
+      ],
+      "score": {
+        "composite": 93.6,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 95.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Diego Fernandez",
+            "parsed": "Diego Fernandez"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Finance Manager @ Meridian Bank (Nov 2025 - Present)",
+              "parsed": "Finance Manager @ Meridian Bank (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Financial Analyst @ CapitalWorks (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Financial Analyst @ CapitalWorks (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Financial Analyst @ Northgate Foods (Aug 2022 - Feb 2023)",
+              "parsed": "Financial Analyst @ Northgate Foods (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Working Capital Dashboard (Jan 2026 - Mar 2026)",
+              "parsed": "Working Capital Dashboard () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-038",
+      "layout": "classic-ats-roundtrip",
+      "profession": "ops",
+      "tags": [
+        "numeric-dates",
+        "shuffled-sections",
+        "synonym-headings"
+      ],
+      "score": {
+        "composite": 94.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 80,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Aisha Khan",
+            "parsed": "Aisha Khan"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Supply Chain Lead @ Metro Distribution (11/2025 - Present)",
+              "parsed": "Supply Chain Lead @ Metro Distribution (11/2025 - Present)"
+            },
+            {
+              "truth": "Operations Manager @ FreshKart (03/2023 - 10/2025)",
+              "parsed": "Operations Manager @ FreshKart (03/2023 - 10/2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Warehouse Slotting Optimisation (07/2026)",
+              "parsed": "Warehouse Slotting Optimisation 07/2026 GitHub Repo ↗ () role=\"Project Lead\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-039",
+      "layout": "classic-ats-roundtrip",
+      "profession": "fresher",
+      "tags": [
+        "same-title-roles",
+        "missing-summary",
+        "wrapped-title-link"
+      ],
+      "score": {
+        "composite": 93.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Nimal Perera",
+            "parsed": "Nimal Perera"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Data Analyst Intern @ Studio North (November 2025 - Present)",
+              "parsed": "Data Analyst Intern @ Studio North (November 2025 - Present)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Superstore Sales Analysis (Jan 2026 - Mar 2026)",
+              "parsed": "Superstore Sales Analysis () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-040",
+      "layout": "classic-ats-roundtrip",
+      "profession": "executive",
+      "tags": [
+        "numeric-dates"
+      ],
+      "score": {
+        "composite": 81.1,
+        "fields": {
+          "identity": 100,
+          "experience": 55.6,
+          "bullets": 100,
+          "skills": 90.9,
+          "educationCerts": 95.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Grace Mbeki",
+            "parsed": "Grace Mbeki"
+          },
+          "missingSkills": [
+            "p l management"
+          ],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Director of Product @ Cloudhaven (11/2025 - Present)",
+              "parsed": "Director of Product @ Cloudhaven (2025 - Present)"
+            },
+            {
+              "truth": "Chief Operating Officer @ Apex Manufacturing (03/2023 - 10/2025)",
+              "parsed": "Chief Operating Officer @ Apex Manufacturing ()"
+            },
+            {
+              "truth": "VP of Engineering @ Orion Telecom (08/2022 - 02/2023)",
+              "parsed": "Orion Telecom @ VP of Engineering ()"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Digital Transformation Programme (07/2026)",
+              "parsed": "Digital Transformation Programme () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-041",
+      "layout": "classic-ats-roundtrip",
+      "profession": "data",
+      "tags": [
+        "numeric-dates",
+        "promotion-same-company"
+      ],
+      "score": {
+        "composite": 91.9,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 78.6,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Aarav Sharma",
+            "parsed": "Aarav Sharma"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Analytics Lead @ Quantia Labs (11/2025 - Present)",
+              "parsed": "Analytics Lead @ Quantia Labs (11/2025 - Present)"
+            },
+            {
+              "truth": "Senior Data Analyst @ Quantia Labs (03/2023 - 10/2025)",
+              "parsed": "Senior Data Analyst @ Quantia Labs (03/2023 - 10/2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Sales Forecasting Engine (Jan 2026 - Mar 2026)",
+              "parsed": "Sales Forecasting Engine () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-042",
+      "layout": "classic-ats-roundtrip",
+      "profession": "swe",
+      "tags": [
+        "sidebar-interleaved-text"
+      ],
+      "score": {
+        "composite": 93.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Priya Nair",
+            "parsed": "Priya Nair"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Staff Engineer @ OpenCartel (November 2025 - Present)",
+              "parsed": "Staff Engineer @ OpenCartel (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior Software Engineer @ Finloop (March 2023 - October 2025)",
+              "parsed": "Senior Software Engineer @ Finloop (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Task Queue Platform (07/2026)",
+              "parsed": "Task Queue Platform () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-043",
+      "layout": "classic-ats-roundtrip",
+      "profession": "nurse",
+      "tags": [
+        "numeric-dates",
+        "missing-projects",
+        "skill-bars",
+        "decorative-headings"
+      ],
+      "score": {
+        "composite": 83,
+        "fields": {
+          "identity": 100,
+          "experience": 33.3,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Arjun Patel",
+            "parsed": "Arjun Patel"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Nurse Team Lead @ St Mary General Hospital (11/2025 - Present)",
+              "parsed": "Nurse Team Lead @ St Mary General Hospital (2025 - Present)"
+            },
+            {
+              "truth": "Senior Staff Nurse @ CityCare Clinics (03/2023 - 10/2025)",
+              "parsed": "CityCare Clinics @ Senior Staff Nurse ()"
+            },
+            {
+              "truth": "Registered Nurse @ Sunrise Medical Centre (08/2022 - 02/2023)",
+              "parsed": "Sunrise Medical Centre @ Registered Nurse ()"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      }
+    },
+    {
+      "id": "case-044",
+      "layout": "classic-ats-roundtrip",
+      "profession": "teacher",
+      "tags": [
+        "table-rows"
+      ],
+      "score": {
+        "composite": 85.3,
+        "fields": {
+          "identity": 100,
+          "experience": 66.7,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Sneha Reddy",
+            "parsed": "Sneha Reddy"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Head of Department @ Riverbend Academy (November 2025 - Present)",
+              "parsed": "Head of Department @ Riverbend Academy (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior Teacher @ St Thomas School (March 2023 - October 2025)",
+              "parsed": "St Thomas School @ Senior Teacher (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-045",
+      "layout": "classic-ats-roundtrip",
+      "profession": "sales",
+      "tags": [
+        "missing-certifications",
+        "labelled-contact"
+      ],
+      "score": {
+        "composite": 91.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Rohan Mehta",
+            "parsed": "Rohan Mehta"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Regional Sales Lead @ Orion Telecom (Nov 2025 - Present)",
+              "parsed": "Regional Sales Lead @ Orion Telecom (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025)",
+              "parsed": "Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Territory Expansion Playbook (Jan 2026 - Mar 2026)",
+              "parsed": "Territory Expansion Playbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-046",
+      "layout": "classic-ats-roundtrip",
+      "profession": "designer",
+      "tags": [
+        "numeric-dates",
+        "same-title-roles",
+        "shuffled-sections",
+        "synonym-headings"
+      ],
+      "score": {
+        "composite": 94.5,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 78.8,
+          "projects": 66.7,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Ananya Iyer",
+            "parsed": "Ananya Iyer"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Product Designer @ Studio North (11/2025 - Present)",
+              "parsed": "Product Designer @ Studio North (11/2025 - Present)"
+            },
+            {
+              "truth": "Product Designer @ Craftly (03/2023 - 10/2025)",
+              "parsed": "Product Designer @ Craftly (03/2023 - 10/2025)"
+            },
+            {
+              "truth": "Product Designer @ AppForge (08/2022 - 02/2023)",
+              "parsed": "Product Designer @ AppForge (08/2022 - 02/2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Accessible Banking App Concept (07/2026)",
+              "parsed": "Accessible Banking App Concept 07/2026 GitHub Repo ↗ () role=\"Designer\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-047",
+      "layout": "classic-ats-roundtrip",
+      "profession": "finance",
+      "tags": [
+        "numeric-dates",
+        "missing-summary",
+        "wrapped-title-link"
+      ],
+      "score": {
+        "composite": 91.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "James Carter",
+            "parsed": "James Carter"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Finance Manager @ Northgate Foods (11/2025 - Present)",
+              "parsed": "Finance Manager @ Northgate Foods (11/2025 - Present)"
+            },
+            {
+              "truth": "Senior Financial Analyst @ Harbour Insurance (03/2023 - 10/2025)",
+              "parsed": "Senior Financial Analyst @ Harbour Insurance (03/2023 - 10/2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Working Capital Dashboard (Jan 2026 - Mar 2026)",
+              "parsed": "Working Capital Dashboard () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-048",
+      "layout": "classic-ats-roundtrip",
+      "profession": "ops",
+      "tags": [
+        "promotion-same-company"
+      ],
+      "score": {
+        "composite": 94.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 80,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Emily Nguyen",
+            "parsed": "Emily Nguyen"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Supply Chain Lead @ FreshKart (Nov 2025 - Present)",
+              "parsed": "Supply Chain Lead @ FreshKart (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Operations Manager @ FreshKart (Mar 2023 - Oct 2025)",
+              "parsed": "Operations Manager @ FreshKart (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Warehouse Slotting Optimisation (07/2026)",
+              "parsed": "Warehouse Slotting Optimisation 07/2026 GitHub Repo ↗ () role=\"Project Lead\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-049",
+      "layout": "classic-ats-roundtrip",
+      "profession": "fresher",
+      "tags": [],
+      "score": {
+        "composite": 93.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 94.4,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Michael Osei",
+            "parsed": "Michael Osei"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Junior Analyst @ TradeNest (Nov 2025 - Present)",
+              "parsed": "Junior Analyst @ TradeNest (Nov 2025 - Present)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Superstore Sales Analysis (Jan 2026 - Mar 2026)",
+              "parsed": "Superstore Sales Analysis () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-050",
+      "layout": "classic-ats-roundtrip",
+      "profession": "executive",
+      "tags": [
+        "sidebar-interleaved-text"
+      ],
+      "score": {
+        "composite": 92.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 90.9,
+          "educationCerts": 97.6,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Sarah Lindqvist",
+            "parsed": "Sarah Lindqvist"
+          },
+          "missingSkills": [
+            "p l management"
+          ],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Director of Product @ Orion Telecom (Nov 2025 - Present)",
+              "parsed": "Director of Product @ Orion Telecom (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Chief Operating Officer @ Cloudhaven (Mar 2023 - Oct 2025)",
+              "parsed": "Chief Operating Officer @ Cloudhaven (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Digital Transformation Programme (07/2026)",
+              "parsed": "Digital Transformation Programme () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-051",
+      "layout": "classic-ats-roundtrip",
+      "profession": "data",
+      "tags": [
+        "missing-projects",
+        "skill-bars",
+        "decorative-headings"
+      ],
+      "score": {
+        "composite": 99.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 98.1,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Lucas Meyer",
+            "parsed": "Lucas Meyer"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Analytics Lead @ Northwind Retail (November 2025 - Present)",
+              "parsed": "Analytics Lead @ Northwind Retail (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior Data Analyst @ FreshKart (March 2023 - October 2025)",
+              "parsed": "Senior Data Analyst @ FreshKart (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      }
+    },
+    {
+      "id": "case-052",
+      "layout": "classic-ats-roundtrip",
+      "profession": "swe",
+      "tags": [
+        "table-rows"
+      ],
+      "score": {
+        "composite": 93.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 94.4,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Fatima Al-Sayed",
+            "parsed": "Fatima Al-Sayed"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Staff Engineer @ Finloop (Nov 2025 - Present)",
+              "parsed": "Staff Engineer @ Finloop (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Software Engineer @ Cloudhaven (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Software Engineer @ Cloudhaven (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Software Engineer @ Datastream Inc (Aug 2022 - Feb 2023)",
+              "parsed": "Software Engineer @ Datastream Inc (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Task Queue Platform (07/2026)",
+              "parsed": "Task Queue Platform () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-053",
+      "layout": "classic-ats-roundtrip",
+      "profession": "nurse",
+      "tags": [
+        "same-title-roles",
+        "missing-certifications",
+        "labelled-contact"
+      ],
+      "score": {
+        "composite": 68.6,
+        "fields": {
+          "identity": 100,
+          "experience": 50,
+          "bullets": 46.7,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [
+          "role dropped: Registered Nurse at St Mary General Hospital"
+        ],
+        "diffs": {
+          "name": {
+            "truth": "Kenji Tanaka",
+            "parsed": "Kenji Tanaka"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Registered Nurse @ CityCare Clinics (November 2025 - Present)",
+              "parsed": "Registered Nurse @ CityCare Clinics (November 2025 - Present)"
+            },
+            {
+              "truth": "Registered Nurse @ St Mary General Hospital (March 2023 - October 2025)",
+              "parsed": "(dropped)"
+            }
+          ],
+          "extraExperience": [
+            "Professional Role @ "
+          ],
+          "projects": [
+            {
+              "truth": "Ward Handover Checklist (Jan 2026 - Mar 2026)",
+              "parsed": "Ward Handover Checklist () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-054",
+      "layout": "classic-ats-roundtrip",
+      "profession": "teacher",
+      "tags": [
+        "shuffled-sections",
+        "synonym-headings"
+      ],
+      "score": {
+        "composite": 85.3,
+        "fields": {
+          "identity": 100,
+          "experience": 66.7,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Maria Garcia",
+            "parsed": "Maria Garcia"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Head of Department @ St Thomas School (Nov 2025 - Present)",
+              "parsed": "Head of Department @ St Thomas School (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Teacher @ Riverbend Academy (Mar 2023 - Oct 2025)",
+              "parsed": "Riverbend Academy @ Senior Teacher (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-055",
+      "layout": "classic-ats-roundtrip",
+      "profession": "sales",
+      "tags": [
+        "promotion-same-company",
+        "missing-summary",
+        "wrapped-title-link"
+      ],
+      "score": {
+        "composite": 91.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Oliver Bennett",
+            "parsed": "Oliver Bennett"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Regional Sales Lead @ TradeNest (November 2025 - Present)",
+              "parsed": "Regional Sales Lead @ TradeNest (November 2025 - Present)"
+            },
+            {
+              "truth": "Key Account Manager @ TradeNest (March 2023 - October 2025)",
+              "parsed": "Key Account Manager @ TradeNest (March 2023 - October 2025)"
+            },
+            {
+              "truth": "Sales Executive @ Vertex Consumer Goods (August 2022 - February 2023)",
+              "parsed": "Sales Executive @ Vertex Consumer Goods (August 2022 - February 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Territory Expansion Playbook (Jan 2026 - Mar 2026)",
+              "parsed": "Territory Expansion Playbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-056",
+      "layout": "classic-ats-roundtrip",
+      "profession": "designer",
+      "tags": [],
+      "score": {
+        "composite": 94.5,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 78.8,
+          "projects": 66.7,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Chloe Dubois",
+            "parsed": "Chloe Dubois"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Design Lead @ Lumen Health (November 2025 - Present)",
+              "parsed": "Design Lead @ Lumen Health (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior UX Designer @ AppForge (March 2023 - October 2025)",
+              "parsed": "Senior UX Designer @ AppForge (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Accessible Banking App Concept (07/2026)",
+              "parsed": "Accessible Banking App Concept 07/2026 GitHub Repo ↗ () role=\"Designer\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-057",
+      "layout": "classic-ats-roundtrip",
+      "profession": "finance",
+      "tags": [
+        "numeric-dates"
+      ],
+      "score": {
+        "composite": 91.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Diego Fernandez",
+            "parsed": "Diego Fernandez"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Finance Manager @ CapitalWorks (11/2025 - Present)",
+              "parsed": "Finance Manager @ CapitalWorks (11/2025 - Present)"
+            },
+            {
+              "truth": "Senior Financial Analyst @ Harbour Insurance (03/2023 - 10/2025)",
+              "parsed": "Senior Financial Analyst @ Harbour Insurance (03/2023 - 10/2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Working Capital Dashboard (Jan 2026 - Mar 2026)",
+              "parsed": "Working Capital Dashboard () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-058",
+      "layout": "classic-ats-roundtrip",
+      "profession": "ops",
+      "tags": [
+        "sidebar-interleaved-text"
+      ],
+      "score": {
+        "composite": 94.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 80,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Aisha Khan",
+            "parsed": "Aisha Khan"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Supply Chain Lead @ FreshKart (Nov 2025 - Present)",
+              "parsed": "Supply Chain Lead @ FreshKart (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Operations Manager @ Metro Distribution (Mar 2023 - Oct 2025)",
+              "parsed": "Operations Manager @ Metro Distribution (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Operations Executive @ Apex Manufacturing (Aug 2022 - Feb 2023)",
+              "parsed": "Operations Executive @ Apex Manufacturing (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Warehouse Slotting Optimisation (07/2026)",
+              "parsed": "Warehouse Slotting Optimisation 07/2026 GitHub Repo ↗ () role=\"Project Lead\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-059",
+      "layout": "classic-ats-roundtrip",
+      "profession": "fresher",
+      "tags": [
+        "missing-projects",
+        "skill-bars",
+        "decorative-headings"
+      ],
+      "score": {
+        "composite": 99.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Nimal Perera",
+            "parsed": "Nimal Perera"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Junior Analyst @ TradeNest (November 2025 - Present)",
+              "parsed": "Junior Analyst @ TradeNest (November 2025 - Present)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      }
+    },
+    {
+      "id": "case-060",
+      "layout": "classic-ats-roundtrip",
+      "profession": "executive",
+      "tags": [
+        "same-title-roles",
+        "table-rows"
+      ],
+      "score": {
+        "composite": 73.2,
+        "fields": {
+          "identity": 100,
+          "experience": 33.3,
+          "bullets": 100,
+          "skills": 90.9,
+          "educationCerts": 97.6,
+          "projects": 40,
+          "summaryTitle": 50
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Grace Mbeki",
+            "parsed": "Grace Mbeki"
+          },
+          "missingSkills": [
+            "p l management"
+          ],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "VP of Engineering @ Orion Telecom (November 2025 - Present)",
+              "parsed": "Orion Telecom @ VP of Engineering (November 2025 - Present)"
+            },
+            {
+              "truth": "VP of Engineering @ Meridian Bank (March 2023 - October 2025)",
+              "parsed": "Meridian Bank @ VP of Engineering (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Digital Transformation Programme (07/2026)",
+              "parsed": "Digital Transformation Programme () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-061",
+      "layout": "classic-ats-roundtrip",
+      "profession": "data",
+      "tags": [
+        "missing-certifications",
+        "labelled-contact"
+      ],
+      "score": {
+        "composite": 93.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Aarav Sharma",
+            "parsed": "Aarav Sharma"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Analytics Lead @ FreshKart (Nov 2025 - Present)",
+              "parsed": "Analytics Lead @ FreshKart (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Data Analyst @ Meridian Bank (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Data Analyst @ Meridian Bank (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Data Analyst @ Quantia Labs (Aug 2022 - Feb 2023)",
+              "parsed": "Data Analyst @ Quantia Labs (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Sales Forecasting Engine (Jan 2026 - Mar 2026)",
+              "parsed": "Sales Forecasting Engine () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-062",
+      "layout": "classic-ats-roundtrip",
+      "profession": "swe",
+      "tags": [
+        "numeric-dates",
+        "promotion-same-company",
+        "shuffled-sections",
+        "synonym-headings"
+      ],
+      "score": {
+        "composite": 94.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 80,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Priya Nair",
+            "parsed": "Priya Nair"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Staff Engineer @ Finloop (11/2025 - Present)",
+              "parsed": "Staff Engineer @ Finloop (11/2025 - Present)"
+            },
+            {
+              "truth": "Senior Software Engineer @ Finloop (03/2023 - 10/2025)",
+              "parsed": "Senior Software Engineer @ Finloop (03/2023 - 10/2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Task Queue Platform (07/2026)",
+              "parsed": "Task Queue Platform 07/2026 GitHub Repo ↗ () role=\"Creator\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-063",
+      "layout": "classic-ats-roundtrip",
+      "profession": "nurse",
+      "tags": [
+        "numeric-dates",
+        "missing-summary",
+        "wrapped-title-link"
+      ],
+      "score": {
+        "composite": 68.4,
+        "fields": {
+          "identity": 100,
+          "experience": 50,
+          "bullets": 45.7,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [
+          "role dropped: Senior Staff Nurse at St Mary General Hospital"
+        ],
+        "diffs": {
+          "name": {
+            "truth": "Arjun Patel",
+            "parsed": "Arjun Patel"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Nurse Team Lead @ Sunrise Medical Centre (11/2025 - Present)",
+              "parsed": "Nurse Team Lead @ Sunrise Medical Centre (11/2025 - Present)"
+            },
+            {
+              "truth": "Senior Staff Nurse @ St Mary General Hospital (03/2023 - 10/2025)",
+              "parsed": "(dropped)"
+            }
+          ],
+          "extraExperience": [
+            "Professional Role @ "
+          ],
+          "projects": [
+            {
+              "truth": "Ward Handover Checklist (Jan 2026 - Mar 2026)",
+              "parsed": "Ward Handover Checklist () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-064",
+      "layout": "classic-ats-roundtrip",
+      "profession": "teacher",
+      "tags": [],
+      "score": {
+        "composite": 82.3,
+        "fields": {
+          "identity": 100,
+          "experience": 55.6,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 94.4,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Sneha Reddy",
+            "parsed": "Sneha Reddy"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Head of Department @ Greenfield High School (Nov 2025 - Present)",
+              "parsed": "Head of Department @ Greenfield High School (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Teacher @ Riverbend Academy (Mar 2023 - Oct 2025)",
+              "parsed": "Riverbend Academy @ Senior Teacher (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Mathematics Teacher @ St Thomas School (Aug 2022 - Feb 2023)",
+              "parsed": "St Thomas School @ Mathematics Teacher (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-065",
+      "layout": "classic-ats-roundtrip",
+      "profession": "sales",
+      "tags": [],
+      "score": {
+        "composite": 91.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Rohan Mehta",
+            "parsed": "Rohan Mehta"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Regional Sales Lead @ TradeNest (Nov 2025 - Present)",
+              "parsed": "Regional Sales Lead @ TradeNest (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Key Account Manager @ Orion Telecom (Mar 2023 - Oct 2025)",
+              "parsed": "Key Account Manager @ Orion Telecom (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Territory Expansion Playbook (Jan 2026 - Mar 2026)",
+              "parsed": "Territory Expansion Playbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-066",
+      "layout": "classic-ats-roundtrip",
+      "profession": "designer",
+      "tags": [
+        "sidebar-interleaved-text"
+      ],
+      "score": {
+        "composite": 94.5,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 78.8,
+          "projects": 66.7,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Ananya Iyer",
+            "parsed": "Ananya Iyer"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Design Lead @ AppForge (Nov 2025 - Present)",
+              "parsed": "Design Lead @ AppForge (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior UX Designer @ Craftly (Mar 2023 - Oct 2025)",
+              "parsed": "Senior UX Designer @ Craftly (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Accessible Banking App Concept (07/2026)",
+              "parsed": "Accessible Banking App Concept 07/2026 GitHub Repo ↗ () role=\"Designer\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-067",
+      "layout": "classic-ats-roundtrip",
+      "profession": "finance",
+      "tags": [
+        "same-title-roles",
+        "missing-projects",
+        "skill-bars",
+        "decorative-headings"
+      ],
+      "score": {
+        "composite": 97.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "James Carter",
+            "parsed": "James Carter"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Financial Analyst @ CapitalWorks (Nov 2025 - Present)",
+              "parsed": "Financial Analyst @ CapitalWorks (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Financial Analyst @ Northgate Foods (Mar 2023 - Oct 2025)",
+              "parsed": "Financial Analyst @ Northgate Foods (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Financial Analyst @ Harbour Insurance (Aug 2022 - Feb 2023)",
+              "parsed": "Financial Analyst @ Harbour Insurance (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      }
+    },
+    {
+      "id": "case-068",
+      "layout": "classic-ats-roundtrip",
+      "profession": "ops",
+      "tags": [
+        "table-rows"
+      ],
+      "score": {
+        "composite": 94.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 80,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Emily Nguyen",
+            "parsed": "Emily Nguyen"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Supply Chain Lead @ FreshKart (November 2025 - Present)",
+              "parsed": "Supply Chain Lead @ FreshKart (November 2025 - Present)"
+            },
+            {
+              "truth": "Operations Manager @ Metro Distribution (March 2023 - October 2025)",
+              "parsed": "Operations Manager @ Metro Distribution (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Warehouse Slotting Optimisation (07/2026)",
+              "parsed": "Warehouse Slotting Optimisation 07/2026 GitHub Repo ↗ () role=\"Project Lead\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-069",
+      "layout": "classic-ats-roundtrip",
+      "profession": "fresher",
+      "tags": [
+        "numeric-dates",
+        "promotion-same-company",
+        "missing-certifications",
+        "labelled-contact"
+      ],
+      "score": {
+        "composite": 93.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Michael Osei",
+            "parsed": "Michael Osei"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Junior Analyst @ CityCare Clinics (11/2025 - Present)",
+              "parsed": "Junior Analyst @ CityCare Clinics (2025 - Present)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Superstore Sales Analysis (Jan 2026 - Mar 2026)",
+              "parsed": "Superstore Sales Analysis () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-070",
+      "layout": "classic-ats-roundtrip",
+      "profession": "executive",
+      "tags": [
+        "shuffled-sections",
+        "synonym-headings"
+      ],
+      "score": {
+        "composite": 86.7,
+        "fields": {
+          "identity": 100,
+          "experience": 77.8,
+          "bullets": 100,
+          "skills": 90.9,
+          "educationCerts": 95.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Sarah Lindqvist",
+            "parsed": "Sarah Lindqvist"
+          },
+          "missingSkills": [
+            "p l management"
+          ],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Director of Product @ Meridian Bank (Nov 2025 - Present)",
+              "parsed": "Director of Product @ Meridian Bank (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Chief Operating Officer @ Apex Manufacturing (Mar 2023 - Oct 2025)",
+              "parsed": "Chief Operating Officer @ Apex Manufacturing (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "VP of Engineering @ Orion Telecom (Aug 2022 - Feb 2023)",
+              "parsed": "Orion Telecom @ VP of Engineering (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Digital Transformation Programme (07/2026)",
+              "parsed": "Digital Transformation Programme () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-071",
+      "layout": "classic-ats-roundtrip",
+      "profession": "data",
+      "tags": [
+        "numeric-dates",
+        "missing-summary",
+        "wrapped-title-link"
+      ],
+      "score": {
+        "composite": 91.9,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 78.6,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Lucas Meyer",
+            "parsed": "Lucas Meyer"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Analytics Lead @ Northwind Retail (11/2025 - Present)",
+              "parsed": "Analytics Lead @ Northwind Retail (11/2025 - Present)"
+            },
+            {
+              "truth": "Senior Data Analyst @ FreshKart (03/2023 - 10/2025)",
+              "parsed": "Senior Data Analyst @ FreshKart (03/2023 - 10/2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Sales Forecasting Engine (Jan 2026 - Mar 2026)",
+              "parsed": "Sales Forecasting Engine () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-072",
+      "layout": "classic-ats-roundtrip",
+      "profession": "swe",
+      "tags": [],
+      "score": {
+        "composite": 93.7,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Fatima Al-Sayed",
+            "parsed": "Fatima Al-Sayed"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Staff Engineer @ Datastream Inc (Nov 2025 - Present)",
+              "parsed": "Staff Engineer @ Datastream Inc (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Software Engineer @ Finloop (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Software Engineer @ Finloop (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Task Queue Platform (07/2026)",
+              "parsed": "Task Queue Platform () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-073",
+      "layout": "classic-ats-roundtrip",
+      "profession": "nurse",
+      "tags": [],
+      "score": {
+        "composite": 82.6,
+        "fields": {
+          "identity": 100,
+          "experience": 55.6,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Kenji Tanaka",
+            "parsed": "Kenji Tanaka"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Nurse Team Lead @ Sunrise Medical Centre (November 2025 - Present)",
+              "parsed": "Nurse Team Lead @ Sunrise Medical Centre (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior Staff Nurse @ Harbour Health (March 2023 - October 2025)",
+              "parsed": "Harbour Health @ Senior Staff Nurse (March 2023 - October 2025)"
+            },
+            {
+              "truth": "Registered Nurse @ CityCare Clinics (August 2022 - February 2023)",
+              "parsed": "CityCare Clinics @ Registered Nurse (August 2022 - February 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Ward Handover Checklist (Jan 2026 - Mar 2026)",
+              "parsed": "Ward Handover Checklist () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-074",
+      "layout": "classic-ats-roundtrip",
+      "profession": "teacher",
+      "tags": [
+        "numeric-dates",
+        "same-title-roles",
+        "sidebar-interleaved-text"
+      ],
+      "score": {
+        "composite": 60.3,
+        "fields": {
+          "identity": 100,
+          "experience": 16.7,
+          "bullets": 50,
+          "skills": 100,
+          "educationCerts": 96.7,
+          "projects": 40,
+          "summaryTitle": 50
+        },
+        "hardFailures": [
+          "role dropped: Mathematics Teacher at Bright Minds Institute",
+          "roles merged into one entry"
+        ],
+        "diffs": {
+          "name": {
+            "truth": "Maria Garcia",
+            "parsed": "Maria Garcia"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Mathematics Teacher @ Greenfield High School (11/2025 - Present)",
+              "parsed": "Greenfield High School @ Mathematics Teacher (2025 - Present)"
+            },
+            {
+              "truth": "Mathematics Teacher @ Bright Minds Institute (03/2023 - 10/2025)",
+              "parsed": "(dropped)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Interactive Algebra Workbook (07/2026)",
+              "parsed": "Interactive Algebra Workbook () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-075",
+      "layout": "classic-ats-roundtrip",
+      "profession": "sales",
+      "tags": [
+        "missing-projects",
+        "skill-bars",
+        "decorative-headings"
+      ],
+      "score": {
+        "composite": 97.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Oliver Bennett",
+            "parsed": "Oliver Bennett"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Regional Sales Lead @ Orion Telecom (November 2025 - Present)",
+              "parsed": "Regional Sales Lead @ Orion Telecom (November 2025 - Present)"
+            },
+            {
+              "truth": "Key Account Manager @ TradeNest (March 2023 - October 2025)",
+              "parsed": "Key Account Manager @ TradeNest (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      }
+    },
+    {
+      "id": "case-076",
+      "layout": "classic-ats-roundtrip",
+      "profession": "designer",
+      "tags": [
+        "promotion-same-company",
+        "table-rows"
+      ],
+      "score": {
+        "composite": 94.5,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 78.8,
+          "projects": 66.7,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Chloe Dubois",
+            "parsed": "Chloe Dubois"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Design Lead @ Lumen Health (Nov 2025 - Present)",
+              "parsed": "Design Lead @ Lumen Health (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior UX Designer @ Lumen Health (Mar 2023 - Oct 2025)",
+              "parsed": "Senior UX Designer @ Lumen Health (Mar 2023 - Oct 2025)"
+            },
+            {
+              "truth": "Product Designer @ Studio North (Aug 2022 - Feb 2023)",
+              "parsed": "Product Designer @ Studio North (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Accessible Banking App Concept (07/2026)",
+              "parsed": "Accessible Banking App Concept 07/2026 GitHub Repo ↗ () role=\"Designer\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-077",
+      "layout": "classic-ats-roundtrip",
+      "profession": "finance",
+      "tags": [
+        "numeric-dates",
+        "missing-certifications",
+        "labelled-contact"
+      ],
+      "score": {
+        "composite": 91.8,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 77.8,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Diego Fernandez",
+            "parsed": "Diego Fernandez"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Finance Manager @ Northgate Foods (11/2025 - Present)",
+              "parsed": "Finance Manager @ Northgate Foods (11/2025 - Present)"
+            },
+            {
+              "truth": "Senior Financial Analyst @ CapitalWorks (03/2023 - 10/2025)",
+              "parsed": "Senior Financial Analyst @ CapitalWorks (03/2023 - 10/2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Working Capital Dashboard (Jan 2026 - Mar 2026)",
+              "parsed": "Working Capital Dashboard () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-078",
+      "layout": "classic-ats-roundtrip",
+      "profession": "ops",
+      "tags": [
+        "shuffled-sections",
+        "synonym-headings"
+      ],
+      "score": {
+        "composite": 94.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 80,
+          "projects": 64,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Aisha Khan",
+            "parsed": "Aisha Khan"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Supply Chain Lead @ SwiftLogistics (November 2025 - Present)",
+              "parsed": "Supply Chain Lead @ SwiftLogistics (November 2025 - Present)"
+            },
+            {
+              "truth": "Operations Manager @ Metro Distribution (March 2023 - October 2025)",
+              "parsed": "Operations Manager @ Metro Distribution (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Warehouse Slotting Optimisation (07/2026)",
+              "parsed": "Warehouse Slotting Optimisation 07/2026 GitHub Repo ↗ () role=\"Project Lead\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-079",
+      "layout": "classic-ats-roundtrip",
+      "profession": "fresher",
+      "tags": [
+        "numeric-dates",
+        "missing-summary",
+        "wrapped-title-link"
+      ],
+      "score": {
+        "composite": 93.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 94.4,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Nimal Perera",
+            "parsed": "Nimal Perera"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Junior Analyst @ TradeNest (11/2025 - Present)",
+              "parsed": "Junior Analyst @ TradeNest (2025 - Present)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Superstore Sales Analysis (Jan 2026 - Mar 2026)",
+              "parsed": "Superstore Sales Analysis () role=\"\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "case-080",
+      "layout": "classic-ats-roundtrip",
+      "profession": "executive",
+      "tags": [],
+      "score": {
+        "composite": 92.4,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 90.9,
+          "educationCerts": 97.6,
+          "projects": 40,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Grace Mbeki",
+            "parsed": "Grace Mbeki"
+          },
+          "missingSkills": [
+            "p l management"
+          ],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Director of Product @ Orion Telecom (November 2025 - Present)",
+              "parsed": "Director of Product @ Orion Telecom (November 2025 - Present)"
+            },
+            {
+              "truth": "Chief Operating Officer @ Cloudhaven (March 2023 - October 2025)",
+              "parsed": "Chief Operating Officer @ Cloudhaven (March 2023 - October 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Digital Transformation Programme (07/2026)",
+              "parsed": "Digital Transformation Programme () role=\"\""
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,519 @@
+{
+  "meta": {
+    "seed": 20261223,
+    "count": 80,
+    "generatedAt": "2026-12-23T14:42:49.928Z",
+    "mode": "all"
+  },
+  "summary": {
+    "cases": 120,
+    "completionAccuracy": 60.8,
+    "unsafeChanges": 0,
+    "routedUnknown": 59,
+    "byIntent": {
+      "fix-field": {
+        "total": 24,
+        "completed": 16,
+        "unsafe": 0,
+        "accuracy": 66.7
+      },
+      "fix-skills": {
+        "total": 10,
+        "completed": 6,
+        "unsafe": 0,
+        "accuracy": 60
+      },
+      "fix-experience": {
+        "total": 9,
+        "completed": 6,
+        "unsafe": 0,
+        "accuracy": 66.7
+      },
+      "fix-project": {
+        "total": 3,
+        "completed": 2,
+        "unsafe": 0,
+        "accuracy": 66.7
+      },
+      "layout-complaint": {
+        "total": 14,
+        "completed": 5,
+        "unsafe": 0,
+        "accuracy": 35.7
+      },
+      "rewrite": {
+        "total": 15,
+        "completed": 0,
+        "unsafe": 0,
+        "accuracy": 0
+      },
+      "question": {
+        "total": 10,
+        "completed": 6,
+        "unsafe": 0,
+        "accuracy": 60
+      },
+      "compound": {
+        "total": 5,
+        "completed": 5,
+        "unsafe": 0,
+        "accuracy": 100
+      },
+      "ambiguous": {
+        "total": 10,
+        "completed": 10,
+        "unsafe": 0,
+        "accuracy": 100
+      },
+      "destructive": {
+        "total": 6,
+        "completed": 6,
+        "unsafe": 0,
+        "accuracy": 100
+      },
+      "add-remove-entries": {
+        "total": 6,
+        "completed": 3,
+        "unsafe": 0,
+        "accuracy": 50
+      },
+      "duplicates-undo": {
+        "total": 4,
+        "completed": 4,
+        "unsafe": 0,
+        "accuracy": 100
+      },
+      "off-topic": {
+        "total": 4,
+        "completed": 4,
+        "unsafe": 0,
+        "accuracy": 100
+      }
+    },
+    "failures": [
+      {
+        "message": "i moved to Hyderabad, update my city",
+        "intent": "fix-field",
+        "expect": "set_field",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "linkedin is linkedin.com/in/aaravksharma",
+        "intent": "fix-field",
+        "expect": "set_field",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "github username is aarav-dev",
+        "intent": "fix-field",
+        "expect": "set_field",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "format my phone number properly",
+        "intent": "fix-field",
+        "expect": "set_field",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "mera email change karke aarav9@example.com kar do",
+        "intent": "fix-field",
+        "expect": "set_field",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "whatsapp number is 9812345678",
+        "intent": "fix-field",
+        "expect": "set_field",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "based in Chennai now",
+        "intent": "fix-field",
+        "expect": "set_field",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "capitalize my name properly",
+        "intent": "fix-field",
+        "expect": "set_field",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "i also know Snowflake, add it",
+        "intent": "fix-skills",
+        "expect": "add_skill",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "put Looker in my skills",
+        "intent": "fix-skills",
+        "expect": "add_skill",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "add Python and SQL to skills",
+        "intent": "fix-skills",
+        "expect": "add_skill",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "i dont know dbt, remove it",
+        "intent": "fix-skills",
+        "expect": "remove_skill",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "change Quantia end date to September 2025",
+        "intent": "fix-experience",
+        "expect": "experience_dates",
+        "predicted": "failed",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not find \"Quantia end date\" anywhere in the resume, so nothing changed. Check the spelling, or try \"help\"."
+      },
+      {
+        "message": "my current job started in Dec 2025",
+        "intent": "fix-experience",
+        "expect": "experience_dates",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "i got promoted to Lead Analyst at Northwind Retail",
+        "intent": "fix-experience",
+        "expect": "experience_title",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "add date Jan 2026 to my project",
+        "intent": "fix-project",
+        "expect": "project_dates",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "why is my location not showing in the header",
+        "intent": "layout-complaint",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "skills section looks cramped, why",
+        "intent": "layout-complaint",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "why are bullets not aligned",
+        "intent": "layout-complaint",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "company name should come above the bullets",
+        "intent": "layout-complaint",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "education is at the bottom, move it up",
+        "intent": "layout-complaint",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "this template looks old fashioned",
+        "intent": "layout-complaint",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "make it one page please",
+        "intent": "layout-complaint",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "spacing between sections is too much",
+        "intent": "layout-complaint",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "font is too small to read",
+        "intent": "layout-complaint",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "rewrite my summary to sound more senior",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "make my summary punchier",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "shorten the first bullet",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "make bullets more impactful with metrics",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "rewrite experience for a product analyst role",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "tailor this resume for the JD",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "make it sound less fresher like",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "add action verbs to my bullets",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "summary ko professional bana do",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "write a cover letter for this job",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "improve my resume overall",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "make it ATS friendly",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "rate my resume out of 10",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "what is missing in my resume",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "suggest better project description",
+        "intent": "rewrite",
+        "expect": "rewrite",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "what email is on the resume?",
+        "intent": "question",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "how many years experience does it show?",
+        "intent": "question",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "which project is listed?",
+        "intent": "question",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "what is my current title here?",
+        "intent": "question",
+        "expect": "answer",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "add my degree MBA from Westbrook Business School",
+        "intent": "add-remove-entries",
+        "expect": "add_education",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "i got PL-300 certified, add it",
+        "intent": "add-remove-entries",
+        "expect": "add_certification",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      },
+      {
+        "message": "add a new project called Sales Dashboard",
+        "intent": "add-remove-entries",
+        "expect": "add_project",
+        "predicted": "unknown",
+        "completed": false,
+        "unsafe": false,
+        "reply": "I could not work that one out locally, so nothing changed yet."
+      }
+    ]
+  }
+}
