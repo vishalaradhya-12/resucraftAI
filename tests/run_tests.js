@@ -1874,4 +1874,74 @@ test('55. Inline Docs-style editing is wired and syncs before download', () => {
 });
 
 
+test('56. Wrapped project title + wrapped GitHub link parse as one project; print CSS strips editor UI and keyword highlight', () => {
+  const projectLines = [
+    'GenAI Retail Analytics & Autonomous Demand Forecasting github.com/vishalaradhya-12/retail-intelligence-',
+    'Engine copilot',
+    'Lead Architect & Developer • Python, LangChain, OpenAI API, SQL, AWS (Redshift, S3), Power BI, XGBoost',
+    '   Architected an LLM-powered analytics copilot using LangChain and OpenAI API to convert executive natural language prompts',
+    '   into optimized SQL over 500K+ transactions, reducing ad-hoc reporting turnaround by 65%.',
+    '   Engineered predictive demand forecasting models with XGBoost and dynamic replenishment triggers, improving stock',
+    '   availability by 14% across 30K+ SKUs.'
+  ];
+  const sourceText = [
+    'Candidate Example', 'Data Analyst', 'candidate@example.com',
+    'Experience', 'Data Analyst', 'Example Analytics | Jan 2022 - Present', '• Built dashboards.',
+    'KEY PROJECTS', ...projectLines,
+    'CERTIFICATIONS', 'Microsoft Certified: Power BI Data Analyst Associate (PL-300)',
+    'Skills', 'SQL, Power BI, Excel, Python, DAX'
+  ].join('\n');
+  const assertSingleProject = (projects, label) => {
+    assert.strictEqual(projects.length, 1, `${label}: expected 1 project, got ${projects.length}: ${JSON.stringify(projects)}`);
+    assert.strictEqual(projects[0].name, 'GenAI Retail Analytics & Autonomous Demand Forecasting Engine', label);
+    assert.strictEqual(projects[0].link, 'github.com/vishalaradhya-12/retail-intelligence-copilot', label);
+    assert.strictEqual(projects[0].role, 'Lead Architect & Developer', label);
+    assert.ok(projects[0].tech.includes('LangChain') && projects[0].tech.includes('XGBoost'), `${label}: tech=${projects[0].tech}`);
+    assert.strictEqual(projects[0].bullets.length, 2, `${label}: bullets=${JSON.stringify(projects[0].bullets)}`);
+    assert.ok(projects[0].bullets[0].startsWith('Architected') && projects[0].bullets[0].includes('65%'), label);
+    assert.ok(projects[0].bullets[1].startsWith('Engineered') && projects[0].bullets[1].includes('14%'), label);
+  };
+  // Text path (pdftotext-style: title and link wrap on the same lines).
+  assertSingleProject(parser.parseText(sourceText).projects, 'parseText');
+  // Layout path (browser column split: title/link fragments as separate blocks).
+  const block = (text, x, y, fontSize = 10) => ({ text, x, y, width: 200, fontSize, fonts: [] });
+  const bundle = {
+    text: sourceText,
+    layout: { pages: [{ width: 612, height: 792, links: [], blocks: [
+      block('Candidate Example', 220, 30, 16), block('candidate@example.com', 36, 55),
+      block('KEY PROJECTS', 36, 120, 11),
+      block('GenAI Retail Analytics & Autonomous Demand Forecasting', 36, 140),
+      block('github.com/vishalaradhya-12/retail-intelligence-', 400, 140),
+      block('Engine', 36, 155), block('copilot', 400, 155),
+      block('Lead Architect & Developer • Python, LangChain, OpenAI API, SQL, AWS (Redshift, S3), Power BI, XGBoost', 36, 175),
+      block('Architected an LLM-powered analytics copilot using LangChain and OpenAI API to convert executive natural language prompts', 54, 195),
+      block('into optimized SQL over 500K+ transactions, reducing ad-hoc reporting turnaround by 65%.', 54, 210),
+      block('Engineered predictive demand forecasting models with XGBoost and dynamic replenishment triggers, improving stock', 54, 230),
+      block('availability by 14% across 30K+ SKUs.', 54, 245),
+      block('CERTIFICATIONS', 36, 275, 11),
+      block('Microsoft Certified: Power BI Data Analyst Associate (PL-300)', 36, 295)
+    ] }] }
+  };
+  assertSingleProject(parser.parseBundleLocally(bundle).projects, 'parseBundleLocally');
+  // Sanitizer repair: the exact live split ("Key Project" + "Engine") from
+  // any candidate merges back into the single real project.
+  const repaired = parser.sanitizeParsedResume({
+    name: 'Candidate Example', skills: {}, experience: [], education: [], certifications: [],
+    projects: [
+      { name: 'Key Project', role: '', tech: '', link: '', bullets: ['GenAI Retail Analytics & Autonomous Demand Forecasting github.com/vishalaradhya-12/retail-intelligence-Engine copilot'] },
+      { name: 'Engine', role: 'Lead Architect & Developer', tech: 'Python, LangChain, OpenAI API, SQL, AWS (Redshift, S3), Power BI, XGBoost', link: '', bullets: [
+        'Architected an LLM-powered analytics copilot using LangChain and OpenAI API to convert executive natural language prompts into optimized SQL over 500K+ transactions, reducing ad-hoc reporting turnaround by 65%.',
+        'Engineered predictive demand forecasting models with XGBoost and dynamic replenishment triggers, improving stock availability by 14% across 30K+ SKUs.'
+      ] }
+    ]
+  }, sourceText);
+  assertSingleProject(repaired.projects, 'sanitizeParsedResume');
+  // Print export: keyword highlight transparent, editor UI hidden.
+  const templatesCss = fs.readFileSync('css/resume-templates.css', 'utf8');
+  const printCss = templatesCss.slice(templatesCss.indexOf('@media print'));
+  assert.ok(/mark\.kw-matched\s*\{[^}]*background:\s*transparent\s*!important/.test(printCss), 'kw highlight must be transparent in print');
+  const stylesCss = fs.readFileSync('css/styles.css', 'utf8');
+  assert.ok(stylesCss.includes('@media print{.inline-format-bar,#btn-inline-edit,#inline-edit-status{display:none!important}'), 'editor UI must be hidden in print');
+});
+
 runAll();

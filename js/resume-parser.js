@@ -1765,7 +1765,9 @@ class ResumeParser {
 
       if (lines.length > 0 && !looksLikeNewProject) {
         const prev = lines[lines.length - 1];
-        if (prev.endsWith('-') && !line.includes(' ') && line.length < 30) {
+        // Hyphen-wrapped URL continuation is a lowercase path token; a lone
+        // capitalized word ("Engine") is the wrapped project-title tail.
+        if (prev.endsWith('-') && !line.includes(' ') && line.length < 30 && !/^[A-Z]/.test(line)) {
           lines[lines.length - 1] = prev + line;
           continue;
         }

@@ -188,17 +188,85 @@
 
   const INTEREST_RE=/^(areas of interest|analyze large datasets|data analysis and exploration|statistical knowledge|creating dashboards and reports)\b/i;
   const FRAGMENT_RE=/^(here|this|the dashboard|types such|it|they|these|those)\b/i;
+  // Bare-domain links (github.com/user/repo) count as links, not title text.
+  const PROJECT_URL_RE=/(?:https?:\/\/)?(?:www\.)?(?:github\.com|gitlab\.com|bitbucket\.org|[a-z0-9][a-z0-9-]*\.(?:com|io|dev|app|tech|net|org|ai|co))(?:\/[^\s|•]*)?/i;
+  const PROJECT_ACTION_RE=/^(architected|engineered|built|designed|developed|implemented|created|optimized|optimised|led|automated|integrated|deployed|analyzed|analysed|improved|reduced|increased|delivered|managed|spearheaded|leveraged|utilized|utilised|generated|evaluated|streamlined|enabled|executed|formulated|constructed|performed|processed|visualized|visualised|conducted|completed|applied|identified|uncovered|trained|scaled|resolved|extracted|documented|tracked)\b/i;
+  const GENERIC_TITLE_TAIL_RE=/^(engine|platform|system|dashboard|app|application|tool|pipeline|model|api|website|portal|suite|framework|assistant|copilot|tracker|analyzer|analyser|generator|hub|lab|studio|service|solution|solutions)$/i;
+  const TECH_KEYWORD_RE=/\b(power bi|python|sql|react|node|java|javascript|typescript|excel|tableau|aws|azure|gcp|langchain|openai|xgboost|scikit-learn|pandas|numpy|tensorflow|pytorch|docker|kubernetes|mongodb|postgresql|mysql|redshift|spark|kafka|html|css|angular|vue|flask|django|spring)\b/i;
+  function extractProjectLink(text){
+    const value=clean(text);
+    // Wrapped link glued to a title tail: "... Forecasting github.com/u/repo-Engine copilot"
+    // -> title "... Forecasting Engine", link "github.com/u/repo-copilot".
+    const glued=value.match(/^(.*?)\s+((?:https?:\/\/)?(?:www\.)?(?:github\.com|gitlab\.com|bitbucket\.org|[a-z0-9][a-z0-9-]*\.(?:com|io|dev|app|tech|net|org|ai|co))\/\S*?-)([A-Z][A-Za-z]+)\s+([a-z][a-z0-9-]*)$/);
+    if(glued)return {text:clean(glued[1]+' '+glued[3]),link:glued[2]+glued[4]};
+    const match=value.match(PROJECT_URL_RE);
+    if(!match)return {text:value,link:''};
+    const link=match[0].replace(/[.,;)]+$/,'');
+    const rest=clean((value.slice(0,match.index)+' '+value.slice(match.index+match[0].length)).replace(/[↗|•\-–—\s]+$/,'').replace(/^[↗|•\-–—\s]+/,''));
+    return {text:rest,link};
+  }
+  // "Lead Architect & Developer • Python, LangChain, ..." -> role + tech.
+  function splitRoleTech(text){
+    const value=clean(text);
+    const techLabel=value.match(/^(?:tech(?:\s*stack)?|technologies|tools|stack)\s*:\s*(.+)$/i);
+    if(techLabel)return {role:'',tech:clean(techLabel[1])};
+    const roleLabel=value.match(/^role\s*:\s*(.+)$/i);
+    if(roleLabel)return {role:clean(roleLabel[1]),tech:''};
+    const parts=value.split(/\s*[•|]\s*/).map(clean).filter(Boolean);
+    if(parts.length<2)return null;
+    const left=parts[0], right=clean(parts.slice(1).join(', '));
+    if(left.split(/\s+/).length<=6&&left.length<=55&&!/[.!?]$/.test(left)&&ROLE_RE.test(left)&&(right.includes(',')||TECH_KEYWORD_RE.test(right)))
+      return {role:left,tech:right};
+    return null;
+  }
+  const isSentenceBullet=text=>{
+    const value=clean(text);
+    return FRAGMENT_RE.test(value)||/^[a-z]/.test(value)||/\bwas used\.?$|\bwas$/.test(value)||value.length>130
+      ||(PROJECT_ACTION_RE.test(value)&&value.length>35)
+      ||(value.length>70&&/[.!?]$/.test(value)&&value.split(/\s+/).length>=8);
+  };
+  // A short generic tail ("Engine", "Analytics Platform") after a long,
+  // still-incomplete title is the wrapped remainder of that title.
+  function isTitleContinuation(text,project){
+    if(!project||!project.name||project.bullets.length||project.role||project.tech)return false;
+    const value=clean(text); if(!value||/^[a-z]/.test(value)||/[.!?]$/.test(value))return false;
+    const words=value.split(/\s+/);
+    if(/(?:&|-|–|—|,|\b(?:and|of|for|with|the|to))$/i.test(project.name)&&words.length<=4&&value.length<=40)return true;
+    if(project.name.length<20)return false;
+    if(words.length===1&&GENERIC_TITLE_TAIL_RE.test(value))return true;
+    if(words.length<=3&&value.length<=32&&GENERIC_TITLE_TAIL_RE.test(words[words.length-1]))return true;
+    return false;
+  }
   function parseProjects(lines){
-    const projects=[]; let current=null;
+    const projects=[]; let current=null; let pendingLink='';
+    const ensure=()=>{ if(!current){current={name:'',role:'',tech:'',link:pendingLink,bullets:[]};pendingLink='';projects.push(current);} return current; };
     for(const line of lines){
-      const text=clean(line.text); if(!text||INTEREST_RE.test(text))continue;
-      if(isBullet(text)){ if(current)appendWrapped(current.bullets,stripBullet(text)); continue; }
-      const link=text.match(/https?:\/\/\S+/);
-      if(current&&/^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{4}$/i.test(text)){current.role=text;continue;}
-      const isFragment=FRAGMENT_RE.test(text)||/^[a-z]/.test(text)||/^(completed|built|applied|developed|created|designed|implemented|analyzed|analysed|led|delivered)\b/i.test(text)||/\bwas used\.?$|\bwas$/.test(text)||text.length>130;
-      if(current&&isFragment){appendWrapped(current.bullets,text);continue;}
-      if(current&&!current.bullets.length&&text.length<=60&&/\b(power bi|python|sql|react|node|java|excel|tableau)\b/i.test(text)&&!current.tech){current.tech=text;continue;}
-      current={name:clean(text.replace(/https?:\/\/\S+/,'').replace(/[↗\s]+$/,'')),role:'',tech:'',link:link?link[0]:'',bullets:[]};
+      let text=clean(line.text); if(!text||INTEREST_RE.test(text))continue;
+      if(classifyHeading(text)==='projects')continue;
+      if(isBullet(text)){ appendWrapped(ensure().bullets,stripBullet(text)); continue; }
+      // Wrapped link: previous link ends in '-', a lone lowercase token
+      // completes it; "Engine copilot" splits title tail + link tail.
+      if(current&&current.link&&current.link.endsWith('-')){
+        if(/^[a-z0-9][a-z0-9-]*$/.test(text)){current.link+=text;continue;}
+        const split=text.match(/^([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2})\s+([a-z][a-z0-9-]*)$/);
+        if(split&&isTitleContinuation(split[1],current)){current.name=clean(current.name+' '+split[1]);current.link+=split[2];continue;}
+      }
+      const extracted=extractProjectLink(text);
+      if(extracted.link){
+        if(!extracted.text){ if(current&&!current.link)current.link=extracted.link; else if(!current)pendingLink=extracted.link; continue; }
+        text=extracted.text;
+        if(current&&!current.link&&isTitleContinuation(text,current)){current.name=clean(current.name+' '+text);current.link=extracted.link;continue;}
+      }
+      if(current&&/^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*[.,\s-]+\d{4}$/i.test(text)){current.role=text;continue;}
+      const roleTech=splitRoleTech(text);
+      if(roleTech&&current&&(current.name||current.bullets.length)){ if(roleTech.role&&!current.role)current.role=roleTech.role; if(roleTech.tech&&!current.tech)current.tech=roleTech.tech; if(extracted.link&&!current.link)current.link=extracted.link; continue; }
+      if(current&&current.name&&!current.bullets.length&&!current.tech&&text.length<=120&&!/[.!?]$/.test(text)
+        &&((text.length<=60&&TECH_KEYWORD_RE.test(text))||(text.split(',').length>=3&&text.split(',').every(item=>clean(item).length<=30&&clean(item).split(/\s+/).length<=4)&&(TECH_KEYWORD_RE.test(text)||/^[A-Z]/.test(text))))){current.tech=text;continue;}
+      if(isSentenceBullet(text)){ const project=ensure(); appendWrapped(project.bullets,text); if(extracted.link&&!project.link)project.link=extracted.link; continue; }
+      if(isTitleContinuation(text,current)){current.name=clean(current.name+' '+text); if(extracted.link&&!current.link)current.link=extracted.link; continue;}
+      if(current&&!current.name){current.name=text; if(extracted.link&&!current.link)current.link=extracted.link; continue;}
+      current={name:text,role:'',tech:'',link:extracted.link||pendingLink,bullets:[]};
+      pendingLink='';
       projects.push(current);
     }
     return projects.map(p=>({...p,bullets:dedupeStrings(p.bullets)})).filter(p=>p.name&&!INTEREST_RE.test(p.name));
@@ -291,12 +359,52 @@
     }
     data.experience=expOut;
     const projOut=[];
+    const mergeIntoPrev=(prev,item,extraBullets)=>{
+      if(item.role&&!prev.role)prev.role=item.role;
+      if(item.tech&&!prev.tech)prev.tech=item.tech;
+      if(item.link&&!prev.link)prev.link=item.link;
+      prev.bullets=dedupeStrings([...prev.bullets,...(extraBullets||[]),...item.bullets]);
+    };
     for(const project of data.projects||[]){
-      const name=clean(project.name||'');
-      if(!name||INTEREST_RE.test(name)||/\bGPA\b|bootcamp|getting started|practical guide/i.test(name))continue;
+      let name=clean(project.name||'');
+      if(INTEREST_RE.test(name)||/\bGPA\b|bootcamp|getting started|practical guide/i.test(name))continue;
       const bullets=dedupeStrings(project.bullets||[]).filter(b=>!INTEREST_RE.test(b)&&grounded(b,0.45));
-      if((FRAGMENT_RE.test(name)||/^[a-z]/.test(name))&&projOut.length){ projOut[projOut.length-1].bullets=dedupeStrings([...projOut[projOut.length-1].bullets,name,...bullets]); continue; }
-      projOut.push({...project,name,bullets});
+      const item={...project,name,role:clean(project.role||''),tech:clean(project.tech||project.techStack||''),link:clean(project.link||''),bullets};
+      const extractedName=extractProjectLink(name);
+      if(extractedName.link){ if(!item.link)item.link=extractedName.link; name=extractedName.text; item.name=name; }
+      const prev=projOut[projOut.length-1];
+      // Pure link / lone lowercase fragment (wrapped-link tail) belongs to prev.
+      if(!name||/^[a-z0-9][a-z0-9-]*$/.test(name)){
+        if(prev){ if(prev.link&&prev.link.endsWith('-')&&name)prev.link+=name; mergeIntoPrev(prev,item); }
+        continue;
+      }
+      // Heading-named placeholder ("Key Project"): promote a title-like
+      // first bullet to the real name instead of showing the heading.
+      if(classifyHeading(name)==='projects'){
+        const titleIndex=bullets.findIndex(b=>b.length<=120&&!/[.!?]$/.test(b)&&!PROJECT_ACTION_RE.test(b)&&!splitRoleTech(b));
+        if(titleIndex>=0){
+          const title=extractProjectLink(bullets.splice(titleIndex,1)[0]);
+          item.name=title.text; name=title.text;
+          if(title.link&&!item.link)item.link=title.link;
+          item.bullets=bullets;
+        }else if(prev){ mergeIntoPrev(prev,item); continue; }
+        else if(!bullets.length&&!item.role&&!item.tech)continue;
+      }
+      // A role/tech line or accomplishment sentence captured as a project
+      // name belongs to the previous, still-incomplete project.
+      const roleTech=splitRoleTech(name);
+      if(roleTech&&prev&&!prev.role&&!prev.tech){ mergeIntoPrev(prev,{...item,role:roleTech.role,tech:roleTech.tech}); continue; }
+      if(prev&&(FRAGMENT_RE.test(name)||/^[a-z]/.test(name)||(isSentenceBullet(name)&&(name.length>85||/[.!?]$/.test(name))))){ mergeIntoPrev(prev,item,[name]); continue; }
+      // Wrapped title tail split into its own project ("Engine", or
+      // "Engine copilot" when the link tail rode along) merges back.
+      if(prev&&prev.link&&prev.link.endsWith('-')){
+        const split=name.match(/^([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2})\s+([a-z][a-z0-9-]*)$/);
+        if(split&&isTitleContinuation(split[1],prev)){ if(!prev.name.toLowerCase().endsWith(split[1].toLowerCase()))prev.name=clean(prev.name+' '+split[1]); prev.link+=split[2]; mergeIntoPrev(prev,item); continue; }
+      }
+      if(prev&&isTitleContinuation(name,prev)){ if(!prev.name.toLowerCase().endsWith(name.toLowerCase()))prev.name=clean(prev.name+' '+name); mergeIntoPrev(prev,item); continue; }
+      // Real title arriving after an unpromotable heading placeholder.
+      if(prev&&classifyHeading(prev.name)==='projects'){ const priorBullets=prev.bullets; Object.assign(prev,item); prev.bullets=dedupeStrings([...priorBullets,...item.bullets]); continue; }
+      projOut.push(item);
     }
     data.projects=projOut;
     data.education=(data.education||[]).filter(e=>!/^(course\s*work|gpa|cgpa)/i.test(`${e.degree||''} ${e.institution||''}`.trim()));
@@ -328,6 +436,17 @@
     score+=Math.min(10,(data.education||[]).length*5);
     score+=Math.min(8,(data.projects||[]).length*4);
     if((data.projects||[]).some(p=>/^(completed|built|applied|here|this)\b/i.test(p.name||'')))score-=15;
+    // Split/placeholder projects (heading name, generic one-word tail,
+    // URL or role/tech line as the name) lose to a merged single project.
+    for(const p of data.projects||[]){
+      const pname=clean(p.name||'');
+      if(classifyHeading(pname)==='projects')score-=20;
+      else if(GENERIC_TITLE_TAIL_RE.test(pname))score-=12;
+      if(PROJECT_URL_RE.test(pname))score-=10;
+      if(splitRoleTech(pname))score-=12;
+      if(p.role&&p.tech)score+=3;
+      if(p.link)score+=2;
+    }
     const expText=(data.experience||[]).map(e=>`${e.title} ${e.company}`).join(' ');
     if((data.projects||[]).some(p=>overlap(p.name,expText)>=0.45))score-=15;
     score+=Math.min(6,(data.certifications||[]).length*2);
