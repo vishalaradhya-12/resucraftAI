@@ -191,6 +191,33 @@
   // Bare-domain links (github.com/user/repo) count as links, not title text.
   const PROJECT_URL_RE=/(?:https?:\/\/)?(?:www\.)?(?:github\.com|gitlab\.com|bitbucket\.org|[a-z0-9][a-z0-9-]*\.(?:com|io|dev|app|tech|net|org|ai|co))(?:\/[^\s|•]*)?/i;
   const PROJECT_ACTION_RE=/^(architected|engineered|built|designed|developed|implemented|created|optimized|optimised|led|automated|integrated|deployed|analyzed|analysed|improved|reduced|increased|delivered|managed|spearheaded|leveraged|utilized|utilised|generated|evaluated|streamlined|enabled|executed|formulated|constructed|performed|processed|visualized|visualised|conducted|completed|applied|identified|uncovered|trained|scaled|resolved|extracted|documented|tracked)\b/i;
+  const PROJECT_DATE_TOKEN='(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?[\\s.,/-]+\\d{4}|\\d{1,2}[/-]\\d{4}|\\d{4})';
+  const PROJECT_PERIOD_RE=new RegExp(`^\\(?\\s*(${PROJECT_DATE_TOKEN}(?:\\s*(?:[-–—]|to)\\s*(?:${PROJECT_DATE_TOKEN}|present|current))?)\\s*\\)?$`,'i');
+  const PROJECT_TRAILING_PERIOD_RE=new RegExp(`^(.*?)\\s*(?:\\(\\s*(${PROJECT_DATE_TOKEN}(?:\\s*(?:[-–—]|to)\\s*(?:${PROJECT_DATE_TOKEN}|present|current))?)\\s*\\)|[|•,\\-–—:]\\s*(${PROJECT_DATE_TOKEN}(?:\\s*(?:[-–—]|to)\\s*(?:${PROJECT_DATE_TOKEN}|present|current))?)|\\s+(${PROJECT_DATE_TOKEN}(?:\\s*(?:[-–—]|to)\\s*(?:${PROJECT_DATE_TOKEN}|present|current))?))$`,'i');
+  const projectPeriodOnly=s=>{const m=clean(s).match(PROJECT_PERIOD_RE);return m?clean(m[1]):'';};
+  // Split a trailing date off a project title ("Superstore - Sales
+  // Analysis 07/2026", "App (Apr 2025)") into period. Exact-date
+  // role/tech values are periods too — never a bold line under title.
+  function extractTrailingProjectPeriod(text){
+    const value=clean(text); if(!value||projectPeriodOnly(value))return {text:value,period:''};
+    const m=value.match(PROJECT_TRAILING_PERIOD_RE);
+    if(!m)return {text:value,period:''};
+    const name=clean(m[1].replace(/[|•,\-–—:\s]+$/,''));
+    const period=clean(m[2]||m[3]||m[4]||'');
+    if(!period||name.length<3||!/[A-Za-z]/.test(name))return {text:value,period:''};
+    return {text:name,period};
+  }
+  function normalizeProjectPeriodFields(item){
+    item.period=clean(item.period||item.date||item.duration||'');
+    delete item.date; delete item.duration;
+    for(const k of ['role','tech']){
+      const p=projectPeriodOnly(item[k]||'');
+      if(p){ if(!item.period)item.period=p; item[k]=''; }
+    }
+    const split=extractTrailingProjectPeriod(item.name||'');
+    if(split.period){ item.name=split.text; if(!item.period)item.period=split.period; }
+    return item;
+  }
   const GENERIC_TITLE_TAIL_RE=/^(engine|platform|system|dashboard|app|application|tool|pipeline|model|api|website|portal|suite|framework|assistant|copilot|tracker|analyzer|analyser|generator|hub|lab|studio|service|solution|solutions)$/i;
   const TECH_KEYWORD_RE=/\b(power bi|python|sql|react|node|java|javascript|typescript|excel|tableau|aws|azure|gcp|langchain|openai|xgboost|scikit-learn|pandas|numpy|tensorflow|pytorch|docker|kubernetes|mongodb|postgresql|mysql|redshift|spark|kafka|html|css|angular|vue|flask|django|spring)\b/i;
   function extractProjectLink(text){
@@ -238,8 +265,8 @@
     return false;
   }
   function parseProjects(lines){
-    const projects=[]; let current=null; let pendingLink='';
-    const ensure=()=>{ if(!current){current={name:'',role:'',tech:'',link:pendingLink,bullets:[]};pendingLink='';projects.push(current);} return current; };
+    const projects=[]; let current=null; let pendingLink=''; let pendingPeriod='';
+    const ensure=()=>{ if(!current){current={name:'',role:'',tech:'',period:pendingPeriod,link:pendingLink,bullets:[]};pendingLink='';pendingPeriod='';projects.push(current);} return current; };
     for(const line of lines){
       let text=clean(line.text); if(!text||INTEREST_RE.test(text))continue;
       if(classifyHeading(text)==='projects')continue;
@@ -257,16 +284,27 @@
         text=extracted.text;
         if(current&&!current.link&&isTitleContinuation(text,current)){current.name=clean(current.name+' '+text);current.link=extracted.link;continue;}
       }
-      if(current&&/^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*[.,\s-]+\d{4}$/i.test(text)){current.role=text;continue;}
+      const periodOnly=projectPeriodOnly(text);
+      if(periodOnly){
+        if(current&&current.name){ if(!current.period)current.period=periodOnly; if(extracted.link&&!current.link)current.link=extracted.link; }
+        else pendingPeriod=periodOnly;
+        continue;
+      }
+      let trailingPeriod='';
+      if(text.length<=110&&!/[.!?]$/.test(text)&&!isSentenceBullet(text)){
+        const split=extractTrailingProjectPeriod(text);
+        if(split.period){ text=split.text; trailingPeriod=split.period; }
+      }
+      if(trailingPeriod&&current&&current.name&&isTitleContinuation(text,current)){current.name=clean(current.name+' '+text); if(!current.period)current.period=trailingPeriod; if(extracted.link&&!current.link)current.link=extracted.link; continue;}
       const roleTech=splitRoleTech(text);
       if(roleTech&&current&&(current.name||current.bullets.length)){ if(roleTech.role&&!current.role)current.role=roleTech.role; if(roleTech.tech&&!current.tech)current.tech=roleTech.tech; if(extracted.link&&!current.link)current.link=extracted.link; continue; }
       if(current&&current.name&&!current.bullets.length&&!current.tech&&text.length<=120&&!/[.!?]$/.test(text)
         &&((text.length<=60&&TECH_KEYWORD_RE.test(text))||(text.split(',').length>=3&&text.split(',').every(item=>clean(item).length<=30&&clean(item).split(/\s+/).length<=4)&&(TECH_KEYWORD_RE.test(text)||/^[A-Z]/.test(text))))){current.tech=text;continue;}
       if(isSentenceBullet(text)){ const project=ensure(); appendWrapped(project.bullets,text); if(extracted.link&&!project.link)project.link=extracted.link; continue; }
-      if(isTitleContinuation(text,current)){current.name=clean(current.name+' '+text); if(extracted.link&&!current.link)current.link=extracted.link; continue;}
-      if(current&&!current.name){current.name=text; if(extracted.link&&!current.link)current.link=extracted.link; continue;}
-      current={name:text,role:'',tech:'',link:extracted.link||pendingLink,bullets:[]};
-      pendingLink='';
+      if(isTitleContinuation(text,current)){current.name=clean(current.name+' '+text); if(trailingPeriod&&!current.period)current.period=trailingPeriod; if(extracted.link&&!current.link)current.link=extracted.link; continue;}
+      if(current&&!current.name){current.name=text; if(trailingPeriod&&!current.period)current.period=trailingPeriod; if(extracted.link&&!current.link)current.link=extracted.link; continue;}
+      current={name:text,role:'',tech:'',period:trailingPeriod||pendingPeriod,link:extracted.link||pendingLink,bullets:[]};
+      pendingLink=''; pendingPeriod='';
       projects.push(current);
     }
     return projects.map(p=>({...p,bullets:dedupeStrings(p.bullets)})).filter(p=>p.name&&!INTEREST_RE.test(p.name));
@@ -362,6 +400,7 @@
     const mergeIntoPrev=(prev,item,extraBullets)=>{
       if(item.role&&!prev.role)prev.role=item.role;
       if(item.tech&&!prev.tech)prev.tech=item.tech;
+      if(item.period&&!prev.period)prev.period=item.period;
       if(item.link&&!prev.link)prev.link=item.link;
       prev.bullets=dedupeStrings([...prev.bullets,...(extraBullets||[]),...item.bullets]);
     };
@@ -369,10 +408,16 @@
       let name=clean(project.name||'');
       if(INTEREST_RE.test(name)||/\bGPA\b|bootcamp|getting started|practical guide/i.test(name))continue;
       const bullets=dedupeStrings(project.bullets||[]).filter(b=>!INTEREST_RE.test(b)&&grounded(b,0.45));
-      const item={...project,name,role:clean(project.role||''),tech:clean(project.tech||project.techStack||''),link:clean(project.link||''),bullets};
+      const item=normalizeProjectPeriodFields({...project,name,role:clean(project.role||''),tech:clean(project.tech||project.techStack||''),period:clean(project.period||''),link:clean(project.link||''),bullets}); name=item.name;
       const extractedName=extractProjectLink(name);
       if(extractedName.link){ if(!item.link)item.link=extractedName.link; name=extractedName.text; item.name=name; }
       const prev=projOut[projOut.length-1];
+      const dateName=projectPeriodOnly(name);
+      if(dateName){
+        item.period=item.period||dateName;
+        if(prev){ mergeIntoPrev(prev,item); continue; }
+        item.name='Key Project'; name='Key Project';
+      }
       // Pure link / lone lowercase fragment (wrapped-link tail) belongs to prev.
       if(!name||/^[a-z0-9][a-z0-9-]*$/.test(name)){
         if(prev){ if(prev.link&&prev.link.endsWith('-')&&name)prev.link+=name; mergeIntoPrev(prev,item); }
@@ -445,6 +490,8 @@
       if(PROJECT_URL_RE.test(pname))score-=10;
       if(splitRoleTech(pname))score-=12;
       if(p.role&&p.tech)score+=3;
+      if(p.period)score+=2;
+      if(projectPeriodOnly(p.role||'')||projectPeriodOnly(p.tech||''))score-=10;
       if(p.link)score+=2;
     }
     const expText=(data.experience||[]).map(e=>`${e.title} ${e.company}`).join(' ');

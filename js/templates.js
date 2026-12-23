@@ -257,6 +257,45 @@ class ResumeTemplates {
     return { href, label: (host && host.length <= 28) ? `${host} ↗` : 'Project Link ↗' };
   }
 
+  // Project period repair at render time: resumes parsed before the
+  // period field existed stored the date as role/tech (a bold line
+  // under the title) or glued it onto the title. Exact-date values
+  // only — real role/tech text containing a date is left alone.
+  projectPeriodOnly(raw) {
+    const token = '(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?[\\s.,/-]+\\d{4}|\\d{1,2}[/-]\\d{4}|\\d{4})';
+    const re = new RegExp(`^\\(?\\s*(${token}(?:\\s*(?:[-–—]|to)\\s*(?:${token}|present|current))?)\\s*\\)?$`, 'i');
+    const m = String(raw || '').trim().match(re);
+    return m ? m[1].trim() : '';
+  }
+
+  normalizeProject(proj) {
+    const p = proj || {};
+    let name = String(p.name || '').trim();
+    let role = String(p.role || '').trim();
+    let tech = String(p.tech || p.techStack || '').trim();
+    let period = String(p.period || p.date || p.duration || '').trim();
+    for (const key of ['role', 'tech']) {
+      const value = key === 'role' ? role : tech;
+      const dateOnly = this.projectPeriodOnly(value);
+      if (dateOnly) {
+        if (!period) period = dateOnly;
+        if (key === 'role') role = ''; else tech = '';
+      }
+    }
+    const token = '(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?[\\s.,/-]+\\d{4}|\\d{1,2}[/-]\\d{4}|\\d{4})';
+    const range = `${token}(?:\\s*(?:[-–—]|to)\\s*(?:${token}|present|current))?`;
+    const trailing = name.match(new RegExp(`^(.*?)\\s*(?:\\(\\s*(${range})\\s*\\)|[|•,\\-–—:]\\s*(${range})|\\s+(${range}))$`, 'i'));
+    if (trailing && !this.projectPeriodOnly(name)) {
+      const cleanName = trailing[1].replace(/[|•,\-–—:\s]+$/, '').trim();
+      const date = (trailing[2] || trailing[3] || trailing[4] || '').trim();
+      if (date && cleanName.length >= 3 && /[A-Za-z]/.test(cleanName)) {
+        name = cleanName;
+        if (!period) period = date;
+      }
+    }
+    return { ...p, name, role, tech, period };
+  }
+
   render(resumeData, matchedKeywords = []) {
     switch (this.currentTemplate) {
       case 'classic-ats':
@@ -409,13 +448,14 @@ class ResumeTemplates {
     return `
       <section class="classic-section">
         <h2 class="classic-section-title">KEY PROJECTS</h2>
-        ${projects.map(proj => {
+        ${projects.map(rawProj => {
+          const proj = this.normalizeProject(rawProj);
           const linkMeta = this.formatProjectLink(proj.link);
           return `
           <div class="classic-exp-item">
             <div class="classic-exp-title-row">
               <strong class="classic-exp-title">${this.escapeHtml(proj.name || '')}</strong>
-              ${linkMeta ? `<span class="classic-exp-period classic-proj-link"><a href="${this.escapeHtml(linkMeta.href)}" title="${this.escapeHtml(linkMeta.href)}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(linkMeta.label)}</a></span>` : ''}
+              ${(proj.period || linkMeta) ? `<span class="classic-proj-meta">${proj.period ? `<span class="classic-exp-period classic-proj-period">${this.escapeHtml(proj.period)}</span>` : ''}${linkMeta ? `<span class="classic-proj-link"><a href="${this.escapeHtml(linkMeta.href)}" title="${this.escapeHtml(linkMeta.href)}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(linkMeta.label)}</a></span>` : ''}</span>` : ''}
             </div>
             ${(proj.role || proj.tech) ? `
             <div class="classic-exp-company-row">
@@ -700,7 +740,8 @@ class ResumeTemplates {
     return `
       <section class="resume-section section-projects">
         <h2 class="section-title">${this.escapeHtml(title)}</h2>
-        ${projects.map(proj => {
+        ${projects.map(rawProj => {
+          const proj = this.normalizeProject(rawProj);
           const linkMeta = this.formatProjectLink(proj.link);
           return `
           <div class="proj-item">
@@ -709,9 +750,10 @@ class ResumeTemplates {
                 <strong class="proj-name">${this.escapeHtml(proj.name || "")}</strong>
                 ${proj.role ? `<span class="proj-role"> &bull; <em>${this.escapeHtml(proj.role)}</em></span>` : ''}
               </div>
-              ${linkMeta ? `
+              ${(proj.period || linkMeta) ? `
                 <div class="proj-meta">
-                  <a href="${this.escapeHtml(linkMeta.href)}" title="${this.escapeHtml(linkMeta.href)}" target="_blank" rel="noopener noreferrer" class="proj-link">${this.escapeHtml(linkMeta.label)}</a>
+                  ${proj.period ? `<span class="proj-period">${this.escapeHtml(proj.period)}</span>` : ''}
+                  ${linkMeta ? `<a href="${this.escapeHtml(linkMeta.href)}" title="${this.escapeHtml(linkMeta.href)}" target="_blank" rel="noopener noreferrer" class="proj-link">${this.escapeHtml(linkMeta.label)}</a>` : ''}
                 </div>
               ` : ''}
             </div>

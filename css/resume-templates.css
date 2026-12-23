@@ -565,11 +565,36 @@ mark.kw-matched {
   color: #111111;
 }
 
+.classic-proj-meta {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.classic-proj-period {
+  white-space: nowrap;
+}
+
 .classic-proj-link {
   flex-shrink: 0;
   white-space: nowrap;
   font-size: 10.8px;
   font-weight: 500;
+}
+
+.proj-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.proj-period {
+  white-space: nowrap;
 }
 
 .classic-exp-company-row {

@@ -142,7 +142,7 @@ function resumeResponseSchema() {
       linkedin: string, github: string, portfolio: string, summary: string,
       skills: { type: 'OBJECT', properties: { 'Technical Skills': stringArray, 'Tools & Platforms': stringArray, 'Domain Expertise': stringArray, 'Core Competencies': stringArray, 'Soft Skills': stringArray, Languages: stringArray } },
       experience: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title: string, company: string, location: string, period: string, bullets: stringArray } } },
-      projects: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: string, role: string, link: string, tech: string, techStack: string, description: string, bullets: stringArray } } },
+      projects: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: string, role: string, period: string, link: string, tech: string, techStack: string, description: string, bullets: stringArray } } },
       education: { type: 'ARRAY', items: { type: 'OBJECT', properties: { degree: string, institution: string, location: string, year: string } } },
       certifications: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: string, issuer: string, year: string } } },
       parseMeta: { type: 'OBJECT', properties: { layoutType: string, confidence: { type: 'NUMBER' }, warnings: stringArray, uncertainFields: stringArray } }
@@ -160,7 +160,7 @@ Follow these critical extraction rules:
 3. Experience: Extract every job with exact job title, company name, location, and dates (e.g. "Nov 2023 - Present").
 4. Bullets: Each bullet must be an individual, complete, clean accomplishment statement. Do NOT combine multiple bullets into one. Do NOT split a single sentence across bullets. Never include repeated job titles inside bullet text.
 5. Skills: Group explicitly stated skills into clean Title Case category labels such as "Technical Skills", "Tools & Platforms", "Domain Expertise", "Soft Skills", "Languages", or the exact capitalized category names from the resume (NEVER use raw lowercase JSON keys like "technical", "tools", or "soft"; do NOT invent tech terms for non-tech resumes).
-6. Projects: Extract notable personal, academic, or key projects with exact project name, date/role, URL, tech stack, and accomplishment bullets.
+6. Projects: Extract notable personal, academic, or key projects with exact project name, role, period (the project date, e.g. "07/2026" — never put a date in role or name), URL, tech stack, and accomplishment bullets.
 7. Education: Extract degrees/certifications/schooling (including Engineering, PUC/12th, High School/10th, CGPA/percentage), institutions, locations, and graduation years. Only populate "location" if it is NOT already included inside "institution" (never duplicate the city/state).
 8. Certifications: Extract certification names, issuing bodies, courses, and training summaries without breaking multi-line sentences into fragments.
 8b. LAYOUT AWARENESS: Resumes may be 2-column (sidebar + main), Canva/graphic, tables, or scanned. Read each column/section independently. NEVER merge content from one section into another: Skills, Key Skills, Profile, Languages, Contact, Certifications, and Education text must NEVER appear inside an experience or project bullet, and section headings (e.g. "KEY SKILLS", "PROJECTS", "K E Y S K I L L S") must never appear in bullet text. The name is the person's name, never a heading like "CONTACT", "PROFILE", "RESUME" or "CURRICULUM VITAE". If a section has labeled paragraphs (e.g. "LINUX: Configured VMs..."), store the label as a skills category and split the paragraph into its individual comma/sentence-separated items verbatim.
@@ -202,6 +202,7 @@ Follow these critical extraction rules:
     {
       "name": "Project Name",
       "role": "Role / Lead",
+      "period": "Project Date / Period",
       "link": "URL",
       "techStack": "Technologies used",
       "description": "Brief description",
@@ -288,6 +289,7 @@ OPERATIONS — you may ONLY use these, never return a whole resume:
 - {"op":"add_bullet","targetType":"experience|project","target":"existing company or project","text":"..."}
 - {"op":"remove_bullet","target":"company or project","contains":"..."}
 - {"op":"rewrite_bullet","company":"existing company","contains":"words from the bullet","text":"rewritten bullet"}
+- {"op":"set_project_dates","project":"existing project","period":"07/2026|Month Year - Month Year"}
 - {"op":"rename_project","from":"existing project","to":"..."}
 - {"op":"add_project","name":"..."} / {"op":"remove_project","match":"..."}
 - {"op":"remove_experience","company":"existing company"}
@@ -299,7 +301,7 @@ RULES:
 1. TRUTHFULNESS: Never invent employers, dates, metrics, degrees, certifications or skills that are not in the user's instruction or the resume. Formatting transforms the user asked for (country code, capitalization, date format, rewording their own bullet without new facts) are fine. Rewriting a bullet/summary must keep every number and proper noun.
 2. Targets must match existing resume entries (company/project names as they appear). If the user corrects a name, "from" is the current wrong name in the resume.
 3. If the instruction is ambiguous or destructive (deleting a whole job/project when it is unclear which), return operations: [] and one short "question". Do not guess.
-4. If the user asks a question about the resume, answer it in "reply" from the JSON, operations: [].
+4. If the user asks a question about the resume, answer it in "reply" from the JSON, operations: []. Layout questions (e.g. "why project date is down of project title"): project dates render beside the project title, right-aligned; if a project date is stored in role/tech instead of period, fix it with set_project_dates using that exact date, otherwise explain placement in "reply" with operations: [].
 5. If the message is unrelated to the resume, politely redirect in "reply", operations: [].
 6. Compound instructions: return one operation per change, in order.
 7. Keep "reply" to 1-2 short sentences, warm and plain. Confirm what will change. Never mention being an AI model, JSON, or operations.

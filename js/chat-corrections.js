@@ -34,6 +34,7 @@
     'add education M.Tech in Big Data Analytics',
     'change company Altair to Altair Engineering',
     'Titan dates are November 2025 to Present',
+    'Superstore project date is 07/2026',
     'which companies are listed?',
     'remove duplicates',
     'undo'
@@ -257,7 +258,7 @@
       e.bullets = e.bullets.map(sub);
     });
     data.projects.forEach(p => {
-      ['name', 'role', 'tech', 'link'].forEach(k => { p[k] = sub(p[k]); });
+      ['name', 'role', 'period', 'tech', 'link'].forEach(k => { p[k] = sub(p[k]); });
       p.bullets = p.bullets.map(sub);
     });
     data.education.forEach(e => ['degree', 'institution', 'location', 'year', 'details'].forEach(k => { e[k] = sub(e[k]); }));
@@ -387,7 +388,7 @@
     if (!name) return fail(orig, 'What is the project name? Example: "add project Sales Forecasting Dashboard".');
     const existing = data.projects.find(p => norm(p.name) === norm(name));
     if (existing) return info(orig, `Project "${existing.name}" already exists. Nothing changed.`);
-    data.projects.push({ id: `proj-${Date.now()}`, name, role: '', tech: '', link: '', bullets: [] });
+    data.projects.push({ id: `proj-${Date.now()}`, name, role: '', period: '', tech: '', link: '', bullets: [] });
     return done(data, `Done — added project "${name}". You can add details with "add bullet to ${name}: ...".`, { type: 'add_project', value: name });
   }
   function removeProject(orig, data, raw) {
@@ -416,6 +417,107 @@
     return { entry: matches[0].item, idx: matches[0].idx };
   }
 
+  /* ---------- project period / layout complaints ---------- */
+  const DATE_TOKEN = '(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?[\\s.,/-]+\\d{4}|\\d{1,2}[/-]\\d{4}|\\d{4})';
+  const DATE_ONLY_RE = new RegExp(`^\\(?\\s*(${DATE_TOKEN}(?:\\s*(?:[-–—]|to)\\s*(?:${DATE_TOKEN}|present|current))?)\\s*\\)?$`, 'i');
+  const dateOnlyValue = s => { const m = String(s || '').trim().match(DATE_ONLY_RE); return m ? m[1].trim() : ''; };
+  const looksLikeDateValue = s => !!dateOnlyValue(s) ||
+    new RegExp(`\\b${DATE_TOKEN}\\b`, 'i').test(String(s || ''));
+  function projectPeriodOf(p) {
+    if (!p) return '';
+    return String(p.period || p.date || p.duration || '').trim() ||
+      dateOnlyValue(p.role) || dateOnlyValue(p.tech) || '';
+  }
+  // Repair already-parsed projects in place; returns how many changed.
+  function repairProjectPeriods(data) {
+    let changed = 0;
+    (data.projects || []).forEach(p => {
+      const period = projectPeriodOf(p);
+      if (period && p.period !== period) { p.period = period; changed++; }
+      if (dateOnlyValue(p.role)) { p.role = ''; changed++; }
+      if (dateOnlyValue(p.tech)) { p.tech = ''; changed++; }
+      delete p.date; delete p.duration;
+    });
+    return changed;
+  }
+  function setProjectDates(orig, data, rawQuery, rawValue) {
+    const value = cleanValue(rawValue).replace(/\s+to\s+/i, ' - ');
+    if (!looksLikeDateValue(value)) {
+      return fail(orig, `"${value}" does not look like a date. Try "project date is 07/2026" or "Superstore project date is July 2026".`);
+    }
+    let hit = null;
+    const query = cleanValue(rawQuery || '').replace(/^(?:the|my)\s+/i, '').replace(/\s+project$/i, '');
+    if (query) {
+      hit = findProject(orig, data, query);
+      if (hit.error) return hit.error;
+    } else if (data.projects.length === 1) {
+      hit = { entry: data.projects[0], idx: 0 };
+    } else if (!data.projects.length) {
+      return fail(orig, 'There are no projects in here yet. Add one first, e.g. "add project Sales Dashboard".');
+    } else {
+      return fail(orig, `Which project? You have: ${data.projects.map(p => p.name).join(', ')}. Try "${data.projects[0].name} project date is ${value}".`);
+    }
+    const old = projectPeriodOf(hit.entry);
+    repairProjectPeriods(data);
+    if (norm(old) === norm(value)) {
+      return info(orig, `Project "${hit.entry.name}" date is already "${old}", shown beside the title. Nothing changed.`);
+    }
+    hit.entry.period = value;
+    return done(data, `Done — project "${hit.entry.name}" date changed from "${old || '(blank)'}" to "${value}", shown beside the project title.`,
+      { type: 'project_dates', value: hit.entry.name });
+  }
+  // Layout complaints ("why project date is down of project title",
+  // "date is coming down man", "put date beside project name") are
+  // about template placement, not data commands. Answer specifically;
+  // never misroute them into company/date matching.
+  function layoutComplaint(orig, data, msg, lower) {
+    const text = lower.replace(/\?+$/, '');
+    const mentionsDate = /\b(date|dates|period|duration)\b/.test(text);
+    const placement = /\b(below|down|under|beneath|next to|beside|same line|same row|right side|right-aligned|above|up|top|coming|showing|appearing)\b/.test(text);
+    const isWhy = /^(why|how come)\b/.test(text);
+    const moveDate = /^(?:please )?(?:move|put|place|shift|bring|keep|show) (?:the )?(?:project |company )?(?:date|period)\b/.test(text) ||
+      /^(?:project |company )?(?:date|period) (?:should be|must be|needs to be) (?:next to|beside|on the same line|right)/.test(text);
+    if (mentionsDate && (placement || moveDate) && !looksLikeDateValue(text.replace(/^(why|how come)\b/, ''))) {
+      const repaired = repairProjectPeriods(data);
+      const dated = data.projects.filter(p => projectPeriodOf(p));
+      if (/\b(company|experience|job|employer)\b/.test(text) && !/\bproject\b/.test(text)) {
+        const top = data.experience[0];
+        return info(orig, top && top.period
+          ? `Company dates sit on the right of the company line, not below the title — e.g. ${top.company} (${top.period}). If a date looks wrong, tell me "Titan dates are November 2025 to Present" style and I will fix the value.`
+          : 'Company dates sit on the right of the company line. No experience dates are stored in here yet — tell me e.g. "Titan dates are November 2025 to Present" and I will add them.');
+      }
+      if (dated.length) {
+        const list = dated.map(p => `"${p.name}" (${projectPeriodOf(p)})`).join(', ');
+        const reply = repaired
+          ? `Fixed — that date was stored in the wrong field, so it rendered as a line under the title. It is now the project period and sits on the same row as the title, right-aligned: ${list}.`
+          : `Project dates sit on the same row as the project title, right-aligned — not below it: ${list}. If yours still shows below, hard-refresh the page (old cached layout). To change a date, say "${dated[0].name} project date is 07/2026".`;
+        return repaired ? done(data, reply, { type: 'project_dates', value: dated[0].name }) : info(orig, reply);
+      }
+      return info(orig, data.projects.length
+        ? `No project date is stored in here, so nothing can sit beside the title yet. Tell me the date, e.g. "${data.projects[0].name} project date is 07/2026", and it will show on the title row, right-aligned.`
+        : 'There are no projects in here yet, so there is no project date to place. Add a project first, then tell me its date.');
+    }
+    // Section-order complaints: templates own section order.
+    if ((isWhy || /^(move|put|shift|bring)\b/.test(text)) &&
+        /\b(education|projects?|skills?|experience|certifications?|summary)\b/.test(text) &&
+        /\b(below|down|under|above|before|after|first|last|top|bottom)\b/.test(text)) {
+      return info(orig, 'Section order comes from the template, not the data, so I cannot reorder sections by chat yet. Classic ATS runs Summary → Skills → Experience → Projects → Certifications → Education; try another template (Tech Modern / Executive / Harvard Minimal / Nordic) if you want a different order.');
+    }
+    if (isWhy) {
+      const blank = text.match(/^why (?:is )?(?:my )?(.+?) (?:blank|missing|empty|not showing|not there)$/);
+      if (blank) {
+        const field = fieldFor(blank[1]);
+        if (field) return info(orig, data[field.prop]
+          ? `Your ${field.display} is not blank in here — it is "${data[field.prop]}". If the preview differs, hard-refresh.`
+          : `Your ${field.display} is blank because it was not in the parsed resume. Tell me the value, e.g. "my ${field.display} is ...", and I will add it.`);
+      }
+      // Any other why-question: unknown -> Gemini/consent flow, never
+      // a bogus specific error from command matching.
+      return fail(orig, 'I could not work that one out locally, so nothing changed yet.', { unknown: true });
+    }
+    return null;
+  }
+
   /* ---------- duplicates ---------- */
   function dedupeList(list, keyFn, onDup) {
     const seen = new Map(); const kept = []; let removed = 0;
@@ -432,7 +534,7 @@
     const want = s => !scope || scope === s;
     if (want('projects')) {
       const r = dedupeList(data.projects, p => norm(p.name), (keep, dup) => {
-        ['role', 'tech', 'link'].forEach(k => { if (!keep[k] && dup[k]) keep[k] = dup[k]; });
+        ['role', 'period', 'tech', 'link'].forEach(k => { if (!keep[k] && dup[k]) keep[k] = dup[k]; });
         (dup.bullets || []).forEach(b => { if (!keep.bullets.some(x => norm(x) === norm(b))) keep.bullets.push(b); });
       });
       data.projects = r.kept;
@@ -850,6 +952,12 @@
             r = done(data, `Done — bullet at ${hit.entry.company} changed from "${old}" to "${text}".`);
             break;
           }
+          case 'set_project_dates': {
+            r = setProjectDates(orig, data,
+              opString(op, 'project', 200) || opString(op, 'name', 200),
+              opString(op, 'period', 80) || opString(op, 'date', 80, true));
+            break;
+          }
           case 'rename_project': {
             const hit = findProject(orig, data, opString(op, 'from', 200, true));
             if (hit.error) throw new Error(hit.error.reply);
@@ -929,6 +1037,21 @@
     }
     if (/^(thanks|thank you|great|perfect|nice|good|ok|okay|done)$/.test(lower)) {
       return info(orig, 'Anytime. Anything else that differs from your real resume?');
+    }
+
+    const layout = layoutComplaint(orig, data, msg, lower);
+    if (layout) return layout;
+
+    // Set project dates before company-date matching can claim them.
+    if ((m = msg.match(/^(.+?) project (?:dates?|period) (?:is|was|should be) (.+)$/i)) ||
+        (m = msg.match(/^(?:the )?project (.+?) (?:dates?|period) (?:is|was|should be) (.+)$/i)) ||
+        (m = msg.match(/^(?:change|set|update|fix) (?:the )?(.+?) project (?:dates?|period) (?:to|as) (.+)$/i)) ||
+        (m = msg.match(/^(?:change|set|update|fix) (?:the )?project (?:dates?|period) (?:for|of) (.+?) (?:to|as) (.+)$/i))) {
+      return setProjectDates(orig, data, m[1], m[2]);
+    }
+    if ((m = msg.match(/^(?:change|set|update|fix) (?:the )?project (?:dates?|period) (?:to|as) (.+)$/i)) ||
+        (m = msg.match(/^(?:the )?project (?:dates?|period) (?:is|was|should be) (.+)$/i))) {
+      return setProjectDates(orig, data, '', m[1]);
     }
 
     const contextual = contextualCommand(orig, data, msg, lower, context);
@@ -1047,12 +1170,20 @@
       return done(data, `Done — your title at ${hit.entry.company} changed from "${old}" to "${value}".`);
     }
 
-    // Dates at a company
+    // Dates at a company (never why-questions or layout words — those
+    // are handled above; a project name here means project dates)
     if ((m = msg.match(/^(.+?) (?:dates?|period|duration|tenure) (?:are|is|was|were) (.+)$/i)) ||
         (m = msg.match(/^(?:change|set|update|fix) (?:the )?(?:dates?|period) (?:at|for|of) (.+?) (?:to|as) (.+)$/i)) ||
         (m = msg.match(/^(?:my )?(?:dates?|period) at (.+?) (?:are|is) (.+)$/i))) {
+      if (/^(why|how|what|when|where)\b/i.test(m[1]) || !looksLikeDateValue(m[2])) {
+        return fail(orig, 'I could not work that one out locally, so nothing changed yet.', { unknown: true });
+      }
       const hit = findExperience(orig, data, m[1]);
-      if (hit.error) return hit.error;
+      if (hit.error) {
+        const proj = findProject(orig, data, m[1]);
+        if (!proj.error) return setProjectDates(orig, data, m[1], m[2]);
+        return hit.error;
+      }
       const old = hit.entry.period || '';
       const value = cleanValue(m[2]).replace(/\s+to\s+/i, ' - ');
       if (norm(old) === norm(value)) return info(orig, `Dates for ${hit.entry.company} are already "${old}". Nothing changed.`);

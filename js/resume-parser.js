@@ -1716,12 +1716,53 @@ class ResumeParser {
     return expList.filter(job => job.title || job.bullets.length > 0);
   }
 
+  // Project period helpers: a date belongs in projects[].period,
+  // rendered beside the title — never in role/tech (bold line below
+  // the title) and never glued onto the project name.
+  projectPeriodOnly(raw) {
+    const token = '(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?[\\s.,/-]+\\d{4}|\\d{1,2}[/-]\\d{4}|\\d{4})';
+    const re = new RegExp(`^\\(?\\s*(${token}(?:\\s*(?:[-–—]|to)\\s*(?:${token}|present|current))?)\\s*\\)?$`, 'i');
+    const m = String(raw || '').trim().match(re);
+    return m ? m[1].trim() : '';
+  }
+
+  normalizeProjectPeriod(project) {
+    const item = { ...(project || {}) };
+    item.name = String(item.name || '').trim();
+    item.role = String(item.role || '').trim();
+    item.tech = String(item.tech || item.techStack || '').trim();
+    item.period = String(item.period || item.date || item.duration || '').trim();
+    delete item.date; delete item.duration;
+    for (const key of ['role', 'tech']) {
+      const dateOnly = this.projectPeriodOnly(item[key]);
+      if (dateOnly) {
+        if (!item.period) item.period = dateOnly;
+        item[key] = '';
+      }
+    }
+    if (item.name && !this.projectPeriodOnly(item.name)) {
+      const token = '(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?[\\s.,/-]+\\d{4}|\\d{1,2}[/-]\\d{4}|\\d{4})';
+      const range = `${token}(?:\\s*(?:[-–—]|to)\\s*(?:${token}|present|current))?`;
+      const trailing = item.name.match(new RegExp(`^(.*?)\\s*(?:\\(\\s*(${range})\\s*\\)|[|•,\\-–—:]\\s*(${range})|\\s+(${range}))$`, 'i'));
+      if (trailing) {
+        const cleanName = trailing[1].replace(/[|•,\-–—:\s]+$/, '').trim();
+        const date = (trailing[2] || trailing[3] || trailing[4] || '').trim();
+        if (date && cleanName.length >= 3 && /[A-Za-z]/.test(cleanName)) {
+          item.name = cleanName;
+          if (!item.period) item.period = date;
+        }
+      }
+    }
+    return item;
+  }
+
   parseProjects(rawLines) {
     const bulletRe = this.getBulletRegex(true);
     const bulletPrefixRe = this.getBulletRegex(false);
     const urlRe = /(?:https?:\/\/)?(?:www\.)?(?:github\.com\/[^\s]+|[a-zA-Z0-9-]+\.(?:dev|io|tech|app|com)(?:\/[^\s]*)?)/i;
     const projDateOnlyRe = /^(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s.,-]+\d{4}|\d{1,2}\/\d{4})(?:\s*[-–—to\s]+\s*(?:Present|Current|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s.,-]+\d{4}|\d{1,2}\/\d{4}))?$/i;
-    const trailingDateRe = /\s*(?:\(((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s.,-]+\d{4}|\d{1,2}\/\d{4})\)|((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s.,-]+\d{4}|\d{1,2}\/\d{4}))$/i;
+    const projDateToken = '(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\\s.,-]+\\d{4}|\\d{1,2}\\/\\d{4})';
+    const trailingDateRe = new RegExp(`\\s*(?:\\((${projDateToken}(?:\\s*(?:[-–—]|to)\\s*(?:${projDateToken}|Present|Current))?)\\)|(${projDateToken}(?:\\s*(?:[-–—]|to)\\s*(?:${projDateToken}|Present|Current))?))$`, 'i');
     // Capitalized action verbs that begin project bullets
     const actionVerbStart = /^(?:Architected|Engineered|Built|Designed|Developed|Implemented|Created|Optimized|Trained|Scaled|Resolved|Identified|Spearheaded|Automated|Integrated|Deployed|Formulated|Constructed|Performed|Cleaned|Processed|Used|Analyzed|Visualized|Managed|Conducted|Completed|Applied|Enabled|Executed|Leveraged|Utilized|Generated|Evaluated|Extracted|Streamlined|Tracked|Documented|Led|The\s+project|This\s+project)\b/;
 
@@ -1798,7 +1839,8 @@ class ResumeParser {
           currentProj = {
             id: 'proj-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
             name: this.cleanText(cleanB.slice(0, dm.index)),
-            role: (dm[1] || dm[2] || '').trim(),
+            role: '',
+            period: (dm[1] || dm[2] || '').trim(),
             tech: '',
             link: '',
             bullets: []
@@ -1815,6 +1857,7 @@ class ResumeParser {
             id: 'proj-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
             name: this.cleanText(namedBulletMatch[1]),
             role: '',
+            period: '',
             tech: '',
             link: '',
             bullets: [this.cleanText(namedBulletMatch[2])]
@@ -1828,6 +1871,7 @@ class ResumeParser {
             id: 'proj-' + Date.now(),
             name: 'Key Project',
             role: '',
+            period: '',
             tech: '',
             link: '',
             bullets: []
@@ -1842,7 +1886,7 @@ class ResumeParser {
       const isLinkOnlyLine = urlMatch && line.length < 95 && line.split(/\s+/).length <= 5;
       if (isLinkOnlyLine) {
         if (!currentProj) {
-          currentProj = { id: 'proj-' + Date.now(), name: 'Key Project', role: '', tech: '', link: urlMatch[0], bullets: [] };
+          currentProj = { id: 'proj-' + Date.now(), name: 'Key Project', role: '', period: '', tech: '', link: urlMatch[0], bullets: [] };
           projList.push(currentProj);
         } else {
           currentProj.link = urlMatch[0];
@@ -1852,17 +1896,20 @@ class ResumeParser {
 
       if (line.includes('•') || line.includes(' | ') || /^(?:Tech(?:\s*Stack)?|Technologies|Tools):/i.test(line)) {
         if (!currentProj) {
-          currentProj = { id: 'proj-' + Date.now(), name: 'Key Project', role: '', tech: '', link: '', bullets: [] };
+          currentProj = { id: 'proj-' + Date.now(), name: 'Key Project', role: '', period: '', tech: '', link: '', bullets: [] };
           projList.push(currentProj);
         }
         const cleanLine = line.replace(/^(?:Tech(?:\s*Stack)?|Technologies|Tools):\s*/i, '');
         const sep = cleanLine.includes('•') ? '•' : '|';
         const parts = cleanLine.split(sep).map(p => p.trim()).filter(Boolean);
-        if (parts.length > 1) {
-          currentProj.role = this.cleanText(parts[0]);
-          currentProj.tech = this.cleanText(parts.slice(1).join(', '));
-        } else {
-          currentProj.tech = this.cleanText(cleanLine);
+        const dateParts = parts.filter(p => this.projectPeriodOnly(p));
+        const restParts = parts.filter(p => !this.projectPeriodOnly(p));
+        if (dateParts.length && !currentProj.period) currentProj.period = this.projectPeriodOnly(dateParts[0]);
+        if (restParts.length > 1) {
+          currentProj.role = this.cleanText(restParts[0]);
+          currentProj.tech = this.cleanText(restParts.slice(1).join(', '));
+        } else if (restParts.length === 1) {
+          currentProj.tech = this.cleanText(restParts[0]);
         }
         continue;
       }
@@ -1877,22 +1924,23 @@ class ResumeParser {
       }
 
       if (projDateOnlyRe.test(line)) {
-        if (currentProj && !currentProj.role) {
-          currentProj.role = line;
+        if (currentProj && !currentProj.period) {
+          currentProj.period = line;
         }
         continue;
       }
 
       const inlineProjDate = line.match(trailingDateRe);
       const cleanProjLine = inlineProjDate ? line.slice(0, inlineProjDate.index).trim() : line;
-      const inlineProjRoleDate = inlineProjDate ? (inlineProjDate[1] || inlineProjDate[2] || '').trim() : '';
+      const inlineProjPeriod = inlineProjDate ? (inlineProjDate[1] || inlineProjDate[2] || '').trim() : '';
 
       if (cleanProjLine.length < 95 && !cleanProjLine.endsWith('.')) {
         if (currentProj && (currentProj.bullets.length > 0 || (currentProj.name && currentProj.name !== 'Key Project'))) {
           currentProj = {
             id: 'proj-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
             name: this.cleanText(cleanProjLine),
-            role: inlineProjRoleDate,
+            role: '',
+            period: inlineProjPeriod,
             tech: '',
             link: '',
             bullets: []
@@ -1903,7 +1951,8 @@ class ResumeParser {
             currentProj = {
               id: 'proj-' + Date.now(),
               name: this.cleanText(cleanProjLine),
-              role: inlineProjRoleDate,
+              role: '',
+              period: inlineProjPeriod,
               tech: '',
               link: '',
               bullets: []
@@ -1911,12 +1960,12 @@ class ResumeParser {
             projList.push(currentProj);
           } else {
             currentProj.name = this.cleanText(cleanProjLine);
-            if (inlineProjRoleDate && !currentProj.role) currentProj.role = inlineProjRoleDate;
+            if (inlineProjPeriod && !currentProj.period) currentProj.period = inlineProjPeriod;
           }
         }
       } else {
         if (!currentProj) {
-          currentProj = { id: 'proj-' + Date.now(), name: 'Key Project', role: '', tech: '', link: '', bullets: [] };
+          currentProj = { id: 'proj-' + Date.now(), name: 'Key Project', role: '', period: '', tech: '', link: '', bullets: [] };
           projList.push(currentProj);
         }
         currentProj.bullets.push(this.cleanText(line));
@@ -2397,9 +2446,20 @@ class ResumeParser {
     // Projects: dedupe bullets/fragments and remove non-project interest lines.
     const projectOut = [];
     for (const project of data.projects || []) {
-      const item = { ...project, bullets: dedupeStrings(project.bullets || []).filter(b =>
+      const item = this.normalizeProjectPeriod({ ...project, bullets: dedupeStrings(project.bullets || []).filter(b =>
         !/^(areas of interest|analyze large datasets|data analysis and exploration|statistical knowledge|creating dashboards)/i.test(b)
-      ) };
+      ) });
+      const dateName = this.projectPeriodOnly(item.name);
+      if (dateName) {
+        item.period = item.period || dateName;
+        const prevProj = projectOut[projectOut.length - 1];
+        if (prevProj) {
+          if (!prevProj.period) prevProj.period = item.period;
+          prevProj.bullets = dedupeStrings([...(prevProj.bullets || []), ...item.bullets]);
+          continue;
+        }
+        item.name = 'Key Project';
+      }
       const name = String(item.name || '').trim();
       if (!name || /^(areas of interest|certifications?|education)$/i.test(name) || /\bGPA\b|bootcamp|getting started|practical guide/i.test(name)) continue;
       const isFragment = /^(here|this|the dashboard|types such|analyze large|creating dashboards|data analysis and exploration|statistical knowledge)\b/i.test(name) || /\bwas used\.?$|\bwas$/.test(name);
@@ -2543,7 +2603,7 @@ class ResumeParser {
           title: string, company: string, location: string, period: string, bullets: stringArray
         } } },
         projects: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
-          name: string, role: string, link: string, tech: string, techStack: string, description: string, bullets: stringArray
+          name: string, role: string, period: string, link: string, tech: string, techStack: string, description: string, bullets: stringArray
         } } },
         education: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
           degree: string, institution: string, location: string, year: string
@@ -2575,9 +2635,9 @@ Rules:
 3. Extract all experiences with exact job title, company name, location, and dates.
 4. Every bullet must be a clean, complete individual statement verbatim from the resume.
 5. Group explicitly stated skills into clean Title Case category arrays (e.g., "Technical Skills", "Tools & Platforms", "Soft Skills", "Languages", never raw lowercase keys like "technical") without inventing tools or dropping skills.
-6. Extract ALL projects (name, role/date, link, tech, all bullets), ALL education entries (degrees, PUC/12th, high school, CGPA/percentage, full year range; omit location if already inside institution), and ALL certifications/awards.
+6. Extract ALL projects (name, role, period/date, link, tech, all bullets; a project date goes in period, never in role or name), ALL education entries (degrees, PUC/12th, high school, CGPA/percentage, full year range; omit location if already inside institution), and ALL certifications/awards.
 7. LAYOUT AWARENESS: Read 2-column/sidebar/Canva/table sections independently. NEVER merge Skills, Key Skills, Profile, Languages, Contact, Certifications, or Education text into an experience or project bullet. The name is the person's name, never "CONTACT", "PROFILE", or "RESUME".
-Create one experience entry per employer/role, never one per line or sentence; split accomplishment paragraphs into faithful bullets and do not leave bullets empty when accomplishment text exists. The candidate name and target title are different fields; never put a job title such as Data Analyst in name. Sidebar Education and Certification sections must be extracted even when extracted-text order interleaves columns. Never include reasoning, alternatives or self-correction text in any field. Use the supplied layout blocks and visual/document evidence to resolve columns, sidebars, tables, headers/footers, icons, skill bars, timelines and reading order. Include parseMeta with layoutType, confidence (0-1), warnings and uncertainFields. Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object of Title Case category arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, link, tech, bullets), education (array with degree, institution, location, year), certifications (array of strings or {name, issuer, year}), parseMeta ({layoutType, confidence, warnings, uncertainFields}).`;
+Create one experience entry per employer/role, never one per line or sentence; split accomplishment paragraphs into faithful bullets and do not leave bullets empty when accomplishment text exists. The candidate name and target title are different fields; never put a job title such as Data Analyst in name. Sidebar Education and Certification sections must be extracted even when extracted-text order interleaves columns. Never include reasoning, alternatives or self-correction text in any field. Use the supplied layout blocks and visual/document evidence to resolve columns, sidebars, tables, headers/footers, icons, skill bars, timelines and reading order. Include parseMeta with layoutType, confidence (0-1), warnings and uncertainFields. Output ONLY a raw JSON object with keys: name, targetTitle, email, phone, location, linkedin, github, portfolio, summary, skills (object of Title Case category arrays), experience (array of objects with title, company, location, period, bullets), projects (array with name, role, period, link, tech, bullets), education (array with degree, institution, location, year), certifications (array of strings or {name, issuer, year}), parseMeta ({layoutType, confidence, warnings, uncertainFields}).`;
 
     const parts = [
       { text: systemPrompt },
@@ -2880,7 +2940,7 @@ Create one experience entry per employer/role, never one per line or sentence; s
         period: e.period || '',
         bullets: (e.bullets || []).map((text, bIdx) => ({ bIdx, text }))
       })),
-      projects: (r.projects || []).map(p => ({ name: p.name || '', tech: p.tech || '', bullets: p.bullets || [] })),
+      projects: (r.projects || []).map(p => ({ name: p.name || '', role: p.role || '', period: p.period || '', tech: p.tech || '', bullets: p.bullets || [] })),
       certifications: r.certifications || []
     };
     return this.postAI({
@@ -2909,7 +2969,7 @@ Create one experience entry per employer/role, never one per line or sentence; s
         period: e.period || '', bullets: (e.bullets || []).slice(0, 12)
       })),
       projects: (r.projects || []).map(p => ({
-        name: p.name || '', role: p.role || '', tech: p.tech || '', link: p.link || '',
+        name: p.name || '', role: p.role || '', period: p.period || '', tech: p.tech || '', link: p.link || '',
         bullets: (p.bullets || []).slice(0, 8)
       })),
       education: (r.education || []).map(e => ({
@@ -3030,10 +3090,11 @@ Create one experience entry per employer/role, never one per line or sentence; s
           bullets: Array.isArray(exp.bullets) ? exp.bullets.map(b => this.cleanText(String(b))).filter(b => b.length > 3) : []
         };
       }) : [],
-      projects: Array.isArray(d.projects) ? d.projects.map((proj, idx) => ({
+      projects: Array.isArray(d.projects) ? d.projects.map((proj, idx) => this.normalizeProjectPeriod({
         id: 'proj-ai-' + Date.now() + '-' + idx,
         name: cleanOpt(proj.name),
         role: cleanOpt(proj.role),
+        period: cleanOpt(proj.period || proj.date || proj.duration),
         link: cleanOpt(proj.link),
         tech: cleanOpt(proj.tech || proj.techStack),
         description: cleanOpt(proj.description),
@@ -3208,6 +3269,8 @@ Create one experience entry per employer/role, never one per line or sentence; s
         } else {
           if (!matchAi.link && lProj.link) matchAi.link = lProj.link;
           if (!matchAi.role && lProj.role) matchAi.role = lProj.role;
+          if (!matchAi.period && lProj.period) matchAi.period = lProj.period;
+          if (!matchAi.tech && lProj.tech) matchAi.tech = lProj.tech;
           if (Array.isArray(lProj.bullets)) {
             for (const lb of lProj.bullets) {
               const covered = matchAi.bullets.some(ab => overlapRatio(ab, lb) >= 0.6) || alreadyInAiElsewhere(lb, [], 'projects');

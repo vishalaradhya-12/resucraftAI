@@ -1744,7 +1744,19 @@ class ResuCraftApp {
   }
 
   /* ----------------- CONTENT EDITOR ----------------- */
+  // Migration for resumes parsed before projects had a period field:
+  // an exact-date role/tech (or date glued to the title) becomes the
+  // period, so already-parsed resumes fix themselves on refresh.
+  repairProjectPeriods() {
+    const projects = (this.resumeData && this.resumeData.projects) || [];
+    const normalize = (window.resumeTemplates && window.resumeTemplates.normalizeProject)
+      ? (p) => window.resumeTemplates.normalizeProject(p)
+      : (p) => p;
+    this.resumeData.projects = projects.map(p => ({ ...p, ...normalize(p) }));
+  }
+
   populateEditor() {
+    this.repairProjectPeriods();
     const setVal = (id, val) => {
       const el = document.getElementById(id);
       if (el) el.value = val || '';
@@ -1825,6 +1837,7 @@ class ResuCraftApp {
           id: `proj-${Date.now()}`,
           name: "Innovative System Project",
           role: "Lead Creator",
+          period: "",
           tech: "React, Node.js, AWS",
           link: "github.com/example/project",
           bullets: [
@@ -2492,6 +2505,7 @@ class ResuCraftApp {
         <div class="editor-card-grid">
           <input type="text" class="form-input proj-name-input" value="${this.escapeHtml(proj.name || '')}" placeholder="Project Name" />
           <input type="text" class="form-input proj-role-input" value="${this.escapeHtml(proj.role || '')}" placeholder="Role / Responsibilities" />
+          <input type="text" class="form-input proj-period-input" value="${this.escapeHtml(proj.period || '')}" placeholder="Period / Date (e.g. 07/2026)" />
           <input type="text" class="form-input proj-tech-input" value="${this.escapeHtml(proj.tech || '')}" placeholder="Tech Stack (e.g. Go, Redis, Docker)" />
           <input type="text" class="form-input proj-link-input" value="${this.escapeHtml(proj.link || '')}" placeholder="Link / URL" />
         </div>
@@ -2508,6 +2522,18 @@ class ResuCraftApp {
     container.querySelectorAll('.proj-name-input').forEach((input, idx) => {
       input.addEventListener('input', (e) => {
         this.resumeData.projects[idx].name = e.target.value;
+        this.renderResumePreview();
+      });
+    });
+    container.querySelectorAll('.proj-role-input').forEach((input, idx) => {
+      input.addEventListener('input', (e) => {
+        this.resumeData.projects[idx].role = e.target.value;
+        this.renderResumePreview();
+      });
+    });
+    container.querySelectorAll('.proj-period-input').forEach((input, idx) => {
+      input.addEventListener('input', (e) => {
+        this.resumeData.projects[idx].period = e.target.value;
         this.renderResumePreview();
       });
     });
@@ -2724,19 +2750,33 @@ class ResuCraftApp {
     }
     doc.querySelectorAll('section').forEach(section => {
       const heading = text(section.querySelector('h2, .classic-section-title, .section-title')).toUpperCase();
-      const items = section.querySelectorAll('.classic-exp-item, .exp-item');
+      const items = section.querySelectorAll('.classic-exp-item, .exp-item, .proj-item');
       if (!items.length) return;
       const parsed = Array.from(items).map(item => ({
-        title: text(item.querySelector('.classic-exp-title, .exp-title, h3, strong')),
+        title: text(item.querySelector('.classic-exp-title, .proj-name, .exp-title, h3, strong')),
         company: text(item.querySelector('.classic-exp-company, .exp-company')),
-        period: text(item.querySelector('.classic-exp-period, .exp-period, .exp-date')),
+        role: text(item.querySelector('.proj-role')).replace(/^[•·\s]+/, ''),
+        tech: text(item.querySelector('.proj-tech-list')),
+        period: text(item.querySelector('.classic-proj-period, .proj-period, .classic-exp-period, .exp-period, .exp-date')),
         bullets: Array.from(item.querySelectorAll('li')).map(li => text(li)).filter(Boolean)
       })).filter(x => x.title || x.company || x.bullets.length);
       if (heading.includes('EXPERIENCE') && parsed.length) {
         this.resumeData.experience = parsed.map((x, i) => ({ ...(this.resumeData.experience?.[i] || {}), title: x.title, company: x.company, period: x.period, bullets: x.bullets }));
       }
       if (heading.includes('PROJECT') && parsed.length) {
-        this.resumeData.projects = parsed.map((x, i) => ({ ...(this.resumeData.projects?.[i] || {}), name: x.title, role: x.company, bullets: x.bullets }));
+        this.resumeData.projects = parsed.map((x, i) => {
+          const prev = this.resumeData.projects?.[i] || {};
+          // Classic row is "role • tech"; generic templates split them.
+          const [rowRole, ...rowTech] = (x.company || '').split('•').map(s => s.trim());
+          return {
+            ...prev,
+            name: x.title,
+            role: x.role || rowRole || '',
+            tech: x.tech || rowTech.join(', ') || prev.tech || '',
+            period: x.period || prev.period || '',
+            bullets: x.bullets
+          };
+        });
       }
       if (heading.includes('CERTIFICATION')) {
         const certs = Array.from(section.querySelectorAll('li, .classic-cert-row')).map(el => text(el)).filter(Boolean);
@@ -3072,7 +3112,7 @@ class ResuCraftApp {
     if (this.resumeData.projects && this.resumeData.projects.length > 0) {
       plain += `PROJECTS\n`;
       this.resumeData.projects.forEach(p => {
-        plain += `${p.name}${p.tech ? ` (${p.tech})` : ''}${p.link ? ` - ${p.link}` : ''}\n`;
+        plain += `${p.name}${p.period ? ` (${p.period})` : ''}${p.role ? ` - ${p.role}` : ''}${p.tech ? ` (${p.tech})` : ''}${p.link ? ` - ${p.link}` : ''}\n`;
         if (p.bullets) {
           p.bullets.forEach(b => plain += `• ${b}\n`);
         }
@@ -3886,8 +3926,9 @@ class ResuCraftApp {
     if ((data.projects || []).length) {
       add('Projects', 'Heading1');
       data.projects.forEach(project => {
-        add(project.name, 'Heading2');
-        if (project.tech) add(project.tech);
+        add(`${project.name || ''}${project.period ? ` (${project.period})` : ''}`, 'Heading2');
+        const meta = [project.role, project.tech, project.link].filter(Boolean).join(' • ');
+        if (meta) add(meta);
         (project.bullets || []).forEach(bullet => add(`• ${bullet}`));
       });
     }

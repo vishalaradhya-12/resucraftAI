@@ -308,7 +308,7 @@ COURSES
   // PROJECT must parse cleanly with 10,000+ fixed
   assert.strictEqual(parsed.projects.length, 1, `Expected 1 project, got ${parsed.projects.length}`);
   assert.strictEqual(parsed.projects[0].name, 'Superstore-Sales Analysis');
-  assert.strictEqual(parsed.projects[0].role, '07/2026');
+  assert.strictEqual(parsed.projects[0].period, '07/2026');
   assert.strictEqual(parsed.projects[0].bullets.length, 6, 'Project should have 6 bullets');
   assert.ok(parsed.projects[0].bullets[1].includes('10,000+'), 'Should fix "10, 000+" to "10,000+"');
 
@@ -589,7 +589,7 @@ test('Canva 2-col sidebar PDF splits padded boxes, never uses CONTACTPROFILE as 
   assert.ok(parsed.skills['LINUX'] && parsed.skills['LINUX'].length > 0, 'KEY SKILLS tracked heading must route LINUX into skills');
   assert.strictEqual(parsed.projects.length, 1);
   assert.strictEqual(parsed.projects[0].name, 'Deploying a Static Website on AWS S3 with CloudFront');
-  assert.strictEqual(parsed.projects[0].role, 'APR, 2025');
+  assert.strictEqual(parsed.projects[0].period, 'APR, 2025');
 });
 
 // 17. Direct Guard Against Glued CONTACTPROFILE + Embedded Tracked Header Inside Plain Text
@@ -726,12 +726,12 @@ test('Full Gagana Mattad Canva 2-col resume parses top banner, all 3 education d
   // Projects: all 3 named projects with (APR-2025), (May-2025), (JUN-2025) and 1 description bullet each
   assert.strictEqual(parsed.projects.length, 3, `Expected 3 named projects, got ${parsed.projects.length}: ${JSON.stringify(parsed.projects)}`);
   assert.strictEqual(parsed.projects[0].name, 'Deploying a Static Website on AWS S3 with CloudFront');
-  assert.strictEqual(parsed.projects[0].role, 'APR-2025');
+  assert.strictEqual(parsed.projects[0].period, 'APR-2025');
   assert.strictEqual(parsed.projects[0].bullets.length, 1);
   assert.strictEqual(parsed.projects[1].name, 'Launching a Scalable Web Server on AWS EC2 with Auto Scaling and Load Balancer');
-  assert.strictEqual(parsed.projects[1].role, 'May-2025');
+  assert.strictEqual(parsed.projects[1].period, 'May-2025');
   assert.strictEqual(parsed.projects[2].name, 'CI/CD Pipeline Setup Using GitHub Actions and AWS EC2');
-  assert.strictEqual(parsed.projects[2].role, 'JUN-2025');
+  assert.strictEqual(parsed.projects[2].period, 'JUN-2025');
 
   // Verify tracked-caps collapse works identically on pasted plain text
   const pasteTest = parser.parseText(`G A G A N A  M A T T A D  S\nL I N U X  A D M I N ,  C L O U D  I N F R A ,  D E V O P S\nC O N T A C T\candidate7@example.com`);
@@ -798,7 +798,7 @@ test('Handles wide whitespace spans across column gutters, U+FFFD ligatures, and
   assert.ok(parsed.skills['Tools'].includes('Git-GitHub'), 'U+FFFD ligature hyphen between letters should repair cleanly');
   assert.strictEqual(parsed.projects.length, 2, `Expected 2 distinct projects, got ${parsed.projects.length}`);
   assert.strictEqual(parsed.projects[1].name, 'Launching a Scalable Web Server on AWS EC2 with Auto Scaling and Load Balancer');
-  assert.strictEqual(parsed.projects[1].role, 'May-2025');
+  assert.strictEqual(parsed.projects[1].period, 'May-2025');
 });
 
 // 20. Single-Column Word-Tokenized PDF Must Never False-Split Into 2 Columns (Arlin Regression Guard)
@@ -1740,7 +1740,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_chat_hybrid'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_project_period'));
 });
 
 
@@ -2078,7 +2078,7 @@ test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () =
   assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
   assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
   assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_chat_hybrid') && html.includes('css/styles.css?v=20261223_chat_hybrid'), 'cache-bust version bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_project_period') && html.includes('css/styles.css?v=20261223_project_period'), 'cache-bust version bumped');
   assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
   assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
   assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
@@ -2271,8 +2271,137 @@ test('67. Chat hybrid wiring: consent gating, typing, enable-AI retry, history/c
   assert.ok(app.includes('result.unknown') && app.includes('this.isAiEnabled()'), 'unknown routes by consent state');
   assert.ok(app.includes('applyOperations'), 'AI operations validated locally before applying');
   assert.ok(html.includes('only with your consent'), 'panel copy must be honest about consent');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_chat_hybrid'), 'cache-bust bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_project_period'), 'cache-bust bumped');
   assert.ok(app.includes('add country code +91'), 'chips include realistic follow-up');
+});
+
+
+test('68. Project period: standalone/same-line date parses to period, role-is-date repairs', () => {
+  const v3 = ctx.window.ResumeParserV3;
+  const head = 'Arlin Joshua\nData Analyst\narlin@example.com\nKEY PROJECTS\n';
+  const tail = '\n• Performed end-to-end data analysis using Python, SQL, and Power BI.\n• Cleaned and processed 10,000+ rows of sales data using Pandas.\nCERTIFICATIONS\nData Analytics Course - Q & J Spiders';
+  for (const titleBlock of [
+    'Superstore - Sales Analysis\n07/2026',
+    'Superstore - Sales Analysis 07/2026',
+    'Superstore - Sales Analysis (07/2026)',
+    'Superstore - Sales Analysis\nJan 2026 - Mar 2026'
+  ]) {
+    const expected = titleBlock.includes('Jan') ? 'Jan 2026 - Mar 2026' : '07/2026';
+    const parsed = v3.parseText(head + titleBlock + tail);
+    assert.strictEqual(parsed.projects.length, 1, titleBlock);
+    assert.strictEqual(parsed.projects[0].name, 'Superstore - Sales Analysis', titleBlock);
+    assert.strictEqual(parsed.projects[0].period, expected, titleBlock);
+    assert.strictEqual(parsed.projects[0].role, '', titleBlock);
+    assert.strictEqual(parsed.projects[0].bullets.length, 2, titleBlock);
+  }
+  // Legacy parser: same shapes.
+  let legacy = parser.parseProjects(['Superstore - Sales Analysis', '07/2026', '• Performed analysis using Python.']);
+  assert.strictEqual(legacy[0].period, '07/2026');
+  assert.strictEqual(legacy[0].role, '');
+  legacy = parser.parseProjects(['Superstore - Sales Analysis 07/2026', '• Performed analysis.']);
+  assert.strictEqual(legacy[0].name, 'Superstore - Sales Analysis');
+  assert.strictEqual(legacy[0].period, '07/2026');
+  // Sanitizer + Gemini normalize repair role/tech dates; real role kept.
+  const repaired = v3.sanitize({ projects: [{ name: 'Superstore - Sales Analysis', role: '07/2026', tech: '', bullets: ['Built dashboard.'] }] }, '');
+  assert.strictEqual(repaired.projects[0].period, '07/2026');
+  assert.strictEqual(repaired.projects[0].role, '');
+  const ai = parser.normalizeGeminiOutput({ name: 'X', projects: [{ name: 'Superstore', role: '07/2026', bullets: ['Built it.'] }] });
+  assert.strictEqual(ai.projects[0].period, '07/2026');
+  assert.strictEqual(ai.projects[0].role, '');
+  const legit = parser.normalizeProjectPeriod({ name: 'App', role: 'Lead Developer (2024)', tech: 'Python', period: '' });
+  assert.strictEqual(legit.role, 'Lead Developer (2024)', 'real role containing a date is not stolen');
+  assert.strictEqual(legit.period, '');
+  // Server + client Gemini schema/prompt carry period.
+  const fnSrc = fs.readFileSync('netlify/functions/parse-resume.js', 'utf8');
+  const parserSrc = fs.readFileSync('js/resume-parser.js', 'utf8');
+  assert.ok(fnSrc.includes('period: string') && fnSrc.includes('never put a date in role or name'), 'server schema/prompt period');
+  assert.ok(parserSrc.includes('period: string') && parserSrc.includes('a project date goes in period'), 'client schema/prompt period');
+});
+
+test('69. Project period renders on title row (classic + generic), no standalone date row', () => {
+  const legacyProj = [{ name: 'Superstore - Sales Analysis', role: '07/2026', tech: '', link: 'github.com/ArlinJosh/Superstore-Sales-Analysis', bullets: ['Performed analysis.'] }];
+  const classic = templates.renderClassicProjects(legacyProj, []);
+  const titleRow = classic.match(/<div class="classic-exp-title-row">([\s\S]*?)<\/div>/)[1];
+  assert.ok(titleRow.includes('Superstore - Sales Analysis') && titleRow.includes('classic-proj-period') && titleRow.includes('07/2026'), 'classic title row carries name + period');
+  assert.ok(titleRow.includes('GitHub Repo'), 'classic link stays on title row');
+  assert.ok(!classic.includes('classic-exp-company-row'), 'no role/company row for a bare date');
+  assert.strictEqual((classic.match(/07\/2026/g) || []).length, 1, 'date appears once');
+  const generic = templates.renderProjectsSection(legacyProj, []);
+  const header = generic.match(/<div class="proj-header">([\s\S]*?)<div class="proj-tech-row">|<div class="proj-header">([\s\S]*?)<ul/);
+  assert.ok(generic.includes('proj-period') && generic.includes('07/2026'), 'generic period rendered');
+  assert.ok(generic.indexOf('proj-period') < generic.indexOf('proj-bullets'), 'generic period in header, before bullets');
+  assert.ok(!generic.includes('<em>07/2026</em>'), 'date not rendered as role');
+  // Real role/tech still render below the title row.
+  const withRole = templates.renderClassicProjects([{ name: 'App', role: 'Lead Developer', tech: 'Python', period: '07/2026', bullets: ['Built it.'] }], []);
+  assert.ok(withRole.includes('classic-exp-company-row') && withRole.includes('Lead Developer'), 'real role row preserved');
+  const css = fs.readFileSync('css/resume-templates.css', 'utf8');
+  assert.ok(css.includes('.classic-proj-meta') && css.includes('.proj-period'), 'period CSS present');
+});
+
+test('70. Editor period field, DOCX/plain-text period, inline-sync period wiring', () => {
+  const app = fs.readFileSync('js/app.js', 'utf8');
+  assert.ok(app.includes('proj-period-input') && app.includes("placeholder=\"Period / Date (e.g. 07/2026)\""), 'editor period input');
+  assert.ok(app.includes("querySelectorAll('.proj-period-input')") && app.includes('projects[idx].period = e.target.value'), 'period read back');
+  assert.ok(app.includes("querySelectorAll('.proj-role-input')"), 'role listener bound');
+  assert.ok(app.includes('repairProjectPeriods()') && app.includes('this.repairProjectPeriods();'), 'migration on populate');
+  assert.ok(app.includes('period: ""'), 'add-project default period');
+  assert.ok(app.includes('project.period ? ` (${project.period})`'), 'DOCX heading carries period');
+  assert.ok(app.includes('p.period ? ` (${p.period})`'), 'plain-text copy carries period');
+  assert.ok(app.includes('.classic-proj-period, .proj-period'), 'inline sync reads period element');
+  assert.ok(app.includes("period: x.period || prev.period || ''"), 'inline sync writes period back');
+  const html = fs.readFileSync('index.html', 'utf8');
+  assert.ok(html.includes('js/templates.js?v=20261223_project_period'), 'cache-bust bumped');
+});
+
+test('71. Chat layout complaints, why-guard, set project dates, set_project_dates op', () => {
+  const base = () => ({
+    name: 'Arlin Joshua', location: '', skills: {}, education: [], certifications: [],
+    experience: [{ title: 'Operations & Data Support Intern', company: 'Rats Technologies', period: '', bullets: [] }],
+    projects: [{ name: 'Superstore - Sales Analysis', role: '07/2026', tech: '', bullets: ['Performed analysis.'] }]
+  });
+  // His exact message: sensible answer + data repaired, no company error.
+  let r = chat.applyCommand(base(), 'why project date is down of project title', {});
+  assert.ok(r.ok && !r.unknown, r.reply);
+  assert.ok(!/could not find a company/i.test(r.reply), r.reply);
+  assert.ok(/same row as the title/i.test(r.reply) && r.reply.includes('07/2026'), r.reply);
+  assert.strictEqual(r.data.projects[0].period, '07/2026');
+  assert.strictEqual(r.data.projects[0].role, '');
+  for (const msg of [
+    'why is the date below the project title',
+    'project date should be next to title',
+    'put date beside project name',
+    'move project date up',
+    'date is coming down man'
+  ]) {
+    r = chat.applyCommand(base(), msg, {});
+    assert.ok(r.ok && !/could not find a company/i.test(r.reply), `${msg} -> ${r.reply}`);
+    assert.ok(/title/i.test(r.reply), `${msg} -> ${r.reply}`);
+  }
+  r = chat.applyCommand(base(), 'why company date is below', {});
+  assert.ok(r.ok && /company line/i.test(r.reply), r.reply);
+  // Unknown why-questions route to AI/consent flow, never bogus errors.
+  r = chat.applyCommand(base(), 'why did the parser eat my homework', {});
+  assert.ok(!r.ok && r.unknown && !r.changed, r.reply);
+  r = chat.applyCommand(base(), 'why is my location blank', {});
+  assert.ok(r.ok && /blank/i.test(r.reply), r.reply);
+  // Set project dates, several phrasings.
+  r = chat.applyCommand(base(), 'Superstore project date is 08/2026', {});
+  assert.ok(r.ok && r.data.projects[0].period === '08/2026' && r.data.projects[0].role === '', r.reply);
+  r = chat.applyCommand(base(), 'change project date to July 2026', {});
+  assert.ok(r.ok && r.data.projects[0].period === 'July 2026', r.reply);
+  r = chat.applyCommand(base(), 'Superstore date is 09/2026', {});
+  assert.ok(r.ok && r.data.projects[0].period === '09/2026', r.reply);
+  // Company dates still work and are not stolen by project logic.
+  r = chat.applyCommand(base(), 'Rats Technologies dates are January 2025 to March 2025', {});
+  assert.ok(r.ok && r.data.experience[0].period === 'January 2025 - March 2025', r.reply);
+  // AI operation + server prompt allowlist.
+  r = chat.applyOperations(base(), [{ op: 'set_project_dates', project: 'Superstore', period: '10/2026' }]);
+  assert.ok(r.ok && r.changed && r.data.projects[0].period === '10/2026', r.reply);
+  r = chat.applyOperations(base(), [{ op: 'set_project_dates', project: 'Nope', period: '10/2026' }]);
+  assert.ok(!r.ok && !r.changed, r.reply);
+  const fn = require('../netlify/functions/parse-resume');
+  assert.ok(fn._security.CHAT_SYSTEM_INSTRUCTION.includes('set_project_dates'), 'server prompt allowlists set_project_dates');
+  assert.ok(fn._security.CHAT_SYSTEM_INSTRUCTION.includes('why project date is down'), 'server prompt covers layout question');
 });
 
 runAll();
