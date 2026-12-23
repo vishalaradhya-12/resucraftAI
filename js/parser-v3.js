@@ -357,6 +357,89 @@
     return skills;
   }
 
+  // Cross-role duplicate bullets: an AI/local merge can copy one role's
+  // bullet into another role. Keep a duplicated bullet only under the
+  // entry whose company/title heading most recently precedes it in the
+  // source. If the source genuinely repeats it under several headings,
+  // keep it under each of those. No source evidence -> keep first copy.
+  function dedupeCrossRoleBullets(experience, sourceText) {
+    const entries = experience || [];
+    if (entries.length < 2) return entries;
+    const nearDup = (a, b) => {
+      const na = norm(a), nb = norm(b);
+      if (!na || !nb) return false;
+      if (na === nb) return true;
+      const numTokens = x => new Set(norm(x).split(' ').filter(w => w.length >= 2 || /^\d/.test(w)));
+      const A = numTokens(a), B = numTokens(b);
+      if (Math.min(A.size, B.size) < 5) return false;
+      let hit = 0; for (const w of A) if (B.has(w)) hit++;
+      const jaccard = hit / (A.size + B.size - hit);
+      const containment = hit / Math.min(A.size, B.size);
+      const sizeRatio = Math.min(A.size, B.size) / Math.max(A.size, B.size);
+      return jaccard >= 0.85 || (containment >= 0.92 && sizeRatio >= 0.8);
+    };
+    // Normalized source with per-line offsets, so heading lines can be
+    // distinguished from bullet lines that merely mention a company.
+    const rawLines = String(sourceText || '').split(/\r?\n/);
+    const normLines = rawLines.map(l => norm(l));
+    const lineStarts = []; let joined = '';
+    normLines.forEach(l => { lineStarts.push(joined.length); joined += l + ' '; });
+    const headingOffsets = entries.map(entry => {
+      const company = norm(entry.company || ''), title = norm(entry.title || '');
+      const out = [];
+      normLines.forEach((line, i) => {
+        if (!line || /^[-\u2022*]/.test(clean(rawLines[i]))) return;
+        const words = line.split(' ').length;
+        const companyAt = company.length >= 3 ? line.indexOf(company) : -1;
+        const titleAt = title.length >= 3 ? line.indexOf(title) : -1;
+        if (companyAt >= 0 && (words <= 12 || titleAt >= 0)) out.push({ pos: lineStarts[i] + companyAt, strong: true });
+        else if (titleAt >= 0 && words <= 12) out.push({ pos: lineStarts[i] + titleAt, strong: false });
+      });
+      return out;
+    });
+    const bulletOccurrences = bullet => {
+      const nb = norm(bullet); if (!nb || !joined.trim()) return [];
+      const findAll = phrase => { const hits = []; let at = joined.indexOf(phrase); while (at >= 0) { hits.push(at); at = joined.indexOf(phrase, at + 1); } return hits; };
+      let hits = findAll(nb);
+      if (!hits.length) hits = findAll(nb.split(' ').slice(0, 8).join(' '));
+      if (!hits.length) normLines.forEach((line, i) => { if (line && overlap(bullet, line) >= 0.85) hits.push(lineStarts[i]); });
+      return hits;
+    };
+    const ownerFor = pos => {
+      for (const strongOnly of [true, false]) {
+        let best = -1, bestPos = -1;
+        headingOffsets.forEach((offsets, ei) => offsets.forEach(o => {
+          if (o.pos <= pos && (!strongOnly || o.strong) && o.pos > bestPos) { bestPos = o.pos; best = ei; }
+        }));
+        if (best >= 0) return best;
+      }
+      return -1;
+    };
+    // Cluster exact/near duplicates spanning multiple entries.
+    const items = [];
+    entries.forEach((e, ei) => (e.bullets || []).forEach((b, bi) => items.push({ ei, bi, text: b })));
+    const clustered = new Set(), removals = new Set(), additions = [];
+    items.forEach((item, idx) => {
+      if (clustered.has(idx)) return;
+      const cluster = [item]; clustered.add(idx);
+      items.forEach((other, j) => { if (j > idx && nearDup(item.text, other.text)) { cluster.push(other); clustered.add(j); } });
+      const entryIdx = [...new Set(cluster.map(c => c.ei))];
+      if (entryIdx.length < 2) return;
+      const owners = new Set();
+      cluster.forEach(c => bulletOccurrences(c.text).forEach(pos => { const o = ownerFor(pos); if (o >= 0) owners.add(o); }));
+      if (!owners.size) {
+        cluster.filter(c => c.ei !== entryIdx[0]).forEach(c => removals.add(c.ei + ':' + c.bi));
+        return;
+      }
+      cluster.filter(c => !owners.has(c.ei)).forEach(c => removals.add(c.ei + ':' + c.bi));
+      const longest = cluster.map(c => c.text).sort((a, b) => b.length - a.length)[0];
+      owners.forEach(o => { if (!entryIdx.includes(o)) additions.push({ ei: o, text: longest }); });
+    });
+    entries.forEach((e, ei) => { e.bullets = (e.bullets || []).filter((b, bi) => !removals.has(ei + ':' + bi)); });
+    additions.forEach(a => { if (!entries[a.ei].bullets.some(b => nearDup(b, a.text))) entries[a.ei].bullets.push(a.text); });
+    return entries;
+  }
+
   function sanitize(parsed,sourceText,labelled){
     if(!parsed)return parsed;
     const data={...parsed,skills:parsed.skills&&typeof parsed.skills==='object'?{...parsed.skills}:parsed.skills,experience:(parsed.experience||[]).map(e=>({...e,bullets:[...(e.bullets||[])]} )),projects:(parsed.projects||[]).map(p=>({...p,bullets:[...(p.bullets||[])]} )),education:(parsed.education||[]).map(e=>({...e})),certifications:[...(parsed.certifications||[])]};
@@ -395,7 +478,7 @@
       if(match){ if(!match.company)match.company=item.company; if(!match.period)match.period=item.period; if(!match.title||COMPANY_RE.test(match.title))match.title=item.title||match.title; match.bullets=dedupeStrings([...match.bullets,...item.bullets]); }
       else expOut.push(item);
     }
-    data.experience=expOut;
+    data.experience=dedupeCrossRoleBullets(expOut,source);
     const projOut=[];
     const mergeIntoPrev=(prev,item,extraBullets)=>{
       if(item.role&&!prev.role)prev.role=item.role;
@@ -532,7 +615,7 @@
   }
   const parseText=(text,labelled)=>parseLines(textToLines(text),text,labelled);
   const parseLayout=(layout,fallbackText,labelled)=>parseLines(segmentLayout(layout,fallbackText),fallbackText,labelled);
-  const api={parseText,parseLayout,parseLines,segmentLayout,layoutToOrderedText,splitSections,classifyHeading,sanitize,scoreCandidate,selectCandidate,parseExperience,parseProjects,parseEducation,parseCertifications,parseSkills};
+  const api={parseText,parseLayout,parseLines,segmentLayout,layoutToOrderedText,splitSections,classifyHeading,sanitize,dedupeCrossRoleBullets,scoreCandidate,selectCandidate,parseExperience,parseProjects,parseEducation,parseCertifications,parseSkills};
   global.ResumeParserV3=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

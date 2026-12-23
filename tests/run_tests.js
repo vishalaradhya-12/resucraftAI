@@ -1740,7 +1740,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_flash_high'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_cross_role_dedupe'));
 });
 
 
@@ -2078,7 +2078,7 @@ test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () =
   assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
   assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
   assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_flash_high') && html.includes('css/styles.css?v=20261223_flash_high'), 'cache-bust version bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_cross_role_dedupe') && html.includes('css/styles.css?v=20261223_cross_role_dedupe'), 'cache-bust version bumped');
   assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
   assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
   assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
@@ -2271,7 +2271,7 @@ test('67. Chat hybrid wiring: consent gating, typing, enable-AI retry, history/c
   assert.ok(app.includes('result.unknown') && app.includes('this.isAiEnabled()'), 'unknown routes by consent state');
   assert.ok(app.includes('applyOperations'), 'AI operations validated locally before applying');
   assert.ok(html.includes('only with your consent'), 'panel copy must be honest about consent');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_flash_high'), 'cache-bust bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_cross_role_dedupe'), 'cache-bust bumped');
   assert.ok(app.includes('add country code +91'), 'chips include realistic follow-up');
 });
 
@@ -2350,7 +2350,7 @@ test('70. Editor period field, DOCX/plain-text period, inline-sync period wiring
   assert.ok(app.includes('.classic-proj-period, .proj-period'), 'inline sync reads period element');
   assert.ok(app.includes("period: x.period || prev.period || ''"), 'inline sync writes period back');
   const html = fs.readFileSync('index.html', 'utf8');
-  assert.ok(html.includes('js/templates.js?v=20261223_flash_high'), 'cache-bust bumped');
+  assert.ok(html.includes('js/templates.js?v=20261223_cross_role_dedupe'), 'cache-bust bumped');
 });
 
 test('71. Chat layout complaints, why-guard, set project dates, set_project_dates op', () => {
@@ -2415,6 +2415,53 @@ test('72. Old Flash models with HIGH thinking, no minimal/budget0', () => {
     assert.ok(src.includes("thinkingLevel: 'HIGH'"), f + ' HIGH thinking');
     assert.ok(src.includes('thinkingBudget: 8192'), f + ' 2.5 budget 8192');
   }
+});
+
+// 73. Cross-role duplicate bullet: source heading decides the owner
+test('73. Cross-role duplicate bullet kept only under source-heading owner', () => {
+  const v3 = ctx.window.ResumeParserV3;
+  const source = [
+    'PRIYA NAIR', 'Data Analyst', 'EXPERIENCE',
+    'Senior Data Analyst — RetailCo', 'January 2022 - Present',
+    '- Built sales dashboards used by 120 store managers.',
+    '- Reduced weekly reporting time by 6 hours through automation.',
+    'Data Analyst — ShopKart', 'June 2020 - December 2021',
+    '- Analysed funnel conversion and improved checkout completion by 8%.'
+  ].join('\n');
+  const dup = 'Analysed funnel conversion and improved checkout completion by 8%.';
+  const make = () => ({ name: 'PRIYA NAIR', experience: [
+    { title: 'Senior Data Analyst', company: 'RetailCo', period: 'January 2022 - Present',
+      bullets: ['Built sales dashboards used by 120 store managers.', 'Reduced weekly reporting time by 6 hours through automation.', dup] },
+    { title: 'Data Analyst', company: 'ShopKart', period: 'June 2020 - December 2021', bullets: [dup] }
+  ] });
+  // Exact duplicate copied into the earlier role: removed there, kept in ShopKart.
+  let out = v3.sanitize(make(), source);
+  assert.strictEqual(out.experience[0].bullets.length, 2, 'RetailCo keeps only its own bullets');
+  assert.deepStrictEqual([...out.experience[1].bullets], [dup], 'ShopKart keeps the bullet');
+  // Near-duplicate wording in the wrong role is also removed.
+  const near = make(); near.experience[0].bullets[2] = 'Analysed funnel conversion and improved checkout completion by 8 percent.';
+  out = v3.sanitize(near, source);
+  assert.strictEqual(out.experience[0].bullets.length, 2, 'near-duplicate removed from RetailCo');
+  assert.strictEqual(out.experience[1].bullets.length, 1);
+  // No source evidence: fallback keeps the first copy only.
+  out = v3.sanitize(make(), '');
+  assert.strictEqual(out.experience[0].bullets.length, 3, 'fallback keeps first');
+  assert.strictEqual(out.experience[1].bullets.length, 0, 'fallback drops later copy');
+  // Legitimately distinct bullets (different metric) are never deleted.
+  out = v3.sanitize({ experience: [
+    { title: 'Senior Data Analyst', company: 'RetailCo', bullets: ['Improved checkout completion by 8% through funnel analysis work.'] },
+    { title: 'Data Analyst', company: 'ShopKart', bullets: ['Improved checkout completion by 12% through funnel analysis work.'] }
+  ] }, '');
+  assert.strictEqual(out.experience[0].bullets.length, 1);
+  assert.strictEqual(out.experience[1].bullets.length, 1, 'distinct metric bullet kept');
+  // Source genuinely repeating a bullet under both headings keeps both.
+  const repeatSource = 'EXPERIENCE\nSenior Data Analyst — RetailCo\n- Mentored four junior analysts on SQL and dashboard design.\nData Analyst — ShopKart\n- Mentored four junior analysts on SQL and dashboard design.';
+  out = v3.sanitize({ experience: [
+    { title: 'Senior Data Analyst', company: 'RetailCo', bullets: ['Mentored four junior analysts on SQL and dashboard design.'] },
+    { title: 'Data Analyst', company: 'ShopKart', bullets: ['Mentored four junior analysts on SQL and dashboard design.'] }
+  ] }, repeatSource);
+  assert.strictEqual(out.experience[0].bullets.length, 1, 'genuine repeat kept in first role');
+  assert.strictEqual(out.experience[1].bullets.length, 1, 'genuine repeat kept in second role');
 });
 
 runAll();
