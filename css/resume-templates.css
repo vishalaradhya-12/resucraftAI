@@ -152,7 +152,9 @@ strong.kw-bold,
 strong.phrase-bold,
 .phrase-bold,
 strong.metric-bold,
-.metric-bold {
+.metric-bold,
+strong.tool-bold,
+.tool-bold {
   font-weight: 700 !important;
   color: #0f172a;
 }
@@ -989,6 +991,7 @@ mark.kw-matched {
   b,
   .kw-bold,
   .metric-bold,
+  .tool-bold,
   .phrase-bold,
   .classic-cat-name,
   .classic-exp-title {

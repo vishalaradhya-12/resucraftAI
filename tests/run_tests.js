@@ -1740,7 +1740,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_confirm_add'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_auto_bold'));
 });
 
 
@@ -2078,7 +2078,7 @@ test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () =
   assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
   assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
   assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_confirm_add') && html.includes('css/styles.css?v=20261223_confirm_add'), 'cache-bust version bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_auto_bold') && html.includes('css/styles.css?v=20261223_auto_bold'), 'cache-bust version bumped');
   assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
   assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
   assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
@@ -2271,7 +2271,7 @@ test('67. Chat hybrid wiring: consent gating, typing, enable-AI retry, history/c
   assert.ok(app.includes('result.unknown') && app.includes('this.isAiEnabled()'), 'unknown routes by consent state');
   assert.ok(app.includes('applyOperations'), 'AI operations validated locally before applying');
   assert.ok(html.includes('only with your consent'), 'panel copy must be honest about consent');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_confirm_add'), 'cache-bust bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_auto_bold'), 'cache-bust bumped');
   assert.ok(app.includes('add country code +91'), 'chips include realistic follow-up');
 });
 
@@ -2350,7 +2350,7 @@ test('70. Editor period field, DOCX/plain-text period, inline-sync period wiring
   assert.ok(app.includes('.classic-proj-period, .proj-period'), 'inline sync reads period element');
   assert.ok(app.includes("period: x.period || prev.period || ''"), 'inline sync writes period back');
   const html = fs.readFileSync('index.html', 'utf8');
-  assert.ok(html.includes('js/templates.js?v=20261223_confirm_add'), 'cache-bust bumped');
+  assert.ok(html.includes('js/templates.js?v=20261223_auto_bold'), 'cache-bust bumped');
 });
 
 test('71. Chat layout complaints, why-guard, set project dates, set_project_dates op', () => {
@@ -2510,7 +2510,7 @@ test('74. Inline bold/italic/underline persist across all templates safely', () 
     'template switch syncs inline edits first');
   const css = fs.readFileSync('css/resume-templates.css', 'utf8');
   assert.ok(/\.tpl-tech \.summary-text \{[^}]*text-align: left/.test(css), 'Tech summary not justified');
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261223_confirm_add'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261223_auto_bold'), 'cache-bust bumped');
 });
 
 
@@ -2573,7 +2573,60 @@ test('75. Confirm-to-add: ticked gap skill added, unticked stays out, upskilling
   assert.ok(/surface them via skillsToAdd/i.test(fn._security.TAILOR_FULL_SYSTEM_INSTRUCTION), 'surface evidenced skills');
   assert.ok(/BI dashboarding/.test(fn._security.TAILOR_FULL_SYSTEM_INSTRUCTION), 'adjacent generic framing');
   assert.ok(/KEYWORD MIRRORING/.test(fn._security.TAILOR_SYSTEM_INSTRUCTION), 'bullet mirroring');
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/app.js?v=20261223_confirm_add'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/app.js?v=20261223_auto_bold'), 'cache-bust bumped');
+});
+
+// 76. Auto-bold important words: tools, metrics, capped density
+test('76. Auto-bold tools/metrics in bullets+summary, capped, no full-line bold', () => {
+  const b1 = templates.processText('Built a Python-based GUI automation tool integrated with a C++ backend to replace manual XML-based workflows for hierarchical browser view creation in HyperMesh, reducing configuration effort by ~40-50% and setup errors by ~35-40%.', []);
+  for (const w of ['Python', 'C++', 'XML', 'HyperMesh']) {
+    assert.ok(b1.includes(`<strong class="tool-bold">${w}</strong>`), w + ' bold: ' + b1);
+  }
+  assert.ok(b1.includes('<strong class="metric-bold">~40-50%</strong>'), 'range metric bold: ' + b1);
+  assert.ok(!/<strong[^>]*>Built a/.test(b1) && !/<strong[^>]*>reducing configuration effort/.test(b1), 'plain words not bold');
+  const b2 = templates.processText('Engineered a REST-like JSON-based IPC interface between Python GUI and C++ backend for structured data exchange across production simulation workflows and model synchronization.', []);
+  for (const w of ['REST', 'JSON', 'IPC', 'Python', 'C++']) {
+    assert.ok(b2.includes(`<strong class="tool-bold">${w}</strong>`), w + ' bold: ' + b2);
+  }
+  // Wrapped continuation line must not bold wholesale.
+  const b3 = templates.processText('Refactored performance-critical C++ modules to optimize memory allocation and algorithmic efficiency, contributing to ~10-15% improvement in application performance stability on production builds.', []);
+  assert.ok(b3.includes('<strong class="tool-bold">C++</strong>'), 'C++ bold');
+  assert.ok(!/<strong[^>]*>[^<]{60,}<\/strong>/.test(b3), 'no long/full-line bold span: ' + b3);
+  // Density cap: at most 6 bold spans per bullet.
+  const dense = templates.processText('Used Python, SQL, AWS, Docker, Kubernetes, Terraform, Jenkins, Git, Linux and Redis to cut latency by 30% across 12 regions for platform teams.', []);
+  assert.ok((dense.match(/<strong/g) || []).length <= 6, 'span cap: ' + dense);
+  // Acronym words in lowercase prose are not bolded as tools.
+  const prose = templates.processText('Took rest breaks and improved json handling documentation quality across the wider engineering organisation over several release cycles.', []);
+  assert.ok(!prose.includes('>rest</strong>'), 'lowercase rest not REST: ' + prose);
+  // ATS text unchanged once tags stripped.
+  const strip = h => h.replace(/<[^>]*>/g, '');
+  assert.strictEqual(strip(b1), 'Built a Python-based GUI automation tool integrated with a C++ backend to replace manual XML-based workflows for hierarchical browser view creation in HyperMesh, reducing configuration effort by ~40-50% and setup errors by ~35-40%.');
+  // Resume's own skills bold even if not in ontology/lexicon.
+  const data = {
+    name: 'Test Candidate', targetTitle: 'Engineer', email: 't@example.com',
+    summary: 'Software Engineer with 2 years building BrowserStudio automation in Python and C++ for HyperMesh users.',
+    skills: { Core: ['BrowserStudio', 'Python', 'C++'] },
+    experience: [{ title: 'Intern', company: 'Altair', period: '2024 - 2025',
+      bullets: ['Built BrowserStudio workflows in Python, reducing setup effort by 45% for engineers.'] }],
+    projects: [{ name: 'CloudCare', role: 'Dev', tech: 'AWS EC2, Lambda', period: '2025',
+      bullets: ['Deployed services on AWS using EC2 and Lambda, cutting deployment time by 60%.'] }],
+    education: [], certifications: []
+  };
+  for (const tpl of ['classic-ats', 'tech', 'executive', 'minimal', 'nordic']) {
+    templates.setTemplate(tpl);
+    const out = templates.render(data, []);
+    assert.ok(out.includes('<strong class="tool-bold">BrowserStudio</strong>'), tpl + ' own-skill bold');
+    assert.ok(out.includes('<strong class="tool-bold">Python</strong>'), tpl + ' Python bold');
+    assert.ok(out.includes('<strong class="metric-bold">45%</strong>'), tpl + ' metric bold');
+    assert.ok(out.includes('<strong class="tool-bold">Lambda</strong>'), tpl + ' project tech bold');
+  }
+  // User inline formatting still wins over auto-bold.
+  const user = templates.renderRichText('Built Python tools for engineers.', '<b>Built</b> Python tools for engineers.', []);
+  assert.strictEqual(user, '<strong>Built</strong> Python tools for engineers.');
+  // XSS payload stays escaped.
+  const evil = templates.processText('Built Python <script>alert(1)</script> tools reducing errors by 20% across teams.', []);
+  assert.ok(!evil.includes('<script>'), 'no script injection: ' + evil);
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261223_auto_bold'), 'cache-bust bumped');
 });
 
 runAll();

@@ -49,153 +49,185 @@ class ResumeTemplates {
     this.highlightKeywords = enabled;
   }
 
+  // Curated tools/tech the skill ontology does not cover yet (SWE,
+  // cloud, CAD/CAE). Ontology + the resume's own skills are merged in
+  // at render time; this list only fills well-known gaps.
+  static get TECH_TERMS() {
+    return [
+      'C++', 'C#', 'Java', 'Go', 'Rust', 'Kotlin', 'Swift', 'PHP', 'Ruby', 'Scala',
+      'React', 'Angular', 'Vue.js', 'Node.js', 'Express', 'Django', 'Flask', 'Spring Boot',
+      'Tkinter', 'Qt', 'REST', 'REST API', 'GraphQL', 'JSON', 'XML', 'IPC', 'gRPC',
+      'HyperMesh', 'ANSYS', 'Abaqus', 'SolidWorks', 'CATIA', 'AutoCAD', 'FEM',
+      'AWS', 'EC2', 'S3', 'RDS', 'Lambda', 'IAM', 'CloudFormation', 'Azure', 'GCP',
+      'Docker', 'Kubernetes', 'Terraform', 'Jenkins', 'CI/CD', 'Git', 'GitHub', 'GitLab',
+      'Linux', 'Bash', 'PowerShell', 'MySQL', 'PostgreSQL', 'MongoDB', 'Redis',
+      'Kafka', 'Spark', 'Hadoop', 'Airflow', 'dbt', 'Snowflake', 'BigQuery', 'Databricks',
+      'Python', 'SQL', 'TypeScript', 'JavaScript', 'HTML', 'CSS', 'Selenium', 'Pytest',
+      'Unit Testing', 'Regression Testing', 'Performance Tuning', 'Microservices', 'DevOps'
+    ];
+  }
+
+  // Terms from the resume's own Skills section (+ project tech), so a
+  // tool the candidate actually listed gets bolded wherever it appears.
+  collectResumeSkillTerms(data) {
+    const terms = new Set();
+    const add = (raw) => {
+      String(raw || '').split(/[,;/|()]+/).forEach(part => {
+        const t = part.replace(/\s+/g, ' ').trim();
+        if (t.length >= 2 && t.length <= 40 && t.split(' ').length <= 4 &&
+            !/^(and|the|tools|platforms|skills|core|other|etc)$/i.test(t)) terms.add(t);
+      });
+    };
+    const skills = data && data.skills;
+    if (Array.isArray(skills)) skills.forEach(add);
+    else if (skills && typeof skills === 'object') Object.values(skills).flat().forEach(add);
+    (data && data.projects || []).forEach(p => add(p && p.tech));
+    return [...terms];
+  }
+
+  boldTermSet() {
+    const terms = new Map(); // lower -> term
+    const add = (t) => {
+      const clean = String(t || '').replace(/\s+/g, ' ').trim();
+      if (clean.length < 2 || clean.length > 45 || clean.split(' ').length > 4) return;
+      if (/^(r|data|management|analytics|reporting|tools|platforms|skills|core|other)$/i.test(clean)) return;
+      if (!terms.has(clean.toLowerCase())) terms.set(clean.toLowerCase(), clean);
+    };
+    ResumeTemplates.TECH_TERMS.forEach(add);
+    try {
+      const ontology = (typeof window !== 'undefined' && window.resumeEngine && window.resumeEngine.ontology) || [];
+      ontology.forEach(e => {
+        if (!e) return;
+        add(String(e.canonical || '').replace(/\s*\([^)]*\)\s*/g, ' '));
+        String(e.canonical || '').split(/\s*&\s*/).forEach(add);
+        (e.aliases || []).forEach(a => { if (String(a).trim().length >= 3) add(a); });
+      });
+    } catch (e) { /* ontology optional */ }
+    (this.resumeSkillTerms || []).forEach(add);
+    return [...terms.values()].sort((a, b) => b.length - a.length);
+  }
+
   /**
-   * Highlights & bolds high-impact business metrics, ROI figures, and matched JD keywords
-   * ensuring commanding visual hierarchy for recruiter 6-second scans & ATS readability
-   */
-  /**
-   * Autonomous Semantic Phrase-Chunk Bolding Engine
-   * Intelligently detects and bolds high-impact sentence bits, ROI clauses, action metrics,
-   * technical pipeline architectures, and credentials just like in professional executive resumes.
+   * Auto-bolding for recruiter scans: metrics, recognised tools/skills
+   * (ontology + resume's own skills + JD keywords) and short key
+   * phrases in summary/bullets. Span-capped so a bullet never turns
+   * into a wall of bold: max 6 spans/bullet (8 in summary), no span
+   * over 8 words, bolded text at most ~40% of the line. Plain text
+   * is unchanged (tags only), so ATS extraction sees identical words.
    */
   processText(text, matchedKeywords = [], context = 'bullet') {
     if (!text) return "";
-    let cleanText = String(text)
+    const cleanText = String(text)
       .replace(/<[^>]*>?/gm, '')
       .replace(/">/g, '')
       .replace(/&nbsp;/g, ' ')
       .trim();
+    if (!cleanText) return "";
 
-    // Escape HTML first to prevent any script injection
-    let escapedText = this.escapeHtml(cleanText);
-
-    // Context detection: summary vs bullet vs skill
-    const isSummary = context === 'summary' || (context !== 'skill' && context !== false && (escapedText.length > 120 && (escapedText.includes('experience in') || escapedText.includes('specialising in') || escapedText.includes('specializing in') || escapedText.includes('Skilled in'))));
+    const isSummary = context === 'summary' || (context !== 'skill' && context !== false && (cleanText.length > 120 && /(experience in|speciali[sz]ing in|Skilled in)/i.test(cleanText)));
     const isSkill = context === 'skill' || context === false;
-
-    const candidates = [];
-
-    if (isSummary) {
-      // 1. Experience duration (e.g. "3+ years")
-      const expMatch = escapedText.match(/\b\d+\+?\s+years\b/i);
-      if (expMatch) candidates.push(expMatch[0]);
-
-      // 2. Specializing in ... clause (e.g. "inventory, merchandising and sales analytics")
-      const specMatch = escapedText.match(/speciali[sz]ing in\s+([^.]+?)(?=\.\s*Skilled|\.\s*[A-Z]|$)/i);
-      if (specMatch) candidates.push(specMatch[1].trim());
-
-      // 3. Skilled in [Tools] (e.g. "SQL, Python, Power BI and Excel")
-      const skillMatch = escapedText.match(/Skilled in\s+([^.]+?)(?=,\s*with hands-on|\.\s*[A-Z]|$)/i);
-      if (skillMatch) candidates.push(skillMatch[1].trim());
-
-      // 4. Hands-on work in [competencies] (e.g. "sales velocity, stock ageing and sell-through analysis, demand analysis, KPI reporting and dashboard automation")
-      const handsOnMatch = escapedText.match(/(?:hands-on work in|hands-on experience in)\s+([^.]+?)(?=\.\s*[A-Z]|$)/i);
-      if (handsOnMatch) candidates.push(handsOnMatch[1].trim());
-
-      // 5. Degrees (e.g. "M.Tech in Big Data Analytics")
-      const degreeMatch = escapedText.match(/(?:M\.?Tech|B\.?E\.?|B\.?Tech|Master of|Bachelor of)\s+in\s+[^,;.\n]+?(?=\s+and|\s+&|,\s*|\.\s*|$)/i);
-      if (degreeMatch) candidates.push(degreeMatch[0].trim());
-
-      // 6. Certifications (e.g. "Microsoft PL-300 certified")
-      const certMatch = escapedText.match(/(?:Microsoft\s+)?PL-300(?:\s+certified)?|Microsoft Certified:[^,;.]+/i);
-      if (certMatch) candidates.push(certMatch[0].trim());
-    } else if (!isSkill) {
-      // BULLET & PROJECT CONTEXT
-
-      // Rule 1: Action + Metric at start (e.g. "Improved inventory turnover by 12%", "Reduced excess inventory exposure by 15%")
-      const startActionMetric = escapedText.match(/^(?:Improved|Reduced|Increased|Boosted|Decreased|Expanded|Accelerated|Optimized|Elevated|Enhanced|Scaled|Grew)\s+[^,;\n]+?\s+(?:by|to)\s+\d+(?:\.\d+)?%/i);
-      if (startActionMetric) candidates.push(startActionMetric[0]);
-
-      // Rule 2: Financial Currency + opportunity / sales (e.g. "₹1.2 Cr of excess inventory and working capital opportunities", "₹2 Cr in potential sales")
-      const finMatch = escapedText.match(/(?:₹|\$|€|£)\s?[\d.,]+\s?(?:Cr|Crore|Lakh|k|M|B)?\s+(?:of|in)\s+[^,;.\n]+?(?:opportunities|savings|revenue|sales|pipeline|cost reduction|working capital[a-zA-Z\s]*?)(?=\s+(?:through|across|by|using|in order to|helping)\b|[,.]|$)/i);
-      if (finMatch) candidates.push(finMatch[0]);
-
-      // Rule 3: Outcome percentage clauses (e.g. "15% improvement in operational efficiency", "20% improvement in communication efficiency")
-      const pctOutcome = escapedText.match(/\b\d+(?:\.\d+)?%\s+(?:improvement|increase|reduction|growth|efficiency|boost|surge|gain)\s+(?:in|of)\s+[^,;.\n]+?(?=\s+(?:over|under|against|than|through|by|via|using|with|during|among|across)\b|[,.]|$)/i);
-      if (pctOutcome) candidates.push(pctOutcome[0]);
-
-      // Rule 4: Active outcome verb + metric (e.g. "improving data accuracy, consistency and reporting reliability by 25%", "lift top-design availability by 10%", "helping reduce negative feedback by 10%")
-      const activeOutcomeMatches = escapedText.matchAll(/(?:(?:helping\s+)?(?:reduce|lift|improving|enhancing|boosting|increasing|reducing|cutting|saving|elevating|mitigating))\s+[a-zA-Z0-9\s,&/()-]+?\s+by\s+\d+(?:\.\d+)?%/gi);
-      for (const m of activeOutcomeMatches) {
-        candidates.push(m[0].trim());
+    const spans = []; // {start,end,cls,priority}
+    const push = (start, end, cls, priority) => {
+      if (start < 0 || end <= start) return;
+      const words = cleanText.slice(start, end).trim().split(/\s+/).length;
+      if (words > 8 || end - start > 70) return; // never bold a clause/line
+      spans.push({ start, end, cls, priority });
+    };
+    const pushMatches = (regex, cls, priority, group = 0) => {
+      for (const m of cleanText.matchAll(regex)) {
+        const val = m[group];
+        if (!val) continue;
+        const start = group === 0 ? m.index : m.index + m[0].indexOf(val);
+        push(start, start + val.length, cls, priority);
       }
+    };
 
-      // Rule 5: Technical Model / Pipeline / Architecture clauses (e.g. "Built predictive models using scikit-learn and XGBoost")
-      const builtModel = escapedText.match(/\bBuilt\s+(?:predictive models|predictive machine learning models|data pipelines|analytics pipelines|ETL pipelines|ML models|dashboards)\s+(?:using|leveraging)\s+[^,;.\n]+?(?=\s+(?:to forecast|to reduce|to automate|for|helping|applying)\b|[,.]|$)/i);
-      if (builtModel) candidates.push(builtModel[0]);
+    if (!isSkill) {
+      // 1. Metrics: ranges, %, currency, multipliers, counts with units.
+      pushMatches(/~?\d+(?:\.\d+)?\s*[–—-]\s*\d+(?:\.\d+)?\s*%/g, 'metric-bold', 100);
+      pushMatches(/(?:₹|\$|€|£)\s?[\d.,]+\s?(?:Cr|Crore|Lakh|k|K|M|B|million|billion)?\b/g, 'metric-bold', 100);
+      pushMatches(/\b\d+(?:\.\d+)?\s*%/g, 'metric-bold', 100);
+      pushMatches(/\b\d+(?:\.\d+)?x\b/gi, 'metric-bold', 100);
+      pushMatches(/\b\d+\+?\s+(?:years?|months?)\b/gi, 'metric-bold', 95);
+      pushMatches(/\b\d[\d.,]*\s?[kKmMbB]\+?\b/g, 'metric-bold', 95);
+      pushMatches(/\b\d[\d.,]*\+?\s+(?:core\s+|key\s+|major\s+)?(?:SKUs?|stores?|users?|customers?|records?|transactions?|reviews?|modules?|engineers?|teams?|projects?|dashboards?|reports?|hours?|days?|weeks?|clients?|markets?|categories|products?|items?|requests?|queries|pipelines?)\b/gi, 'metric-bold', 90);
 
-      // Dashboard + Cloud platform architectures (e.g. "Amazon QuickSight dashboards on AWS Redshift and S3")
-      const dashArch = escapedText.match(/\b(?:Amazon QuickSight|Power BI|Tableau)\s+dashboards\s+on\s+[^,;.\n]+?(?=\s+(?:for|to|helping)\b|[,.]|$)/i);
-      if (dashArch) candidates.push(dashArch[0]);
+      // Short bullets: metrics only, no tool/phrase bolding noise.
+      const shortBullet = !isSummary && cleanText.length < 40;
+      if (!shortBullet) {
+        // 2. Tools / technologies / skills (ontology + own skills).
+        const terms = this.boldTermSet();
+        if (terms.length) {
+          const pattern = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+          // Acronyms (AWS, REST, JSON, IPC, SQL) must appear uppercase
+          // in the text; proper-name tools match case-insensitively.
+          const re = new RegExp(`(?<![A-Za-z0-9+#.])(?:${pattern})(?![A-Za-z0-9+#])`, 'gi');
+          for (const m of cleanText.matchAll(re)) {
+            const val = m[0];
+            const isAcronym = /^[A-Z][A-Z0-9+#]{1,5}$/.test(val.replace(/[^A-Za-z0-9+#]/g, '')) && val === val.toUpperCase();
+            const canonical = terms.find(t => t.toLowerCase() === val.toLowerCase()) || '';
+            const canonicalAcronym = /^[A-Z][A-Z0-9+#]{1,5}$/.test(canonical) && canonical === canonical.toUpperCase();
+            if (canonicalAcronym && !isAcronym) continue; // "rest" the word != REST
+            push(m.index, m.index + val.length, 'tool-bold', 80);
+          }
+        }
 
-      // End-to-end data pipeline builds (e.g. "Built Python (pandas, NumPy) and Power BI analytics pipelines")
-      const builtPipeline = escapedText.match(/\b(?:Built|Architected)\s+[A-Za-z0-9\s(),-]+?(?:analytics pipelines|ETL pipelines|data pipelines)(?=\s+(?:for|to|incorporating)\b|[,.]|$)/i);
-      if (builtPipeline) candidates.push(builtPipeline[0]);
-
-      // Flagship governance or data initiatives (e.g. "Spearheaded Data Quality Management and Data Governance protocols")
-      const flagshipInitiative = escapedText.match(/^(?:Spearheaded|Established)\s+(?:enterprise\s+)?[A-Z][a-zA-Z\s(),&/]+?(?:protocols|standards|frameworks|initiatives)(?=\s+(?:across|in|by|for)\b|[,.]|$)/i);
-      if (flagshipInitiative) candidates.push(flagshipInitiative[0]);
-
-      // Rule 6: Volume scale count + context (e.g. "25K+ SKUs", "200K+ customer reviews using NLP")
-      const volumeCount = escapedText.match(/\b\d+[\d.,]*[kKmMbB]?\+?\s+(?:customer reviews(?:\s+using\s+[a-zA-Z\s,]+)?|active users|records|transactions|SKUs?)\b/i);
-      if (volumeCount) candidates.push(volumeCount[0]);
-
-      // Rule 7: Operational wins (e.g. "reducing delays")
-      const opWin = escapedText.match(/\b(?:reducing delays|preventing stockouts|eliminating bottlenecks)\b/i);
-      if (opWin) candidates.push(opWin[0]);
+        // 3. Short key phrases (existing domain rules, length-capped
+        //    by push() so wrapped lines never bold wholesale).
+        if (isSummary) {
+          pushMatches(/(?:M\.?Tech|B\.?E\.?|B\.?Tech|Master of|Bachelor of)\s+in\s+[^,;.\n]+?(?=\s+and|\s+&|,\s*|\.\s*|$)/gi, 'phrase-bold', 60);
+          pushMatches(/(?:Microsoft\s+)?PL-300(?:\s+certified)?|Microsoft Certified:[^,;.]+/gi, 'phrase-bold', 70);
+        } else {
+          // Bounded outcome phrase as one unit (stops before trailing
+          // clause prepositions; word cap prevents full-line bold).
+          pushMatches(/\b\d+(?:\.\d+)?%\s+(?:improvement|increase|reduction|growth|efficiency|boost|surge|gain)\s+(?:in|of)\s+[^,;.\n]+?(?=\s+(?:over|under|against|than|through|by|via|using|with|during|among|across)\b|[,.]|$)/gi, 'phrase-bold', 105);
+          pushMatches(/\b(?:reducing delays|preventing stockouts|eliminating bottlenecks|zero regressions|zero configuration failures)\b/gi, 'phrase-bold', 55);
+        }
+      }
     }
 
-    // Deduplicate and filter empty
-    const uniqueCandidates = Array.from(new Set(candidates.map(c => c.trim()))).filter(Boolean);
-    uniqueCandidates.sort((a, b) => b.length - a.length);
-
-    let result = escapedText;
-    const placeholders = [];
-    uniqueCandidates.forEach((phrase, idx) => {
-      const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const reg = new RegExp(escaped, 'g');
-      const ph = `___PHRASE_BOLD_${idx}___`;
-      placeholders.push({ ph, phrase });
-      result = result.replace(reg, ph);
-    });
-
-    // Fallback: If no candidate was captured for a bullet, bold standalone numbers/metrics
-    if (!isSkill && placeholders.length === 0) {
-      const fallbackMetric = /(₹\s?[\d.,]+\s?(?:Cr|Crore|Lakh|k)?|\$[\d.,]+[kKmMbB]?|\b\d+(?:\.\d+)?%|\b\d+K\+?)/gi;
-      result = result.replace(fallbackMetric, '<strong class="metric-bold">$1</strong>');
-    }
-
-    // Keyword highlighting (ATS matched keywords)
+    // 4. Matched JD keywords (mark + bold), counts toward the cap.
     if (this.highlightKeywords && matchedKeywords && matchedKeywords.length > 0) {
       const termSet = new Set();
       matchedKeywords.forEach(kw => {
         const term = typeof kw === 'string' ? kw : (kw && kw.term ? kw.term : '');
         if (term && term.trim().length >= 2) termSet.add(term.trim());
-        if (kw && Array.isArray(kw.aliases)) {
-          kw.aliases.forEach(a => { if (a && a.length >= 2) termSet.add(a.trim()); });
-        }
+        if (kw && Array.isArray(kw.aliases)) kw.aliases.forEach(a => { if (a && a.length >= 2) termSet.add(a.trim()); });
       });
-
-      if (termSet.size > 0) {
-        const termsArray = Array.from(termSet).sort((a, b) => b.length - a.length).slice(0, 45);
-        const pattern = termsArray.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-        const kwRegex = new RegExp(`\\b(${pattern})\\b`, 'gi');
-
-        // Apply inside phrase placeholders
-        placeholders.forEach(item => {
-          item.phrase = item.phrase.replace(kwRegex, '<mark class="kw-matched">$1</mark>');
-        });
-
-        // Apply outside phrase placeholders
-        result = result.replace(kwRegex, '<strong class="kw-bold"><mark class="kw-matched">$1</mark></strong>');
+      const terms = [...termSet].sort((a, b) => b.length - a.length).slice(0, 45);
+      if (terms.length) {
+        const pattern = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+        pushMatches(new RegExp(`(?<![A-Za-z0-9+#])(?:${pattern})(?![A-Za-z0-9+#])`, 'gi'), 'kw-bold', 90);
       }
     }
 
-    // Restore phrase-bold chunks with strong tag
-    placeholders.forEach(({ ph, phrase }) => {
-      result = result.replace(new RegExp(ph, 'g'), `<strong class="phrase-bold">${phrase}</strong>`);
-    });
+    // Resolve overlaps by priority (metric > JD keyword > tool >
+    // phrase), then enforce density caps.
+    spans.sort((a, b) => b.priority - a.priority || a.start - b.start || (b.end - b.start) - (a.end - a.start));
+    const maxSpans = isSkill ? 3 : (isSummary ? 8 : 6);
+    const maxBoldChars = Math.max(24, Math.floor(cleanText.length * 0.4));
+    const accepted = [];
+    let boldChars = 0;
+    for (const s of spans) {
+      if (accepted.length >= maxSpans) break;
+      if (accepted.some(a => s.start < a.end && a.start < s.end)) continue;
+      if (boldChars + (s.end - s.start) > maxBoldChars && accepted.length > 0) continue;
+      accepted.push(s);
+      boldChars += s.end - s.start;
+    }
+    accepted.sort((a, b) => a.start - b.start);
 
+    let result = '';
+    let pos = 0;
+    for (const s of accepted) {
+      result += this.escapeHtml(cleanText.slice(pos, s.start));
+      const inner = this.escapeHtml(cleanText.slice(s.start, s.end));
+      result += s.cls === 'kw-bold'
+        ? `<strong class="kw-bold"><mark class="kw-matched">${inner}</mark></strong>`
+        : `<strong class="${s.cls}">${inner}</strong>`;
+      pos = s.end;
+    }
+    result += this.escapeHtml(cleanText.slice(pos));
     return result;
   }
 
@@ -215,7 +247,7 @@ class ResumeTemplates {
 
   sanitizeInlineHtml(html) {
     const allowed = { b: 'strong', strong: 'strong', i: 'em', em: 'em', u: 'u' };
-    const autoClasses = /\b(?:phrase-bold|kw-bold|metric-bold|kw-matched)\b/;
+    const autoClasses = /\b(?:phrase-bold|kw-bold|metric-bold|tool-bold|kw-matched)\b/;
     let out = '';
     const stack = [];
     const tokenRe = /<[^>]*>|[^<]+/g;
@@ -367,6 +399,7 @@ class ResumeTemplates {
   }
 
   render(resumeData, matchedKeywords = []) {
+    this.resumeSkillTerms = this.collectResumeSkillTerms(resumeData);
     switch (this.currentTemplate) {
       case 'classic-ats':
         return this.renderClassicATS(resumeData, matchedKeywords);
