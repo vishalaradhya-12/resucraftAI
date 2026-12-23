@@ -22,6 +22,9 @@ const MAX_IMAGES = 5;
 const MAX_IMAGE_BASE64_CHARS = 1_500_000;
 const MAX_DOCUMENT_BASE64_CHARS = 3_000_000;
 const MAX_LAYOUT_CHARS = 80_000;
+const MAX_CHAT_MESSAGE_CHARS = 2_000;
+const MAX_CHAT_HISTORY = 16;
+const MAX_CHAT_RESUME_CHARS = 60_000;
 const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const rateLimitBuckets = new Map();
 
@@ -86,7 +89,7 @@ function checkRateLimit(event) {
 
 function validatePayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return 'Request body must be a JSON object.';
-  if (payload.mode !== undefined && !['tailor', 'jd', 'tailor_full'].includes(payload.mode)) return 'Unsupported AI mode.';
+  if (payload.mode !== undefined && !['tailor', 'jd', 'tailor_full', 'chat'].includes(payload.mode)) return 'Unsupported AI mode.';
   if (payload.text !== undefined && (typeof payload.text !== 'string' || payload.text.length > MAX_TEXT_CHARS)) return 'Resume text is invalid or too large.';
   if (payload.jdText !== undefined && (typeof payload.jdText !== 'string' || payload.jdText.length > MAX_JD_CHARS)) return 'Job description is invalid or too large.';
   if (payload.resume !== undefined && JSON.stringify(payload.resume).length > 150_000) return 'Resume payload is too large.';
@@ -112,6 +115,18 @@ function validatePayload(payload) {
     if (base64.length > MAX_DOCUMENT_BASE64_CHARS || !/^[A-Za-z0-9+/=\s]+$/.test(base64)) return 'Document payload is invalid or too large.';
   }
   if (payload.layout !== undefined && payload.layout !== null && JSON.stringify(payload.layout).length > MAX_LAYOUT_CHARS) return 'Layout payload is too large.';
+  if (payload.mode === 'chat') {
+    if (typeof payload.message !== 'string' || !payload.message.trim() || payload.message.length > MAX_CHAT_MESSAGE_CHARS) return 'Chat message is invalid or too large.';
+    if (!payload.resume || typeof payload.resume !== 'object' || Array.isArray(payload.resume)) return 'Chat resume payload is invalid.';
+    if (JSON.stringify(payload.resume).length > MAX_CHAT_RESUME_CHARS) return 'Chat resume payload is too large.';
+    if (payload.history !== undefined) {
+      if (!Array.isArray(payload.history) || payload.history.length > MAX_CHAT_HISTORY) return 'Chat history is invalid or too large.';
+      for (const turn of payload.history) {
+        if (!turn || !['user', 'assistant', 'bot'].includes(turn.role) || typeof turn.content !== 'string' || turn.content.length > MAX_CHAT_MESSAGE_CHARS) return 'Chat history is invalid or too large.';
+      }
+    }
+    if (payload.context !== undefined && payload.context !== null && JSON.stringify(payload.context).length > 2_000) return 'Chat context is too large.';
+  }
   if (payload.format !== undefined && (typeof payload.format !== 'string' || payload.format.length > 30)) return 'Invalid source format.';
   if (payload.repairContext !== undefined && payload.repairContext !== null && JSON.stringify(payload.repairContext).length > 80_000) return 'Repair context is too large.';
   return null;
@@ -256,6 +271,40 @@ Step 2 - Produce edits ONLY from evidenced/adjacent keywords:
 
 Return ONLY raw JSON: {"decisions": [{"term": "...", "status": "evidenced|adjacent|unsupported", "reason": "short"}], "skillsToAdd": [{"term": "...", "targetCategory": "..."}], "bulletEdits": [{"expIdx": 0, "bIdx": 0, "text": "..."}], "summary": "...", "gaps": ["..."]}`;
 
+
+const CHAT_SYSTEM_INSTRUCTION = `You are the correction assistant inside ResuCraft, a resume builder. The user is looking at their parsed resume and telling you, in their own words (informal, typos, Hinglish, follow-ups like "add country code +91 man" all count), what differs from their real resume or what to change. Work out what they mean using the resume JSON and recent chat history, then return ONLY raw JSON:
+{"reply": "short friendly confirmation or answer", "operations": [...], "question": "optional clarifying question"}
+
+OPERATIONS — you may ONLY use these, never return a whole resume:
+- {"op":"set_field","field":"name|targetTitle|location|email|phone|linkedin|github|portfolio|summary","value":"..."}
+- {"op":"replace_text","from":"...","to":"..."}
+- {"op":"add_skill","skill":"...","category":"optional existing category"}
+- {"op":"remove_skill","skill":"..."}
+- {"op":"add_certification","name":"..."} / {"op":"remove_certification","match":"..."}
+- {"op":"add_education","degree":"...","institution":"...","year":"..."} / {"op":"remove_education","match":"..."}
+- {"op":"rename_company","from":"existing company","to":"..."}
+- {"op":"set_experience_title","company":"existing company","title":"..."}
+- {"op":"set_experience_dates","company":"existing company","period":"Month Year - Month Year|Present"}
+- {"op":"add_bullet","targetType":"experience|project","target":"existing company or project","text":"..."}
+- {"op":"remove_bullet","target":"company or project","contains":"..."}
+- {"op":"rewrite_bullet","company":"existing company","contains":"words from the bullet","text":"rewritten bullet"}
+- {"op":"rename_project","from":"existing project","to":"..."}
+- {"op":"add_project","name":"..."} / {"op":"remove_project","match":"..."}
+- {"op":"remove_experience","company":"existing company"}
+- {"op":"move_experience","company":"existing company","position":"top|bottom|up|down"}
+- {"op":"remove_duplicates","scope":"projects|skills|certifications|education|experience (optional)"}
+- {"op":"rewrite_summary","text":"..."}
+
+RULES:
+1. TRUTHFULNESS: Never invent employers, dates, metrics, degrees, certifications or skills that are not in the user's instruction or the resume. Formatting transforms the user asked for (country code, capitalization, date format, rewording their own bullet without new facts) are fine. Rewriting a bullet/summary must keep every number and proper noun.
+2. Targets must match existing resume entries (company/project names as they appear). If the user corrects a name, "from" is the current wrong name in the resume.
+3. If the instruction is ambiguous or destructive (deleting a whole job/project when it is unclear which), return operations: [] and one short "question". Do not guess.
+4. If the user asks a question about the resume, answer it in "reply" from the JSON, operations: [].
+5. If the message is unrelated to the resume, politely redirect in "reply", operations: [].
+6. Compound instructions: return one operation per change, in order.
+7. Keep "reply" to 1-2 short sentences, warm and plain. Confirm what will change. Never mention being an AI model, JSON, or operations.
+8. Output ONLY the JSON object. No markdown fences, no commentary.`;
+
 exports.handler = async function (event, context) {
   const headers = corsHeaders(event);
   const origin = event.headers ? (event.headers.origin || event.headers.Origin || '') : '';
@@ -342,7 +391,8 @@ exports.handler = async function (event, context) {
     const isTailorMode = payload.mode === 'tailor' && Array.isArray(payload.bullets) && payload.bullets.length > 0;
     const isJdMode = payload.mode === 'jd' && typeof payload.jdText === 'string' && payload.jdText.trim().length >= 40;
     const isTailorFullMode = payload.mode === 'tailor_full' && payload.resume && typeof payload.resume === 'object' && typeof payload.jdText === 'string';
-    const isAuxMode = isTailorMode || isJdMode || isTailorFullMode;
+    const isChatMode = payload.mode === 'chat' && typeof payload.message === 'string' && payload.message.trim().length > 0 && payload.resume && typeof payload.resume === 'object';
+    const isAuxMode = isTailorMode || isJdMode || isTailorFullMode || isChatMode;
     const { text, images } = payload;
     if (!isAuxMode && !text && (!images || images.length === 0) && !payload.document) {
       return {
@@ -357,7 +407,19 @@ exports.handler = async function (event, context) {
     }
 
     // Build Gemini multimodal parts (extraction mode or semantic bullet tailoring mode)
-    const parts = isJdMode
+    const parts = isChatMode
+      ? [
+        { text: CHAT_SYSTEM_INSTRUCTION },
+        {
+          text: JSON.stringify({
+            resume: payload.resume,
+            history: (Array.isArray(payload.history) ? payload.history : []).slice(-8),
+            context: payload.context || null,
+            instruction: String(payload.message).slice(0, MAX_CHAT_MESSAGE_CHARS)
+          })
+        }
+      ]
+      : isJdMode
       ? [
         { text: JD_SYSTEM_INSTRUCTION },
         { text: `JOB DESCRIPTION:\n\n${String(payload.jdText).slice(0, 12000)}` }
@@ -662,4 +724,4 @@ exports.handler = async function (event, context) {
   }
 };
 
-exports._security = { isAllowedOrigin, validatePayload, resetRateLimit: () => rateLimitBuckets.clear() };
+exports._security = { isAllowedOrigin, validatePayload, resetRateLimit: () => rateLimitBuckets.clear(), CHAT_SYSTEM_INSTRUCTION };

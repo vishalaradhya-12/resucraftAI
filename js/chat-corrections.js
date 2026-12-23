@@ -1,7 +1,15 @@
 /*
- * ResuCraft correction chatbot — local deterministic command engine.
- * Pure logic, no DOM, no network: applyCommand(resumeData, message)
- *   -> { ok, reply, changed, data, intent? }
+ * ResuCraft correction chatbot — hybrid engine, local half.
+ * Pure logic, no DOM, no network:
+ *   applyCommand(resumeData, message, context)
+ *     -> { ok, reply, changed, data, intent?, unknown?, context }
+ *   applyOperations(resumeData, operations)  // validated AI operations
+ *     -> { ok, reply, changed, data, summary }
+ * Local handles clear commands instantly and privately, tolerating
+ * typos, filler words, follow-ups ("add country code +91 man") and
+ * compound instructions. Anything it genuinely cannot parse returns
+ * unknown:true so the app can offer the consent-gated Gemini fallback,
+ * whose operations are validated here before anything changes.
  * Input is never mutated; on failure/unknown/ambiguity the original
  * data is returned unchanged so the caller can safely keep it.
  */
@@ -20,25 +28,130 @@
 
   const EXAMPLES = [
     'my location is Bengaluru, India',
-    'set my title to Senior Executive – Analytics',
-    'add education M.Tech in Big Data Analytics from VIT, 2023',
-    'remove RapidMiner from skills',
+    'change my number to 8792697704',
+    'add country code +91',
+    'add skill dbt and remove Excel from skills',
+    'add education M.Tech in Big Data Analytics',
     'change company Altair to Altair Engineering',
     'Titan dates are November 2025 to Present',
-    'add bullet to Amazon: Automated SQL validation checks, improving accuracy by 25%.',
-    'rename project Engine to GenAI Retail Analytics Engine',
-    'move Amazon to top',
+    'which companies are listed?',
     'remove duplicates',
     'undo'
   ];
 
   const helpReply = () =>
-    'Tell me what differs from your real resume and I will fix it here — no re-upload needed. Examples:\n• ' +
-    EXAMPLES.join('\n• ');
+    'Just type like you talk — typos and short follow-ups are fine. I can fix fields, skills, companies, projects, dates and duplicates, and answer questions about what is in here. Examples:\n• ' +
+    EXAMPLES.join('\n• ') +
+    '\nAnything I cannot work out locally, I will ask before using Gemini AI (only with your consent).';
 
-  function fail(data, reply) { return { ok: false, reply, changed: false, data }; }
-  function done(data, reply) { return { ok: true, reply, changed: true, data }; }
-  function info(data, reply, intent) { return { ok: true, reply, changed: false, data, intent }; }
+  function fail(data, reply, extra) { return { ok: false, reply, changed: false, data, ...(extra || {}) }; }
+  function done(data, reply, meta) { return { ok: true, reply, changed: true, data, ...(meta ? { meta } : {}) }; }
+  function info(data, reply, intent, meta) { return { ok: true, reply, changed: false, data, intent, ...(meta ? { meta } : {}) }; }
+
+  /* ---------- human-message preprocessing ---------- */
+  const FILLER = new Set(['man', 'dude', 'bro', 'bhai', 'yaar', 'na', 'pls', 'plz', 'please', 'kindly', 'just', 'actually', 'basically', 'literally', 'hey', 'hi', 'hello', 'yo']);
+  const TYPO_MAP = {
+    counttry: 'country', contry: 'country', counrty: 'country', numbr: 'number', numer: 'number',
+    numbe: 'number', emial: 'email', emai: 'email', eamil: 'email', locaton: 'location',
+    loction: 'location', skils: 'skills', skillz: 'skills', skil: 'skill', certifcate: 'certificate',
+    certifcation: 'certification', experince: 'experience', experiance: 'experience',
+    educaton: 'education', summery: 'summary', titel: 'title', adress: 'address',
+    moblie: 'mobile', contct: 'contact', compnay: 'company', projct: 'project',
+    duplcate: 'duplicate', duplicats: 'duplicates', remov: 'remove', chnage: 'change',
+    updat: 'update', renam: 'rename', capatalize: 'capitalize', capitalise: 'capitalize',
+    formatt: 'format', prefixx: 'prefix', phne: 'phone', titel: 'title'
+  };
+  const KEYWORDS = ['country', 'code', 'number', 'phone', 'mobile', 'contact', 'email', 'mail',
+    'location', 'address', 'city', 'title', 'name', 'skill', 'skills', 'certification',
+    'certificate', 'education', 'experience', 'company', 'project', 'summary', 'remove',
+    'delete', 'add', 'change', 'update', 'replace', 'rename', 'move', 'duplicate',
+    'duplicates', 'bullet', 'dates', 'date', 'period', 'format', 'capitalize', 'uppercase',
+    'lowercase', 'prefix', 'append', 'prepend', 'undo', 'help', 'degree', 'institution',
+    'linkedin', 'github', 'portfolio', 'website', 'designation', 'headline', 'objective'];
+  function editDistance(a, b) {
+    const m = a.length, n = b.length;
+    if (Math.abs(m - n) > 2) return 99;
+    const dp = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+    for (let j = 0; j <= n; j++) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        dp[i][j] = Math.min(
+          dp[i - 1][j] + 1, dp[i][j - 1] + 1,
+          dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+          dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1); // transposition
+        }
+      }
+    }
+    return dp[m][n];
+  }
+  function protectedTokens(data) {
+    const words = new Set();
+    const collect = v => String(v || '').toLowerCase().split(/[^a-z0-9+#]+/)
+      .forEach(w => { if (w) words.add(w); });
+    ['name', 'targetTitle', 'location'].forEach(k => collect(data && data[k]));
+    (data && data.experience || []).forEach(e => { collect(e.company); collect(e.title); });
+    (data && data.projects || []).forEach(p => collect(p.name));
+    const skills = data && data.skills;
+    if (Array.isArray(skills)) skills.forEach(collect);
+    else if (skills) Object.values(skills).flat().forEach(collect);
+    return words;
+  }
+  // Strip filler + fix command-keyword typos. Values are protected:
+  // quoted text, bullet payloads after a colon, and words that appear
+  // in the resume itself (company/skill/name tokens) are never mangled.
+  function preprocess(raw, data) {
+    let msg = String(raw == null ? '' : raw).trim()
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^(ok|okay|so|well|arre|arey)[,\s]+/i, '')
+      .replace(/,?\s*(thanks|thank you|thx|dhanyavaad)[.!]*$/i, '')
+      .trim();
+    const bulletSplit = msg.match(/^(add (?:a )?bullet[^:]*:)\s*([\s\S]+)$/i);
+    const head = bulletSplit ? bulletSplit[1] : msg;
+    const tail = bulletSplit ? ` ${bulletSplit[2]}` : '';
+    const prot = protectedTokens(data);
+    const tokens = head.split(' ').map((tok, tokIdx) => {
+      const bare = tok.replace(/^[("']+|[)"',.!?]+$/g, '');
+      const low = bare.toLowerCase();
+      if (!low || /^["']/.test(tok)) return tok;
+      if (FILLER.has(low)) return '';
+      if (prot.has(low) || KEYWORDS.includes(low)) return tok;
+      let fixed = TYPO_MAP[low];
+      const isProperNoun = tokIdx > 0 && /^[A-Z]/.test(bare);
+      if (!fixed && !isProperNoun && low.length >= 4 && /^[a-z]+$/.test(low) &&
+          !/^(january|february|march|april|may|june|july|august|september|october|november|december|present|current)$/.test(low)) {
+        let best = null, bestDist = 99;
+        for (const kw of KEYWORDS) {
+          if (kw[0] !== low[0]) continue;
+          const d = editDistance(low, kw);
+          if (d < bestDist) { bestDist = d; best = kw; }
+        }
+        const limit = low.length <= 5 ? 1 : 2;
+        if (best && bestDist <= limit) fixed = best;
+      }
+      return fixed ? tok.replace(new RegExp(escapeRe(bare), 'i'), fixed) : tok;
+    }).filter(Boolean);
+    return (tokens.join(' ') + tail).replace(/\s+/g, ' ').trim();
+  }
+  // Light Hinglish -> English command templates (Vishal's register).
+  function translateHinglish(msg) {
+    let m;
+    if ((m = msg.match(/^skills? (?:mein|me) (.+?) add (?:karo|kar do|kardo)$/i))) return `add skill ${m[1]}`;
+    if ((m = msg.match(/^(.+?) skills? (?:mein|me) add (?:karo|kar do|kardo)$/i))) return `add skill ${m[1]}`;
+    if ((m = msg.match(/^(.+?) galat hai[,\s]+(?:use |isko |ye )?(.+?) (?:kar do|kardo|karna)$/i))) {
+      const subj = m[1].replace(/^my /i, '');
+      return fieldFor(subj) ? `set my ${subj} to ${m[2]}` : `replace ${m[1]} with ${m[2]}`;
+    }
+    if ((m = msg.match(/^(.+?) hata do$/i))) return `remove ${m[1]}`;
+    if ((m = msg.match(/^(.+?) badal (?:do|ke) (.+)$/i))) {
+      const subj = m[1].replace(/^my /i, '');
+      return fieldFor(subj) ? `set my ${subj} to ${m[2]}` : `replace ${m[1]} with ${m[2]}`;
+    }
+    if ((m = msg.match(/^(.+?) (.+?) kar do$/i)) && fieldFor(m[1])) return `set my ${m[1]} to ${m[2]}`;
+    if ((m = msg.match(/^(.+?) add (?:karo|kar do|kardo)$/i)) && !/\s/.test(m[1].trim())) return `add skill ${m[1]}`;
+    return msg;
+  }
 
   // Best-tier matching: exact > prefix > substring (all on normalized text).
   function matchEntries(list, query, getText) {
@@ -107,11 +220,13 @@
     const value = cleanValue(rawValue, field.prop === 'summary');
     if (!value) return fail(orig, `What should your ${field.display} be? Example: "my ${field.display} is ..."`);
     const old = data[field.prop] || '';
-    if (norm(old) === norm(value)) return info(orig, `Your ${field.display} is already "${old}". Nothing changed.`);
+    if (norm(old) === norm(value)) return info(orig, `Your ${field.display} is already "${old}". Nothing changed.`, null,
+      { type: 'set_field', field: field.prop, display: field.display, oldValue: old, newValue: value });
     data[field.prop] = value;
     return done(data, old
       ? `Done — ${field.display} changed from "${old}" to "${value}".`
-      : `Done — ${field.display} set to "${value}" (it was blank).`);
+      : `Done — ${field.display} set to "${value}" (it was blank).`,
+      { type: 'set_field', field: field.prop, display: field.display, oldValue: old, newValue: value });
   }
 
   /* ---------- replace text anywhere ---------- */
@@ -192,14 +307,14 @@
     if (existing) return info(orig, `"${existing.skill}" is already in your skills${existing.cat ? ` under ${existing.cat}` : ''}. Nothing changed.`);
     if (Array.isArray(data.skills)) {
       data.skills.push(skill);
-      return done(data, `Done — added skill "${skill}".`);
+      return done(data, `Done — added skill "${skill}".`, { type: 'add_skill', value: skill });
     }
     let cat = rawCategory ? cleanValue(rawCategory) : pickSkillCategory(data, skill);
     const existingCat = Object.keys(data.skills).find(c => norm(c) === norm(cat));
     if (existingCat) cat = existingCat;
     if (!Array.isArray(data.skills[cat])) data.skills[cat] = [];
     data.skills[cat].push(skill);
-    return done(data, `Done — added skill "${skill}" under ${cat}.`);
+    return done(data, `Done — added skill "${skill}" under ${cat}.`, { type: 'add_skill', value: skill });
   }
   function removeSkill(orig, data, rawSkill) {
     const skill = cleanValue(rawSkill);
@@ -228,7 +343,7 @@
     const existing = data.certifications.find(c => norm(certText(c)) === norm(cert));
     if (existing) return info(orig, `"${certText(existing)}" is already in your certifications. Nothing changed.`);
     data.certifications.push(cert);
-    return done(data, `Done — added certification "${cert}".`);
+    return done(data, `Done — added certification "${cert}".`, { type: 'add_certification', value: cert });
   }
   function removeCert(orig, data, raw) {
     const query = cleanValue(raw);
@@ -256,7 +371,7 @@
     if (existing) return info(orig, `"${eduText(existing)}" is already in your education. Nothing changed.`);
     const entry = { id: `edu-${Date.now()}`, degree, institution, location: '', year, details: '' };
     data.education.push(entry);
-    return done(data, `Done — added education "${eduText(entry)}".`);
+    return done(data, `Done — added education "${eduText(entry)}".`, { type: 'add_education', value: eduText(entry) });
   }
   function removeEducation(orig, data, raw) {
     const query = cleanValue(raw);
@@ -273,7 +388,7 @@
     const existing = data.projects.find(p => norm(p.name) === norm(name));
     if (existing) return info(orig, `Project "${existing.name}" already exists. Nothing changed.`);
     data.projects.push({ id: `proj-${Date.now()}`, name, role: '', tech: '', link: '', bullets: [] });
-    return done(data, `Done — added project "${name}". You can add details with "add bullet to ${name}: ...".`);
+    return done(data, `Done — added project "${name}". You can add details with "add bullet to ${name}: ...".`, { type: 'add_project', value: name });
   }
   function removeProject(orig, data, raw) {
     const query = cleanValue(raw);
@@ -365,12 +480,442 @@
     return done(data, `Done — removed ${parts.join(', ')}.`);
   }
 
-  /* ---------- main dispatch ---------- */
-  function applyCommand(resumeData, message) {
+  /* ---------- contextual / transform / question handlers ---------- */
+  const FIELD_DISPLAY = { name: 'name', targetTitle: 'title', location: 'location', email: 'email', phone: 'phone', linkedin: 'LinkedIn', github: 'GitHub', portfolio: 'portfolio', summary: 'summary' };
+  function formatPhone(raw, forceCode) {
+    const v = String(raw || '').trim();
+    const digits = v.replace(/\D/g, '');
+    if (!digits) return v;
+    if (forceCode) {
+      const code = String(forceCode).replace(/\D/g, '');
+      let national = digits;
+      if (national.startsWith(code) && national.length > 10) national = national.slice(code.length);
+      national = national.replace(/^0+/, '');
+      return `+${code} ${national}`;
+    }
+    if (digits.length === 10) return `+91 ${digits}`;
+    if (digits.length === 12 && digits.startsWith('91')) return `+91 ${digits.slice(2)}`;
+    if (v.startsWith('+')) {
+      const m = v.match(/^\+(\d{1,3})[\s-]?(.+)$/);
+      if (m) return `+${m[1]} ${m[2].replace(/\D/g, '')}`;
+    }
+    return v;
+  }
+  function setPhone(orig, data, value, verb) {
+    const old = data.phone || '';
+    if (!old) return fail(orig, 'Your phone is blank in here — tell me the full number first, e.g. "my number is 8792697704".');
+    if (norm(old) === norm(value)) return info(orig, `Your phone is already "${old}". Nothing changed.`);
+    data.phone = value;
+    return done(data, `Done — phone ${verb} "${old}" to "${value}". Say "undo" to revert.`,
+      { type: 'set_field', field: 'phone', display: 'phone', oldValue: old, newValue: value, transform: 'phone-format' });
+  }
+  function titleCase(s) {
+    return String(s || '').split(/(\s+)/).map(word => {
+      if (/^[A-Z]{2,3}$/.test(word)) return word; // keep initials/acronyms: JC, SQL
+      return word.toLowerCase().replace(/(^|[\-/])([a-z])/g, (m, p, c) => p + c.toUpperCase());
+    }).join('');
+  }
+  function applyTransform(orig, data, field, kind) {
+    const old = data[field.prop] || '';
+    if (!old) return fail(orig, `Your ${field.display} is blank, so there is nothing to ${kind}. Tell me the value first.`);
+    let value = old;
+    if (kind === 'capitalize') value = field.prop === 'email' ? old.toLowerCase() : titleCase(old);
+    else if (kind === 'uppercase') value = old.toUpperCase();
+    else if (kind === 'lowercase') value = old.toLowerCase();
+    else if (kind === 'phone-format') value = formatPhone(old);
+    if (value === old) return info(orig, `Your ${field.display} is already "${old}". Nothing changed.`, null,
+      { type: 'set_field', field: field.prop, display: field.display, oldValue: old, newValue: value, transform: kind });
+    data[field.prop] = value;
+    return done(data, `Done — ${field.display} changed from "${old}" to "${value}".`,
+      { type: 'set_field', field: field.prop, display: field.display, oldValue: old, newValue: value, transform: kind });
+  }
+
+  // Returns a result or null (not a contextual/transform/question command).
+  function contextualCommand(orig, data, msg, lower, context) {
+    const ctx = context || {};
+    let m;
+
+    // Country code / phone formatting — the follow-up Vishal actually typed.
+    if ((m = lower.match(/^(?:add|prefix|put|append) (?:the )?country code \+?(\d{1,3})(?: (?:to|before|in front of) (?:my )?(?:number|phone|mobile|contact|it))?$/)) ||
+        (m = lower.match(/^(?:add|prefix|put) \+(\d{1,3})(?: (?:to|before|in front of) (?:my )?(?:number|phone|mobile|contact|it))?$/)) ||
+        (m = lower.match(/^(?:add|prefix) (?:the )?country code(?: (?:to|before) (?:my )?(?:number|phone|mobile|contact|it))?$/))) {
+      const code = m[1] || '91';
+      const old = data.phone || '';
+      if (old.trim().startsWith(`+${code}`)) return info(orig, `Your phone already starts with +${code}: "${old}". Nothing changed.`);
+      return setPhone(orig, data, formatPhone(old, code), 'updated from');
+    }
+    if (/^(?:remove|strip|drop) (?:the )?country code(?: from (?:my )?(?:number|phone|mobile|contact|it))?$/.test(lower)) {
+      const old = data.phone || '';
+      const stripped = old.replace(/^\+\d{1,3}[\s-]?/, '');
+      if (stripped === old) return info(orig, `Your phone "${old}" has no country code to remove. Nothing changed.`);
+      return setPhone(orig, data, stripped, 'updated from');
+    }
+    if (/^(?:make (?:it|my number|the number) (?:in )?international(?: format)?|format (?:my )?(?:number|phone|mobile)(?: properly| nicely| correctly)?|fix (?:my )?(?:number|phone) format(?:ting)?)$/.test(lower)) {
+      return setPhone(orig, data, formatPhone(data.phone || ''), 'formatted from');
+    }
+
+    // "no, make it X instead" / "make it X" — refers to last field touched.
+    if ((m = msg.match(/^(?:no[,\s]+(?:make it|change it to|use)|change it to|set it to|it should be|instead[,\s]+(?:make it|use)) (.+?)(?: instead)?$/i)) ||
+        (m = msg.match(/^make it (.+?) instead$/i))) {
+      const field = ctx.lastField ? { prop: ctx.lastField, display: FIELD_DISPLAY[ctx.lastField] || ctx.lastField } : null;
+      if (field) return setField(orig, data, field, m[1]);
+      return fail(orig, `Make what "${cleanValue(m[1])}" — your title, location, number? Tell me the field, e.g. "my title is ${cleanValue(m[1])}".`);
+    }
+    if (/^(?:change it back|revert that|undo that change)$/.test(lower)) {
+      return info(orig, 'Undoing the last chat change…', 'undo');
+    }
+    // "remove it / delete that" — refers to last thing added/set.
+    if (/^(?:remove|delete) (?:it|that)$/.test(lower)) {
+      const last = ctx.lastChange || {};
+      if (last.type === 'add_skill') return removeSkill(orig, data, last.value);
+      if (last.type === 'add_certification') return removeCert(orig, data, last.value);
+      if (last.type === 'add_education') return removeEducation(orig, data, last.value);
+      if (last.type === 'add_project') return removeProject(orig, data, last.value);
+      if (last.type === 'set_field' && last.field) {
+        const old = data[last.field] || '';
+        data[last.field] = '';
+        return done(data, `Done — cleared your ${last.display || last.field} (was "${old}"). Say "undo" to bring it back.`,
+          { type: 'set_field', field: last.field, display: last.display, oldValue: old, newValue: '' });
+      }
+      return fail(orig, 'Remove what — a skill, project, company? Name it and I will remove it.');
+    }
+    // "same for email" — repeat last transform on another field.
+    if ((m = lower.match(/^same for (?:my )?(.+)$/))) {
+      const field = fieldFor(m[1]);
+      const kind = (ctx.lastChange && ctx.lastChange.transform) || 'capitalize';
+      if (field) return applyTransform(orig, data, field, kind);
+      return fail(orig, `Same for which field? Try "same for email" or "same for title".`);
+    }
+    // Capitalize / case transforms.
+    if ((m = lower.match(/^(?:capitalize|capitalise) (?:my )?(.+)$/)) ||
+        (m = lower.match(/^make (?:my )?(.+?) (?:capitalized|title case|proper case)$/))) {
+      const field = fieldFor(m[1]) || (ctx.lastField ? { prop: ctx.lastField, display: FIELD_DISPLAY[ctx.lastField] } : null);
+      if (field) return applyTransform(orig, data, field, 'capitalize');
+    }
+    if ((m = lower.match(/^make (?:my )?(.+?) (?:all )?(uppercase|upper case|caps|lowercase|lower case|small)$/)) ||
+        (m = lower.match(/^(uppercase|lowercase) (?:my )?(.+)$/)) && [m[0], m[2], m[1]]) {
+      const field = fieldFor(m[1]);
+      if (field) return applyTransform(orig, data, field, /upper|caps/.test(m[2]) ? 'uppercase' : 'lowercase');
+    }
+    // Append/prepend: "add India after Bengaluru", "add India to my location".
+    if ((m = msg.match(/^add (.+?) (after|before) (.+)$/i))) {
+      const addition = cleanValue(m[1]), anchor = cleanValue(m[3]);
+      const scalarKeys = ['location', 'name', 'targetTitle', 'summary', 'email', 'phone'];
+      const key = scalarKeys.find(k => data[k] && norm(data[k]).includes(norm(anchor)));
+      if (key) {
+        if (norm(data[key]).includes(norm(addition))) return info(orig, `"${addition}" is already in your ${FIELD_DISPLAY[key]} ("${data[key]}"). Nothing changed.`);
+        const sep = key === 'location' ? ', ' : ' ';
+        const value = m[2].toLowerCase() === 'after' ? `${data[key]}${sep}${addition}` : `${addition}${sep}${data[key]}`;
+        return setField(orig, data, { prop: key, display: FIELD_DISPLAY[key] }, value);
+      }
+      return fail(orig, `I could not find "${anchor}" in your name, title, location or summary to add "${addition}" ${m[2]} it.`);
+    }
+    if ((m = msg.match(/^(?:add|append) (.+?) to (?:my )?(location|title|name|summary)$/i))) {
+      const field = fieldFor(m[2]);
+      const old = data[field.prop] || '';
+      if (old && norm(old).includes(norm(m[1]))) return info(orig, `"${cleanValue(m[1])}" is already in your ${field.display}. Nothing changed.`);
+      const sep = field.prop === 'location' && old ? ', ' : (old ? ' ' : '');
+      return setField(orig, data, field, `${old}${sep}${cleanValue(m[1])}`);
+    }
+
+    // Natural statements about work.
+    if ((m = msg.match(/^i (?:currently )?work(?:ing)? at (.+?) as (?:a |an )?(.+)$/i)) ||
+        (m = msg.match(/^i (?:am|'m) (?:a |an )?(.+?) at (.+)$/i)) && [m[0], m[2], m[1]]) {
+      const company = cleanValue(m[1]), title = cleanValue(m[2]);
+      const hit = findExperience(orig, data, company);
+      if (!hit.error) {
+        const old = hit.entry.title;
+        hit.entry.title = title;
+        return done(data, `Done — your title at ${hit.entry.company} changed from "${old}" to "${title}".`,
+          { type: 'experience_title', value: hit.entry.company });
+      }
+      data.experience.unshift({ id: `exp-${Date.now()}`, title, company, location: '', period: '', bullets: [] });
+      return done(data, `Done — added ${title} at ${company} at the top of your experience. Tell me the dates, e.g. "I joined ${company} in November 2025".`,
+        { type: 'add_experience', value: company });
+    }
+    if ((m = msg.match(/^(.+?) is my current (?:company|employer|job)$/i))) {
+      const hit = findExperience(orig, data, m[1]);
+      if (hit.error) return hit.error;
+      const [entry] = data.experience.splice(hit.idx, 1);
+      let periodNote = '';
+      if (entry.period && !/present|current/i.test(entry.period)) {
+        entry.period = entry.period.replace(/[-–]\s*[^-–]+$/, '- Present');
+        periodNote = ` and marked the dates as "${entry.period}"`;
+      }
+      data.experience.unshift(entry);
+      return done(data, `Done — moved ${entry.company} to the top${periodNote}.`, { type: 'move_experience', value: entry.company });
+    }
+    if ((m = msg.match(/^i joined (.+?) in (.+)$/i))) {
+      const hit = findExperience(orig, data, m[1]);
+      if (hit.error) return hit.error;
+      const start = cleanValue(m[2]);
+      const end = (String(hit.entry.period || '').split(/[-–]/)[1] || 'Present').trim() || 'Present';
+      const old = hit.entry.period || '';
+      if (norm(old) === norm(`${start} - ${end}`)) return info(orig, `Dates for ${hit.entry.company} are already "${old}". Nothing changed.`);
+      hit.entry.period = `${start} - ${end}`;
+      return done(data, `Done — dates for ${hit.entry.company} changed from "${old || '(blank)'}" to "${hit.entry.period}".`,
+        { type: 'experience_dates', value: hit.entry.company });
+    }
+    if ((m = msg.match(/^i (?:left|quit) (.+?) in (.+)$/i))) {
+      const hit = findExperience(orig, data, m[1]);
+      if (hit.error) return hit.error;
+      const start = (String(hit.entry.period || '').split(/[-–]/)[0] || '').trim();
+      const old = hit.entry.period || '';
+      hit.entry.period = start ? `${start} - ${cleanValue(m[2])}` : cleanValue(m[2]);
+      return done(data, `Done — dates for ${hit.entry.company} changed from "${old || '(blank)'}" to "${hit.entry.period}".`,
+        { type: 'experience_dates', value: hit.entry.company });
+    }
+    // "the company name is wrong, it should be X" / "X is wrong, it should be Y"
+    if ((m = msg.match(/^(?:the )?(.+?) (?:name )?is wrong[,\s]+(?:it should be|it is|should be|correct (?:one )?is) (.+)$/i))) {
+      const subject = cleanValue(m[1]), value = cleanValue(m[2]);
+      const field = fieldFor(subject.replace(/^my /, ''));
+      if (field) return setField(orig, data, field, value);
+      if (/company|employer/.test(norm(subject))) {
+        const tokens = norm(value).split(' ').filter(w => w.length > 2);
+        const candidates = data.experience.filter(e => tokens.some(t => norm(e.company).includes(t)));
+        if (candidates.length === 1) {
+          const old = candidates[0].company;
+          candidates[0].company = value;
+          return done(data, `Done — company renamed from "${old}" to "${value}".`, { type: 'rename_company', value });
+        }
+        return fail(orig, `Which company should become "${value}"? Your companies are: ${data.experience.map(e => e.company).join(', ')}.`);
+      }
+      return replaceEverywhere(orig, data, subject, value);
+    }
+    // "my number should be X" and friends.
+    if ((m = msg.match(new RegExp('^(?:my )?' + FIELD_LABEL + ' should be (.+)$', 'i')))) {
+      const field = fieldFor(m[1]);
+      if (field) return setField(orig, data, field, m[2]);
+    }
+
+    // Questions about the resume — answer, never change.
+    const q = lower.replace(/\?+$/, '');
+    if ((m = q.match(/^(?:what is|what's|show(?: me)?|tell me) (?:my )?(.+?)(?: in (?:this|the resume|here))?$/))) {
+      const field = fieldFor(m[1]);
+      if (field) {
+        const v = data[field.prop];
+        return info(orig, v ? `Your ${field.display} in here is "${v}".` : `Your ${field.display} is blank in here. Tell me the value and I will add it.`);
+      }
+      if (/current (company|employer|job)/.test(m[1])) {
+        const top = data.experience[0];
+        return info(orig, top ? `Your current/top role is ${top.title} at ${top.company}${top.period ? ` (${top.period})` : ''}.` : 'No experience entries in here yet.');
+      }
+    }
+    if (/^(?:which|what) companies (?:are )?(?:listed|in (?:this|here))?$/.test(q) || q === 'list companies' || q === 'show companies') {
+      return info(orig, data.experience.length
+        ? `Companies listed, in order:\n• ${data.experience.map(e => `${e.company} — ${e.title}${e.period ? ` (${e.period})` : ''}`).join('\n• ')}`
+        : 'No companies listed yet.');
+    }
+    if (/^(?:which|what) projects (?:are )?(?:listed|in (?:this|here))?$/.test(q) || q === 'list projects') {
+      return info(orig, data.projects.length
+        ? `Projects listed:\n• ${data.projects.map(p => p.name).join('\n• ')}`
+        : 'No projects listed yet.');
+    }
+    if ((m = q.match(/^how many (skills|companies|roles|jobs|projects|certifications|certs|education entries|bullets)(?: do i have| are (?:there|listed))?$/))) {
+      const counts = {
+        skills: skillLocations(data).length, companies: data.experience.length,
+        roles: data.experience.length, jobs: data.experience.length,
+        projects: data.projects.length, certifications: data.certifications.length,
+        certs: data.certifications.length, 'education entries': data.education.length,
+        bullets: [...data.experience, ...data.projects].reduce((n, e) => n + (e.bullets || []).length, 0)
+      };
+      return info(orig, `You have ${counts[m[1]]} ${m[1]} in here.`);
+    }
+    if ((m = q.match(/^is (?:my )?(.+?) (?:present|added|there|filled)(?: in (?:this|here))?$/))) {
+      const field = fieldFor(m[1]);
+      if (field) return info(orig, data[field.prop]
+        ? `Yes — your ${field.display} is "${data[field.prop]}".`
+        : `No — your ${field.display} is blank. Tell me the value and I will add it.`);
+      const section = { education: data.education, skills: skillLocations(data), projects: data.projects, certifications: data.certifications, experience: data.experience }[norm(m[1])];
+      if (section) return info(orig, section.length ? `Yes — ${section.length} ${norm(m[1])} entr${section.length === 1 ? 'y' : 'ies'} in here.` : `No — no ${norm(m[1])} in here yet. Tell me what to add.`);
+    }
+    if ((m = q.match(/^do i have (?:the )?skill (.+)$/)) || (m = q.match(/^is (.+?) in (?:my )?skills?$/))) {
+      const hit = skillLocations(data).find(l => norm(l.skill) === norm(m[1]));
+      return info(orig, hit ? `Yes — "${hit.skill}" is in your skills${hit.cat ? ` under ${hit.cat}` : ''}.`
+        : `No — "${cleanValue(m[1])}" is not in your skills. Say "add skill ${cleanValue(m[1])}" and I will add it.`);
+    }
+    return null;
+  }
+
+  /* ---------- validated AI operations ---------- */
+  const OP_FIELDS = { name: 'name', targetTitle: 'targetTitle', title: 'targetTitle', location: 'location', email: 'email', phone: 'phone', linkedin: 'linkedin', github: 'github', portfolio: 'portfolio', summary: 'summary' };
+  function opString(op, key, max, required) {
+    const v = op[key];
+    if (v === undefined || v === null || v === '') {
+      if (required) throw new Error(`operation "${op.op}" is missing "${key}"`);
+      return '';
+    }
+    if (typeof v !== 'string') throw new Error(`operation "${op.op}" field "${key}" must be text`);
+    if (v.length > (max || 300)) throw new Error(`operation "${op.op}" field "${key}" is too long`);
+    return v.trim();
+  }
+  function applyOperations(resumeData, operations) {
     const orig = resumeData || {};
-    let msg = String(message == null ? '' : message).trim();
+    if (!Array.isArray(operations)) {
+      return { ok: false, changed: false, data: orig, reply: 'AI returned no valid operations, so nothing changed.', summary: '' };
+    }
+    if (operations.length > 20) {
+      return { ok: false, changed: false, data: orig, reply: 'AI returned too many operations at once, so nothing changed.', summary: '' };
+    }
+    if (!operations.length) return { ok: true, changed: false, data: orig, reply: '', summary: '' };
+    const data = ensureArrays(clone(orig));
+    const summaries = [];
+    try {
+      for (const op of operations) {
+        if (!op || typeof op !== 'object' || typeof op.op !== 'string') throw new Error('malformed operation');
+        let r = null;
+        switch (op.op) {
+          case 'set_field': {
+            const prop = OP_FIELDS[op.field];
+            if (!prop) throw new Error(`unknown field "${op.field}"`);
+            r = setField(orig, data, { prop, display: FIELD_DISPLAY[prop] }, opString(op, 'value', prop === 'summary' ? 2000 : 300, true));
+            break;
+          }
+          case 'rewrite_summary':
+            r = setField(orig, data, { prop: 'summary', display: 'summary' }, opString(op, 'text', 2000, true));
+            break;
+          case 'replace_text':
+            r = replaceEverywhere(orig, data, opString(op, 'from', 300, true), opString(op, 'to', 300, true));
+            break;
+          case 'add_skill': r = addSkill(orig, data, opString(op, 'skill', 80, true), opString(op, 'category', 80)); break;
+          case 'remove_skill': r = removeSkill(orig, data, opString(op, 'skill', 80, true)); break;
+          case 'add_certification': r = addCert(orig, data, opString(op, 'name', 200, true)); break;
+          case 'remove_certification': r = removeCert(orig, data, opString(op, 'match', 200, true)); break;
+          case 'add_education': {
+            const degree = opString(op, 'degree', 200, true);
+            const institution = opString(op, 'institution', 200);
+            const year = opString(op, 'year', 40);
+            r = addEducation(orig, data, [degree, institution ? `from ${institution}` : '', year ? `, ${year}` : ''].join(' '));
+            break;
+          }
+          case 'remove_education': r = removeEducation(orig, data, opString(op, 'match', 200, true)); break;
+          case 'rename_company': {
+            const hit = findExperience(orig, data, opString(op, 'from', 200, true));
+            if (hit.error) throw new Error(hit.error.reply);
+            const old = hit.entry.company;
+            hit.entry.company = opString(op, 'to', 200, true);
+            r = done(data, `Done — company renamed from "${old}" to "${hit.entry.company}".`);
+            break;
+          }
+          case 'set_experience_title': {
+            const hit = findExperience(orig, data, opString(op, 'company', 200, true));
+            if (hit.error) throw new Error(hit.error.reply);
+            const old = hit.entry.title;
+            hit.entry.title = opString(op, 'title', 200, true);
+            r = done(data, `Done — your title at ${hit.entry.company} changed from "${old}" to "${hit.entry.title}".`);
+            break;
+          }
+          case 'set_experience_dates': {
+            const hit = findExperience(orig, data, opString(op, 'company', 200, true));
+            if (hit.error) throw new Error(hit.error.reply);
+            const old = hit.entry.period || '';
+            hit.entry.period = opString(op, 'period', 80, true);
+            r = done(data, `Done — dates for ${hit.entry.company} changed from "${old || '(blank)'}" to "${hit.entry.period}".`);
+            break;
+          }
+          case 'add_bullet': {
+            const target = opString(op, 'target', 200, true);
+            const text = opString(op, 'text', 2000, true);
+            const hit = op.targetType === 'project' ? findProject(orig, data, target) : findExperience(orig, data, target);
+            if (hit.error) throw new Error(hit.error.reply);
+            hit.entry.bullets.push(text);
+            r = done(data, `Done — added bullet to "${hit.entry.company || hit.entry.name}": "${text}"`);
+            break;
+          }
+          case 'remove_bullet': {
+            const target = opString(op, 'target', 200);
+            const contains = norm(opString(op, 'contains', 300, true));
+            const entries = target
+              ? [findExperience(orig, data, target), findProject(orig, data, target)].filter(h => !h.error).map(h => h.entry)
+              : [...data.experience, ...data.projects];
+            if (target && !entries.length) throw new Error(`could not find "${target}"`);
+            let removed = null;
+            for (const entry of entries) {
+              const idx = entry.bullets.findIndex(b => norm(b).includes(contains));
+              if (idx > -1) { removed = entry.bullets.splice(idx, 1)[0]; break; }
+            }
+            if (!removed) throw new Error('could not find a matching bullet');
+            r = done(data, `Done — removed bullet: "${removed}"`);
+            break;
+          }
+          case 'rewrite_bullet': {
+            const hit = findExperience(orig, data, opString(op, 'company', 200, true));
+            if (hit.error) throw new Error(hit.error.reply);
+            const text = opString(op, 'text', 2000, true);
+            let idx = Number.isInteger(op.index) ? op.index : -1;
+            if (idx < 0 && op.contains) idx = hit.entry.bullets.findIndex(b => norm(b).includes(norm(opString(op, 'contains', 300))));
+            if (idx < 0 || idx >= hit.entry.bullets.length) throw new Error('could not find the bullet to rewrite');
+            const old = hit.entry.bullets[idx];
+            hit.entry.bullets[idx] = text;
+            r = done(data, `Done — bullet at ${hit.entry.company} changed from "${old}" to "${text}".`);
+            break;
+          }
+          case 'rename_project': {
+            const hit = findProject(orig, data, opString(op, 'from', 200, true));
+            if (hit.error) throw new Error(hit.error.reply);
+            const old = hit.entry.name;
+            hit.entry.name = opString(op, 'to', 200, true);
+            r = done(data, `Done — project renamed from "${old}" to "${hit.entry.name}".`);
+            break;
+          }
+          case 'add_project': r = addProject(orig, data, opString(op, 'name', 200, true)); break;
+          case 'remove_project': r = removeProject(orig, data, opString(op, 'match', 200, true)); break;
+          case 'remove_experience': {
+            const hit = findExperience(orig, data, opString(op, 'company', 200, true));
+            if (hit.error) throw new Error(hit.error.reply);
+            const label = `${hit.entry.title || 'Role'} at ${hit.entry.company}`;
+            data.experience.splice(hit.idx, 1);
+            r = done(data, `Done — removed experience "${label}".`);
+            break;
+          }
+          case 'move_experience': {
+            const hit = findExperience(orig, data, opString(op, 'company', 200, true));
+            if (hit.error) throw new Error(hit.error.reply);
+            const pos = op.position;
+            const [entry] = data.experience.splice(hit.idx, 1);
+            let to = pos === 'bottom' ? data.experience.length
+              : pos === 'up' ? Math.max(0, hit.idx - 1)
+              : pos === 'down' ? Math.min(data.experience.length, hit.idx + 1)
+              : Number.isInteger(pos) ? Math.max(0, Math.min(data.experience.length, pos)) : 0;
+            data.experience.splice(to, 0, entry);
+            r = done(data, `Done — moved "${entry.company}". New order: ${data.experience.map(e => e.company).join(' → ')}.`);
+            break;
+          }
+          case 'remove_duplicates': {
+            const scope = ['projects', 'skills', 'certifications', 'education', 'experience'].includes(op.scope) ? op.scope : null;
+            r = removeDuplicates(orig, data, scope);
+            break;
+          }
+          default:
+            throw new Error(`operation "${op.op}" is not allowed`);
+        }
+        if (r && !r.ok) throw new Error(r.reply);
+        if (r && r.reply) summaries.push(r.reply.replace(/^Done — /, ''));
+        if (r && r.data && r.data !== data) {
+          // Helpers mutate `data` in place on success; keep the clone authoritative.
+          Object.keys(data).forEach(k => { data[k] = r.data[k]; });
+        }
+      }
+    } catch (e) {
+      return { ok: false, changed: false, data: orig, reply: `I did not apply that — ${e.message} Nothing changed.`, summary: '' };
+    }
+    const changed = JSON.stringify(data) !== JSON.stringify(ensureArrays(clone(orig)));
+    return {
+      ok: true, changed, data: changed ? data : orig,
+      reply: summaries.length ? `Done — ${summaries.join(' ')}` : '',
+      summary: summaries.join(' ')
+    };
+  }
+
+  /* ---------- main dispatch ---------- */
+  function applySingle(resumeData, message, context) {
+    const orig = resumeData || {};
+    let msg = preprocess(message, orig);
     if (!msg) return fail(orig, 'Tell me what to fix, or type "help" for examples.');
-    msg = msg.replace(/^(please|can you|could you|hey|hi)[,\s]+/i, '').replace(/,?\s*please\.?$/i, '').trim();
+    msg = translateHinglish(msg)
+      .replace(/^(can you|could you|will you)\s+/i, '')
+      .replace(/^i want (?:you )?to\s+/i, '')
+      .trim();
     const lower = msg.toLowerCase().replace(/\.+$/, '');
     const data = ensureArrays(clone(orig));
     let m;
@@ -379,6 +924,15 @@
     if (/^(undo|undo that|undo last( change)?|revert|go back)$/.test(lower)) {
       return info(orig, 'Undoing the last chat change…', 'undo');
     }
+    if (/^(hi|hello|hey|namaste)$/.test(lower)) {
+      return info(orig, 'Hi! Tell me what differs from your real resume and I will fix it here. For example: "my location is Bengaluru, India" or "add country code +91".');
+    }
+    if (/^(thanks|thank you|great|perfect|nice|good|ok|okay|done)$/.test(lower)) {
+      return info(orig, 'Anytime. Anything else that differs from your real resume?');
+    }
+
+    const contextual = contextualCommand(orig, data, msg, lower, context);
+    if (contextual) return contextual;
 
     // Remove duplicates (optionally scoped)
     if ((m = lower.match(/^remove (?:all )?duplicate(?:s| (projects?|skills?|certifications?|certs?|education|experience|entries))?$/)) ||
@@ -463,7 +1017,7 @@
       const [moved] = list.splice(from, 1);
       list.splice(to, 0, moved);
       const order = list.map(x => x.company || x.name).join(' → ');
-      return done(data, `Done — moved "${label}" ${where}. New order: ${order}.`);
+      return done(data, `Done — moved "${label}" ${where === 'top' || where === 'bottom' ? `to the ${where}` : where}. New order: ${order}.`);
     }
 
     // Rename company / project
@@ -501,12 +1055,13 @@
       if (hit.error) return hit.error;
       const old = hit.entry.period || '';
       const value = cleanValue(m[2]).replace(/\s+to\s+/i, ' - ');
+      if (norm(old) === norm(value)) return info(orig, `Dates for ${hit.entry.company} are already "${old}". Nothing changed.`);
       hit.entry.period = value;
       return done(data, `Done — dates for ${hit.entry.company} changed from "${old || '(blank)'}" to "${value}".`);
     }
 
     // Skills / certifications / education / projects add-remove
-    if ((m = msg.match(/^add (?:a |the )?skill[:\s]+(.+?)(?: (?:to|under|in) (.+))?$/i))) return addSkill(orig, data, m[1], m[2]);
+    if ((m = msg.match(/^add (?:a |the )?skills?[:\s]+(.+?)(?: (?:to|under|in) (.+))?$/i))) return addSkill(orig, data, m[1], m[2]);
     if ((m = msg.match(/^(?:remove|delete) (.+?) from (?:my )?skills?$/i)) ||
         (m = msg.match(/^(?:remove|delete) (?:the )?skill[:\s]+(.+)$/i))) return removeSkill(orig, data, m[1]);
     if ((m = msg.match(/^add (?:a |the )?(?:certification|certificate|cert)[:\s]+(.+)$/i))) return addCert(orig, data, m[1]);
@@ -576,10 +1131,76 @@
       return fail(orig, `I could not find "${query}" in your skills, certifications, projects or companies, so nothing changed.`);
     }
 
-    return fail(orig, `I did not understand that yet, so nothing changed. Try one of these:\n• ${EXAMPLES.slice(0, 4).join('\n• ')}\nType "help" for more examples.`);
+    // Unknown: mark for the consent-gated AI fallback instead of dumping
+    // the same example list. The app rewrites this reply based on consent.
+    return fail(orig, `I could not work that one out locally, so nothing changed yet.`, { unknown: true });
   }
 
-  const api = { applyCommand, EXAMPLES, helpReply };
+  function nextContext(context, result) {
+    const ctx = { ...(context || {}) };
+    const meta = result && result.meta;
+    if (meta) {
+      ctx.lastChange = meta;
+      if (meta.field) ctx.lastField = meta.field;
+    }
+    return ctx;
+  }
+  // Split compound instructions only where the right side clearly starts
+  // a new command, so values like "Bengaluru, India" stay intact.
+  function splitCompound(msg) {
+    if (/^add (?:a )?bullet/i.test(msg)) return [msg];
+    const parts = [];
+    let rest = msg;
+    const splitter = /\s*(?:;|\band then\b|\bthen\b|,?\s+and)\s+(?=(?:add|remove|delete|change|set|update|move|rename|replace|undo|capitalize)\b)/i;
+    let guard = 0;
+    while (guard++ < 5) {
+      const m = rest.match(splitter);
+      if (!m || m.index === 0) break;
+      const left = rest.slice(0, m.index).trim();
+      // Do not split a single field value: "my location is Bengaluru and India"
+      if (/^(?:my )?(?:location|city|address|summary|name|title) is [^,]+$/i.test(left) && !/^(?:add|remove|change|set|update|move|rename|replace)\b/i.test(rest.slice(m.index + m[0].length))) break;
+      parts.push(left);
+      rest = rest.slice(m.index + m[0].length).trim();
+    }
+    parts.push(rest);
+    return parts.filter(Boolean);
+  }
+  function applyCommand(resumeData, message, context) {
+    const orig = resumeData || {};
+    const raw = String(message == null ? '' : message).trim();
+    if (!raw) return { ...fail(orig, 'Tell me what to fix, or type "help" for examples.'), context: context || {} };
+    const parts = splitCompound(preprocess(raw, orig));
+    if (parts.length <= 1) {
+      const result = applySingle(orig, raw, context);
+      return { ...result, context: nextContext(context, result) };
+    }
+    let data = orig;
+    let ctx = context || {};
+    const replies = [];
+    let anyChanged = false;
+    for (const part of parts) {
+      const result = applySingle(data, part, ctx);
+      if (!result.ok) {
+        return {
+          ok: false, changed: false, data: orig, unknown: !!result.unknown, context: ctx,
+          reply: `I stopped at "${part}" — ${result.reply.replace(/^I could not work that one out locally, so nothing changed yet\.$/, 'I could not work that part out.')} Nothing was changed, so we do not end up half-done.`
+        };
+      }
+      if (result.intent === 'undo') {
+        return { ...result, data: orig, context: ctx, reply: 'Undo works on its own — just say "undo". Nothing changed.' };
+      }
+      data = result.data;
+      anyChanged = anyChanged || result.changed;
+      ctx = nextContext(ctx, result);
+      if (result.reply) replies.push(result.reply.replace(/^Done — /, ''));
+    }
+    return {
+      ok: true, changed: anyChanged, data: anyChanged ? data : orig, context: ctx,
+      reply: replies.length > 1 ? `Done — ${replies.join(' ')}` : (replies[0] ? `Done — ${replies[0]}` : 'Done.')
+    };
+  }
+
+  const api = { applyCommand, applyOperations, EXAMPLES, helpReply };
   global.ResuCraftChat = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

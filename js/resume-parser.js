@@ -2891,6 +2891,51 @@ Create one experience entry per employer/role, never one per line or sentence; s
     }, 50000);
   }
 
+  /**
+   * AI correction chat: free-form instruction -> validated operations.
+   * Consent-gated via postAI/assertAiConsent. The model never returns a
+   * whole resume; the app validates/applies operations locally.
+   */
+  async chatWithAI(message, resumeData, history, context) {
+    this.assertAiConsent();
+    const r = resumeData || {};
+    const compact = {
+      name: r.name || '', targetTitle: r.targetTitle || '', location: r.location || '',
+      email: r.email || '', phone: r.phone || '', linkedin: r.linkedin || '',
+      github: r.github || '', portfolio: r.portfolio || '', summary: r.summary || '',
+      skills: r.skills || {},
+      experience: (r.experience || []).map(e => ({
+        title: e.title || '', company: e.company || '', location: e.location || '',
+        period: e.period || '', bullets: (e.bullets || []).slice(0, 12)
+      })),
+      projects: (r.projects || []).map(p => ({
+        name: p.name || '', role: p.role || '', tech: p.tech || '', link: p.link || '',
+        bullets: (p.bullets || []).slice(0, 8)
+      })),
+      education: (r.education || []).map(e => ({
+        degree: e.degree || '', institution: e.institution || '', year: e.year || ''
+      })),
+      certifications: (r.certifications || []).map(c =>
+        typeof c === 'string' ? c : [c && c.name, c && c.issuer, c && c.year].filter(Boolean).join(' — '))
+    };
+    const data = await this.postAI({
+      mode: 'chat',
+      message: String(message || '').slice(0, 2000),
+      resume: compact,
+      history: (Array.isArray(history) ? history : []).slice(-8)
+        .map(t => ({ role: t.role === 'user' ? 'user' : 'assistant', content: String(t.content || '').slice(0, 2000) })),
+      context: context && typeof context === 'object'
+        ? { lastField: context.lastField || null, lastChange: context.lastChange || null }
+        : null
+    }, 45000);
+    if (!data || typeof data !== 'object') throw new Error('AI chat returned an invalid response.');
+    return {
+      reply: typeof data.reply === 'string' ? data.reply.slice(0, 2000) : '',
+      question: typeof data.question === 'string' ? data.question.slice(0, 1000) : '',
+      operations: Array.isArray(data.operations) ? data.operations.slice(0, 20) : []
+    };
+  }
+
   formatSkillCategoryName(rawKey) {
     const k = String(rawKey || '').trim();
     if (!k) return 'Technical Skills';

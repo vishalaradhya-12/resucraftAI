@@ -2802,6 +2802,10 @@ class ResuCraftApp {
     if (!fab || !panel || !input || !sendBtn || fab.dataset.bound) return;
     fab.dataset.bound = '1';
     this._chatUndoStack = [];
+    this._chatHistory = [];
+    this._chatContext = {};
+    this._chatPendingMessage = null;
+    this._chatBusy = false;
 
     const setOpen = open => {
       panel.hidden = !open;
@@ -2822,8 +2826,9 @@ class ResuCraftApp {
     if (chips && !chips.childElementCount) {
       const examples = [
         'my location is Bengaluru, India',
-        'add education M.Tech in Big Data Analytics from VIT, 2023',
-        'remove RapidMiner from skills',
+        'add country code +91',
+        'add skill dbt and remove Excel from skills',
+        'which companies are listed?',
         'remove duplicates',
         'help',
         'undo'
@@ -2842,18 +2847,31 @@ class ResuCraftApp {
     }
 
     this.appendChatMessage('bot',
-      'Hi! If the parsed resume differs from your real one, tell me what to change and I will fix it instantly — no re-upload, and nothing leaves this browser.\n' +
-      'Try: "my location is Bengaluru, India", "remove RapidMiner from skills", "change company Altair to Altair Engineering", or type "help".');
+      'Hi! If the parsed resume differs from your real one, tell me what to change — type like you talk, typos are fine. ' +
+      'Clear fixes happen instantly in your browser. For free-form instructions I can use Gemini AI, only if you enable it.\n' +
+      'Try: "my location is Bengaluru, India", "add country code +91", or type "help".');
   }
 
   appendChatMessage(who, text) {
     const box = document.getElementById('chat-messages');
-    if (!box) return;
+    if (!box) return null;
     const msg = document.createElement('div');
     msg.className = `chat-msg chat-msg-${who === 'user' ? 'user' : 'bot'}`;
     msg.textContent = text;
     box.appendChild(msg);
     box.scrollTop = box.scrollHeight;
+    return msg;
+  }
+
+  recordChatTurn(role, content) {
+    if (!Array.isArray(this._chatHistory)) this._chatHistory = [];
+    this._chatHistory.push({ role, content: String(content || '').slice(0, 2000) });
+    if (this._chatHistory.length > 24) this._chatHistory = this._chatHistory.slice(-24);
+  }
+
+  botChatReply(text) {
+    this.appendChatMessage('bot', text);
+    this.recordChatTurn('assistant', text);
   }
 
   refreshAfterChatChange() {
@@ -2864,6 +2882,98 @@ class ResuCraftApp {
     this.saveSession();
   }
 
+  pushChatUndoSnapshot() {
+    if (!Array.isArray(this._chatUndoStack)) this._chatUndoStack = [];
+    this._chatUndoStack.push(JSON.parse(JSON.stringify(this.resumeData)));
+    if (this._chatUndoStack.length > 20) this._chatUndoStack.shift();
+  }
+
+  showChatConsentPrompt(message) {
+    this._chatPendingMessage = message;
+    const box = document.getElementById('chat-messages');
+    this.botChatReply(
+      'That one needs a bit more understanding than my local fixes. ' +
+      'With Gemini AI enabled I can handle free-form instructions like that — it sends your resume and this message to Google. ' +
+      'Local fixes never leave your browser.');
+    if (!box) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'chat-consent-actions';
+    const enableBtn = document.createElement('button');
+    enableBtn.type = 'button';
+    enableBtn.className = 'chat-enable-ai';
+    enableBtn.id = 'btn-chat-enable-ai';
+    enableBtn.textContent = 'Enable Gemini AI and retry';
+    enableBtn.addEventListener('click', () => {
+      const pending = this._chatPendingMessage;
+      this._chatPendingMessage = null;
+      wrap.remove();
+      this.setAiEnabled(true);
+      this.botChatReply('Gemini AI is on — you can turn it off anytime with the AI toggle. Retrying your message…');
+      if (pending) this.runChatAiFallback(pending);
+    });
+    const skipBtn = document.createElement('button');
+    skipBtn.type = 'button';
+    skipBtn.className = 'chat-chip';
+    skipBtn.textContent = 'Keep it local';
+    skipBtn.addEventListener('click', () => {
+      this._chatPendingMessage = null;
+      wrap.remove();
+      this.botChatReply('No problem — staying local. Try rephrasing, or type "help" for examples I handle instantly.');
+    });
+    wrap.appendChild(enableBtn);
+    wrap.appendChild(skipBtn);
+    box.appendChild(wrap);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async runChatAiFallback(message) {
+    if (this._chatBusy) return;
+    if (!this.isAiEnabled()) { this.showChatConsentPrompt(message); return; }
+    if (!window.resumeParser || typeof window.resumeParser.chatWithAI !== 'function' ||
+        !window.ResuCraftChat || typeof window.ResuCraftChat.applyOperations !== 'function') {
+      this.botChatReply('AI chat is not available right now, so nothing changed. Local fixes still work — type "help".');
+      return;
+    }
+    this._chatBusy = true;
+    const typing = this.appendChatMessage('bot', 'Thinking…');
+    if (typing) typing.classList.add('chat-typing');
+    try {
+      const ai = await window.resumeParser.chatWithAI(
+        message, this.resumeData, this._chatHistory || [], this._chatContext || {});
+      if (typing) typing.remove();
+      if (ai.question && (!ai.operations || !ai.operations.length)) {
+        this.botChatReply(ai.question);
+        return;
+      }
+      if (ai.operations && ai.operations.length) {
+        const applied = window.ResuCraftChat.applyOperations(this.resumeData, ai.operations);
+        if (!applied.ok) {
+          this.botChatReply(applied.reply || 'I could not apply that safely, so nothing changed.');
+          return;
+        }
+        if (applied.changed) {
+          this.pushChatUndoSnapshot();
+          this.resumeData = applied.data;
+          this.refreshAfterChatChange();
+        }
+        this.botChatReply(ai.reply || applied.reply || 'Done.');
+        return;
+      }
+      this.botChatReply(ai.reply || 'I could not work that out — try telling me the field and the correct value, e.g. "my title is Senior Data Analyst".');
+    } catch (err) {
+      if (typing) typing.remove();
+      if (err && err.code === 'AI_CONSENT_REQUIRED') {
+        this.showChatConsentPrompt(message);
+        return;
+      }
+      this.botChatReply('Gemini could not be reached just now, so nothing changed. Local fixes still work instantly — or try that message again in a moment.');
+    } finally {
+      this._chatBusy = false;
+      const input = document.getElementById('chat-input');
+      if (input) input.focus();
+    }
+  }
+
   sendChatCorrection() {
     const input = document.getElementById('chat-input');
     if (!input) return;
@@ -2871,35 +2981,45 @@ class ResuCraftApp {
     if (!message) return;
     input.value = '';
     this.appendChatMessage('user', message);
+    this.recordChatTurn('user', message);
 
     if (!window.ResuCraftChat || typeof window.ResuCraftChat.applyCommand !== 'function') {
-      this.appendChatMessage('bot', 'The correction chat failed to load. Please hard-refresh the page and try again.');
+      this.botChatReply('The correction chat failed to load. Please hard-refresh the page and try again.');
       return;
     }
     if (this.inlineEditing) this.syncInlineEdits();
     if (!Array.isArray(this._chatUndoStack)) this._chatUndoStack = [];
+    if (!this._chatContext) this._chatContext = {};
 
-    const result = window.ResuCraftChat.applyCommand(this.resumeData, message);
+    const result = window.ResuCraftChat.applyCommand(this.resumeData, message, this._chatContext);
+    if (result.context) this._chatContext = result.context;
 
     if (result.intent === 'undo') {
       const snapshot = this._chatUndoStack.pop();
       if (!snapshot) {
-        this.appendChatMessage('bot', 'Nothing to undo yet — make a chat correction first.');
+        this.botChatReply('Nothing to undo yet — make a chat correction first.');
         return;
       }
       this.resumeData = snapshot;
       this.refreshAfterChatChange();
-      this.appendChatMessage('bot', 'Done — undid the last chat change.');
+      this.botChatReply('Done — undid the last chat change.');
+      input.focus();
+      return;
+    }
+
+    if (result.unknown) {
+      if (this.isAiEnabled()) this.runChatAiFallback(message);
+      else this.showChatConsentPrompt(message);
+      input.focus();
       return;
     }
 
     if (result.changed) {
-      this._chatUndoStack.push(JSON.parse(JSON.stringify(this.resumeData)));
-      if (this._chatUndoStack.length > 20) this._chatUndoStack.shift();
+      this.pushChatUndoSnapshot();
       this.resumeData = result.data;
       this.refreshAfterChatChange();
     }
-    this.appendChatMessage('bot', result.reply);
+    this.botChatReply(result.reply);
     input.focus();
   }
 

@@ -1740,7 +1740,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_chat_fix3'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_chat_hybrid'));
 });
 
 
@@ -2057,7 +2057,8 @@ test('59. Chat corrections: unknown/help/undo never mutate input', () => {
   const d = chatFixture();
   const snapshot = JSON.stringify(d);
   let r = chatApply(d, 'make it pop more please');
-  assert.ok(!r.ok && !r.changed && /help/.test(r.reply));
+  assert.ok(!r.ok && !r.changed && r.unknown === true, 'unknown must flag for AI fallback, not dump examples');
+  assert.ok(!/my location is Bengaluru/.test(r.reply), 'unknown reply must not dump the example list');
   assert.strictEqual(JSON.stringify(d), snapshot, 'unknown command mutated input');
   r = chatApply(d, 'change NonexistentThing to Something');
   assert.ok(!r.ok && !r.changed && /could not find/.test(r.reply));
@@ -2077,7 +2078,7 @@ test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () =
   assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
   assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
   assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_chat_fix3') && html.includes('css/styles.css?v=20261223_chat_fix3'), 'cache-bust version bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_chat_hybrid') && html.includes('css/styles.css?v=20261223_chat_hybrid'), 'cache-bust version bumped');
   assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
   assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
   assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
@@ -2130,6 +2131,148 @@ test('62. Chat field synonyms: number/contact/mail/designation land in right fie
   // Replace-anywhere still works for non-field text.
   r = chatApply(d, 'change RapidMiner to Python');
   assert.ok(r.changed && !JSON.stringify(r.data.skills).includes('RapidMiner'), r.reply);
+});
+
+test('63. Chat human phrasing: typos, fillers, country-code follow-up with context', () => {
+  let d = chatFixture();
+  d.phone = '+91 7338285024';
+  let ctx = {};
+  // Vishal's exact sequence from his screenshots.
+  let r = chat.applyCommand(d, 'change my number to 8792697704', ctx);
+  assert.ok(r.changed && r.data.phone === '8792697704', r.reply);
+  d = r.data; ctx = r.context;
+  assert.strictEqual(ctx.lastField, 'phone');
+  r = chat.applyCommand(d, 'add counttry code +91 man', ctx);
+  assert.ok(r.changed && r.data.phone === '+91 8792697704', r.reply);
+  d = r.data; ctx = r.context;
+  r = chat.applyCommand(d, 'add country code +91', ctx);
+  assert.ok(!r.changed && /already/.test(r.reply), r.reply);
+  r = chat.applyCommand(d, 'remove country code bro', ctx);
+  assert.ok(r.changed && r.data.phone === '8792697704', r.reply); d = r.data; ctx = r.context;
+  r = chat.applyCommand(d, 'format my number properly pls', ctx);
+  assert.ok(r.changed && r.data.phone === '+91 8792697704', r.reply); d = r.data; ctx = r.context;
+  // Typo keywords + fillers elsewhere; values must not be mangled.
+  r = chat.applyCommand(d, 'change my emial to vishal@example.com dude', ctx);
+  assert.ok(r.changed && r.data.email === 'vishal@example.com', r.reply); d = r.data; ctx = r.context;
+  r = chat.applyCommand(d, 'my locaton is Bengaluru, India yaar', ctx);
+  assert.ok(r.changed && r.data.location === 'Bengaluru, India', r.reply); d = r.data; ctx = r.context;
+  r = chat.applyCommand(d, 'Titan dates are November 2025 to Present', ctx);
+  assert.ok(r.changed && r.data.experience[2].period === 'November 2025 - Present', r.reply);
+});
+
+test('64. Chat compound commands, questions, Hinglish, contextual edits', () => {
+  let d = chatFixture();
+  let ctx = {};
+  let r = chat.applyCommand(d, 'change my number to 9000000001 and add skill dbt', ctx);
+  assert.ok(r.changed && r.data.phone === '9000000001' && JSON.stringify(r.data.skills).includes('dbt'), r.reply);
+  d = r.data; ctx = r.context;
+  r = chat.applyCommand(d, 'add location Bengaluru and remove Excel from skills', ctx);
+  // Excel is not in fixture skills: compound must be all-or-nothing.
+  assert.ok(!r.ok && !r.changed && r.data.location === '', r.reply);
+  r = chat.applyCommand(d, 'my location is Bengaluru, India and remove RapidMiner from skills', ctx);
+  assert.ok(r.changed && r.data.location === 'Bengaluru, India' && !JSON.stringify(r.data.skills).includes('RapidMiner'), r.reply);
+  d = r.data; ctx = r.context;
+  // Questions answer without changing.
+  const before = JSON.stringify(d);
+  r = chat.applyCommand(d, 'which companies are listed?', ctx);
+  assert.ok(r.ok && !r.changed && /Titan/.test(r.reply) && /Amazon/.test(r.reply), r.reply);
+  r = chat.applyCommand(d, 'how many skills do I have?', ctx);
+  assert.ok(r.ok && !r.changed && /\d+ skills/.test(r.reply), r.reply);
+  r = chat.applyCommand(d, 'what is my phone number in this?', ctx);
+  assert.ok(r.ok && !r.changed && r.reply.includes('9000000001'), r.reply);
+  r = chat.applyCommand(d, 'is education present?', ctx);
+  assert.ok(r.ok && !r.changed && /^No/.test(r.reply), r.reply);
+  assert.strictEqual(JSON.stringify(d), before, 'questions must not mutate');
+  // Hinglish basics.
+  r = chat.applyCommand(d, 'skills mein snowflake add karo', ctx);
+  assert.ok(r.changed && JSON.stringify(r.data.skills).toLowerCase().includes('snowflake'), r.reply);
+  d = r.data; ctx = r.context;
+  r = chat.applyCommand(d, 'my number galat hai, 9000000009 kar do', ctx);
+  assert.ok(r.changed && r.data.phone === '9000000009', r.reply); d = r.data; ctx = r.context;
+  // Contextual follow-ups.
+  r = chat.applyCommand(d, 'capitalize my name', ctx);
+  assert.ok(r.changed && r.data.name === 'Dataanalyst', r.reply); d = r.data; ctx = r.context;
+  r = chat.applyCommand(d, 'no, make it Vishal Aradhya JC instead', ctx);
+  assert.ok(r.changed && r.data.name === 'Vishal Aradhya JC', r.reply); d = r.data; ctx = r.context;
+  r = chat.applyCommand(d, 'add skill kubernetes', ctx);
+  assert.ok(r.changed, r.reply); d = r.data; ctx = r.context;
+  r = chat.applyCommand(d, 'remove it', ctx);
+  assert.ok(r.changed && !JSON.stringify(r.data.skills).toLowerCase().includes('kubernetes'), r.reply);
+  d = r.data; ctx = r.context;
+  r = chat.applyCommand(d, 'the company name is wrong, it should be Altair Engineering', ctx);
+  assert.ok(r.changed && r.data.experience[0].company === 'Altair Engineering', r.reply);
+});
+
+test('65. Chat applyOperations: allowlist, atomicity, validation', () => {
+  const d = chatFixture();
+  const ops = [
+    { op: 'set_field', field: 'location', value: 'Bengaluru, India' },
+    { op: 'add_skill', skill: 'dbt' },
+    { op: 'rename_company', from: 'Altair', to: 'Altair Engineering' },
+    { op: 'set_experience_dates', company: 'Titan Company Ltd', period: 'November 2025 - Present' },
+    { op: 'add_bullet', targetType: 'experience', target: 'Amazon', text: 'Automated SQL checks.' },
+    { op: 'rewrite_summary', text: 'Analyst skilled in SQL and Python.' }
+  ];
+  let r = chat.applyOperations(d, ops);
+  assert.ok(r.ok && r.changed, r.reply);
+  assert.strictEqual(r.data.location, 'Bengaluru, India');
+  assert.ok(JSON.stringify(r.data.skills).includes('dbt'));
+  assert.strictEqual(r.data.experience[0].company, 'Altair Engineering');
+  assert.strictEqual(r.data.experience[1].bullets.length, 2);
+  assert.ok(r.summary.length > 0);
+  // Unknown op -> atomic rejection, original untouched.
+  const before = JSON.stringify(d);
+  r = chat.applyOperations(d, [{ op: 'set_field', field: 'location', value: 'Pune' }, { op: 'drop_database' }]);
+  assert.ok(!r.ok && !r.changed && r.data.location === '', r.reply);
+  r = chat.applyOperations(d, [{ op: 'set_field', field: 'salary', value: '100' }]);
+  assert.ok(!r.ok && !r.changed, r.reply);
+  r = chat.applyOperations(d, [{ op: 'rename_company', from: 'Nonexistent Co', to: 'X' }]);
+  assert.ok(!r.ok && !r.changed, r.reply);
+  r = chat.applyOperations(d, [{ op: 'set_field', field: 'name', value: 'x'.repeat(301) }]);
+  assert.ok(!r.ok && !r.changed, r.reply);
+  r = chat.applyOperations(d, 'not-an-array');
+  assert.ok(!r.ok && !r.changed);
+  r = chat.applyOperations(d, []);
+  assert.ok(r.ok && !r.changed);
+  assert.strictEqual(JSON.stringify(d), before, 'applyOperations must never mutate input');
+});
+
+test('66. Server chat mode: validation, prompt contract, operations-only', () => {
+  const fn = require('../netlify/functions/parse-resume');
+  const v = fn._security.validatePayload;
+  assert.strictEqual(v({ mode: 'chat', message: 'add country code +91 man', resume: { name: 'X' }, history: [{ role: 'user', content: 'hi' }] }), null);
+  assert.ok(v({ mode: 'chat', message: '', resume: {} }), 'empty chat message rejected');
+  assert.ok(v({ mode: 'chat', message: 'x'.repeat(2001), resume: {} }), 'oversized chat message rejected');
+  assert.ok(v({ mode: 'chat', message: 'hi', resume: 'nope' }), 'non-object resume rejected');
+  assert.ok(v({ mode: 'chat', message: 'hi', resume: {}, history: Array(17).fill({ role: 'user', content: 'x' }) }), 'oversized history rejected');
+  assert.ok(v({ mode: 'chat', message: 'hi', resume: {}, history: [{ role: 'system', content: 'x' }] }), 'bad history role rejected');
+  assert.ok(v({ mode: 'chat', message: 'hi', resume: { blob: 'x'.repeat(60001) } }), 'oversized chat resume rejected');
+  const prompt = fn._security.CHAT_SYSTEM_INSTRUCTION;
+  assert.ok(prompt.includes('"operations"') && prompt.includes('set_field') && prompt.includes('remove_duplicates'), 'prompt must define operations contract');
+  assert.ok(/never return a whole resume/i.test(prompt), 'prompt must forbid whole-resume output');
+  assert.ok(/never invent/i.test(prompt), 'prompt must enforce truthfulness');
+  const fnSrc = fs.readFileSync('netlify/functions/parse-resume.js', 'utf8');
+  assert.ok(fnSrc.includes("payload.mode === 'chat'") && fnSrc.includes('isChatMode'), 'handler must route chat mode');
+});
+
+test('67. Chat hybrid wiring: consent gating, typing, enable-AI retry, history/context', () => {
+  const app = fs.readFileSync('js/app.js', 'utf8');
+  const parserSrc = fs.readFileSync('js/resume-parser.js', 'utf8');
+  const html = fs.readFileSync('index.html', 'utf8');
+  const css = fs.readFileSync('css/styles.css', 'utf8');
+  assert.ok(parserSrc.includes('async chatWithAI') && parserSrc.includes("mode: 'chat'"), 'client chatWithAI must exist');
+  assert.ok(parserSrc.includes('this.assertAiConsent()'), 'chatWithAI must be consent-gated');
+  assert.ok(app.includes('runChatAiFallback') && app.includes('showChatConsentPrompt'), 'app must have AI fallback + consent prompt');
+  assert.ok(app.includes('btn-chat-enable-ai') && app.includes('Enable Gemini AI and retry'), 'in-panel enable button');
+  assert.ok(app.includes('this.setAiEnabled(true)'), 'enable button must use existing consent setter');
+  assert.ok(app.includes('_chatPendingMessage') && app.includes('runChatAiFallback(pending)'), 'pending message must auto-retry after consent');
+  assert.ok(app.includes('chat-typing') && css.includes('.chat-typing'), 'typing indicator wired');
+  assert.ok(app.includes('_chatHistory') && app.includes('_chatContext'), 'history/context tracked');
+  assert.ok(app.includes('result.unknown') && app.includes('this.isAiEnabled()'), 'unknown routes by consent state');
+  assert.ok(app.includes('applyOperations'), 'AI operations validated locally before applying');
+  assert.ok(html.includes('only with your consent'), 'panel copy must be honest about consent');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_chat_hybrid'), 'cache-bust bumped');
+  assert.ok(app.includes('add country code +91'), 'chips include realistic follow-up');
 });
 
 runAll();
