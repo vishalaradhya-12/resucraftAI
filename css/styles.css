@@ -4558,3 +4558,78 @@ input[type="checkbox"],input[type="radio"]{width:17px;height:17px;accent-color:v
   .canvas-viewport{padding:0!important;background:#fff!important;overflow:visible}
   #view-results .studio-container,.studio-container{display:block;height:auto!important;max-width:none}
 }
+
+/* ==========================================================================
+   UI NITS after overhaul (2026-12-23) — alignment fixes, CSS only
+   ========================================================================== */
+:root{--rc-landing-max:1040px}
+
+/* 1. Landing header aligns with the centred scanner shell (1040px grid),
+      not the wider 1600px studio shell. Brand/actions sit on the grid edges. */
+.app-header{
+  padding-left:max(var(--rc-gutter),calc((100vw - var(--rc-landing-max))/2))!important;
+  padding-right:max(var(--rc-gutter),calc((100vw - var(--rc-landing-max))/2))!important;
+}
+
+/* 2. Editor action bar: constrained to the studio shell and gridded like
+      the panes below it. Left cluster occupies the left-pane column, the
+      match strip starts at the preview-pane edge and fills its column
+      (no floating card / elastic empty space), actions hug the shell edge. */
+.results-header-bar{
+  display:grid!important;
+  grid-template-columns:minmax(400px,500px) minmax(0,1fr) auto;
+  align-items:center;
+  width:100%;max-width:var(--rc-max);margin:0 auto;
+  padding:8px 0!important;gap:0!important;
+}
+.rhb-left{padding-left:16px;min-width:0}
+.rhb-center{padding-left:16px;min-width:0;justify-content:stretch}
+.rhb-score-strip{width:100%;max-width:none}
+.rhb-right{
+  padding-right:16px;padding-left:16px;
+  justify-content:flex-end;flex-wrap:wrap;row-gap:6px;
+  max-width:46vw;
+}
+@media (max-width:1280px){
+  .results-header-bar{grid-template-columns:minmax(380px,460px) minmax(0,1fr) auto}
+}
+@media (max-width:1120px){
+  .results-header-bar{
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"left right" "match match";
+    row-gap:8px!important;
+  }
+  .rhb-left{grid-area:left}
+  .rhb-right{grid-area:right;max-width:none}
+  .rhb-center{grid-area:match;padding-right:16px}
+}
+@media (max-width:768px){
+  .app-header{padding-left:14px!important;padding-right:14px!important}
+  .rhb-left{padding-left:12px}
+  .rhb-right{padding-right:12px;padding-left:8px}
+  .rhb-center{padding-left:12px;padding-right:12px}
+}
+
+/* 3. Font select: wide enough for its longest label, never truncates. */
+#font-family-select{
+  min-width:196px;width:196px;max-width:220px;flex:none;
+  text-overflow:clip;
+}
+@media (max-width:1280px){
+  #font-family-select{min-width:184px;width:184px;max-width:200px}
+}
+
+/* 4. Toasts bottom-left, clear of the resume preview (right pane) and
+      clear of the Fix-by-chat button (bottom-right). */
+#toast-container{
+  left:max(20px,calc((100vw - var(--rc-max))/2 + 20px));
+  right:auto;bottom:20px;
+  max-width:min(420px,calc(100vw - 32px));
+}
+@media (max-width:768px){
+  #toast-container{
+    left:14px;right:14px;
+    bottom:calc(72px + env(safe-area-inset-bottom,0px));
+  }
+}
+@media print{#toast-container{display:none!important}}

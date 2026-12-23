@@ -1740,7 +1740,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_ui_overhaul'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261223_ui_nits'));
 });
 
 
@@ -2078,7 +2078,7 @@ test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () =
   assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
   assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
   assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_ui_overhaul') && html.includes('css/styles.css?v=20261223_ui_overhaul'), 'cache-bust version bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_ui_nits') && html.includes('css/styles.css?v=20261223_ui_nits'), 'cache-bust version bumped');
   assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
   assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
   assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
@@ -2271,7 +2271,7 @@ test('67. Chat hybrid wiring: consent gating, typing, enable-AI retry, history/c
   assert.ok(app.includes('result.unknown') && app.includes('this.isAiEnabled()'), 'unknown routes by consent state');
   assert.ok(app.includes('applyOperations'), 'AI operations validated locally before applying');
   assert.ok(html.includes('only with your consent'), 'panel copy must be honest about consent');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261223_ui_overhaul'), 'cache-bust bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261223_ui_nits'), 'cache-bust bumped');
   assert.ok(app.includes('add country code +91'), 'chips include realistic follow-up');
 });
 
@@ -2350,7 +2350,7 @@ test('70. Editor period field, DOCX/plain-text period, inline-sync period wiring
   assert.ok(app.includes('.classic-proj-period, .proj-period'), 'inline sync reads period element');
   assert.ok(app.includes("period: x.period || prev.period || ''"), 'inline sync writes period back');
   const html = fs.readFileSync('index.html', 'utf8');
-  assert.ok(html.includes('js/templates.js?v=20261223_ui_overhaul'), 'cache-bust bumped');
+  assert.ok(html.includes('js/templates.js?v=20261223_ui_nits'), 'cache-bust bumped');
 });
 
 test('71. Chat layout complaints, why-guard, set project dates, set_project_dates op', () => {
@@ -2510,7 +2510,7 @@ test('74. Inline bold/italic/underline persist across all templates safely', () 
     'template switch syncs inline edits first');
   const css = fs.readFileSync('css/resume-templates.css', 'utf8');
   assert.ok(/\.tpl-tech \.summary-text \{[^}]*text-align: left/.test(css), 'Tech summary not justified');
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261223_ui_overhaul'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261223_ui_nits'), 'cache-bust bumped');
 });
 
 
@@ -2573,7 +2573,7 @@ test('75. Confirm-to-add: ticked gap skill added, unticked stays out, upskilling
   assert.ok(/surface them via skillsToAdd/i.test(fn._security.TAILOR_FULL_SYSTEM_INSTRUCTION), 'surface evidenced skills');
   assert.ok(/BI dashboarding/.test(fn._security.TAILOR_FULL_SYSTEM_INSTRUCTION), 'adjacent generic framing');
   assert.ok(/KEYWORD MIRRORING/.test(fn._security.TAILOR_SYSTEM_INSTRUCTION), 'bullet mirroring');
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/app.js?v=20261223_ui_overhaul'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/app.js?v=20261223_ui_nits'), 'cache-bust bumped');
 });
 
 // 76. Auto-bold important words: tools, metrics, capped density
@@ -2626,7 +2626,7 @@ test('76. Auto-bold tools/metrics in bullets+summary, capped, no full-line bold'
   // XSS payload stays escaped.
   const evil = templates.processText('Built Python <script>alert(1)</script> tools reducing errors by 20% across teams.', []);
   assert.ok(!evil.includes('<script>'), 'no script injection: ' + evil);
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261223_ui_overhaul'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261223_ui_nits'), 'cache-bust bumped');
 });
 
 // 77. UI/UX overhaul: constrained layout, sticky preview/toolbar, modal + chat safe areas
@@ -2650,7 +2650,32 @@ test('77. UI design-system layer: max-width shell, sticky panes, modal footer, c
   assert.ok(layer.includes(':focus-visible'), 'focus states');
   const tpl = fs.readFileSync('css/resume-templates.css', 'utf8');
   assert.ok(tpl.includes('max-width: min(794px, 100%)'), 'resume page never wider than pane');
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('css/styles.css?v=20261223_ui_overhaul'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('css/styles.css?v=20261223_ui_nits'), 'cache-bust bumped');
+});
+
+// 78. UI nits: header/shell alignment, editor action-bar grid, font select, toast side
+test('78. UI nits: landing header shell, action-bar grid, font width, toast bottom-left', () => {
+  const css = fs.readFileSync('css/styles.css', 'utf8');
+  const layer = css.slice(css.indexOf('UI NITS after overhaul'));
+  assert.ok(layer.length > 800, 'ui-nits layer present');
+  // 1. Landing header constrained to scanner shell width.
+  assert.ok(layer.includes('--rc-landing-max:1040px'), 'landing shell token');
+  assert.ok(/\.app-header\{[^}]*calc\(\(100vw - var\(--rc-landing-max\)\)\/2\)/.test(layer), 'header aligns to landing shell');
+  // 2. Editor action bar: shell-constrained grid matching pane columns, match fills.
+  assert.ok(/\.results-header-bar\{[^}]*display:grid!important;[^}]*grid-template-columns:minmax\(400px,500px\) minmax\(0,1fr\) auto;[^}]*max-width:var\(--rc-max\)/.test(layer), 'action bar pane grid');
+  assert.ok(/\.rhb-score-strip\{width:100%;max-width:none\}/.test(layer), 'match strip fills column, no float');
+  assert.ok(layer.includes('grid-template-columns:minmax(380px,460px) minmax(0,1fr) auto'), 'action bar mirrors 1280 pane breakpoint');
+  assert.ok(layer.includes('grid-template-areas:"left right" "match match"'), 'narrow action bar stacks match full-width');
+  // 3. Font select wide enough + short labels, no truncation label remains.
+  assert.ok(/#font-family-select\{[^}]*min-width:196px/.test(layer), 'font select min-width');
+  const html = fs.readFileSync('index.html', 'utf8');
+  assert.ok(html.includes('Sora · Geometric') && !html.includes('Sora — Clean Geometric'), 'short font label');
+  assert.ok(!/option value="(sora|space|garamond|playfair|merriweather|inter)"[^>]*>[^<]{27,}</.test(html), 'font labels fit select');
+  // 4. Toasts bottom-left clear of preview/chat, mobile above chat fab, print-hidden.
+  assert.ok(/#toast-container\{[^}]*left:max\(20px,calc\(\(100vw - var\(--rc-max\)\)\/2 \+ 20px\)\);[^}]*right:auto;bottom:20px/.test(layer), 'toast bottom-left');
+  assert.ok(/@media \(max-width:768px\)[\s\S]*#toast-container\{[^}]*bottom:calc\(72px/.test(layer), 'mobile toast above chat fab');
+  assert.ok(layer.includes('@media print{#toast-container{display:none!important}}'), 'toast print-hidden');
+  assert.ok(html.includes('css/styles.css?v=20261223_ui_nits'), 'cache-bust bumped');
 });
 
 runAll();
