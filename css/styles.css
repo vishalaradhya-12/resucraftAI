@@ -4747,3 +4747,68 @@ input[type="checkbox"],input[type="radio"]{width:17px;height:17px;accent-color:v
   #view-results #printable-resume h1,#view-results #printable-resume h2,#view-results #printable-resume h3{break-after:avoid-page}
   #view-results #printable-resume mark.kw-matched{background:transparent!important;border:0!important;color:inherit!important;padding:0!important;text-decoration:none!important}
 }
+
+/* ==========================================================================
+   PRODUCTION SHELL (2026-12-27)
+   Account/cloud/Pro UI stays hidden until server config enables it.
+   ========================================================================== */
+#btn-account[hidden],#btn-open-account[hidden],#account-menu-separator[hidden],.cloud-status[hidden]{display:none!important}
+.cloud-status{
+  display:inline-flex;align-items:center;gap:6px;margin-top:7px;padding:3px 8px;
+  border:1px solid var(--rc-line-soft);border-radius:999px;background:#f8fafc;
+  color:var(--rc-muted);font-size:11px;font-weight:650;line-height:1.35;
+}
+.cloud-status::before{content:"";width:7px;height:7px;border-radius:50%;background:#94a3b8;flex:none}
+.cloud-status[data-state="synced"]{color:#166534;background:#f0fdf4;border-color:#bbf7d0}
+.cloud-status[data-state="synced"]::before{background:#16a34a}
+.cloud-status[data-state="syncing"]::before,.cloud-status[data-state="checking"]::before{background:#0284c7}
+.cloud-status[data-state="conflict"],.cloud-status[data-state="error"],.cloud-status[data-state="offline"]{color:#92400e;background:#fffbeb;border-color:#fde68a}
+.cloud-status[data-state="conflict"]::before,.cloud-status[data-state="error"]::before,.cloud-status[data-state="offline"]::before{background:#d97706}
+.account-dialog{max-width:620px;width:calc(100% - 32px)}
+.account-body{display:flex;flex-direction:column;gap:14px}
+.account-panel{
+  padding:14px 16px;border:1px solid var(--rc-line-soft);border-radius:12px;background:#f8fafc;
+  color:var(--rc-body);font-size:13px;line-height:1.55;
+}
+.account-panel strong{color:var(--rc-ink)}
+.account-panel p{margin:6px 0 0}
+.account-panel[hidden],#account-signed-out[hidden],#account-signed-in[hidden]{display:none!important}
+.account-pro-panel{background:#eff6ff;border-color:#bfdbfe}
+.account-policy:empty{display:none}
+.account-form{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.account-form label{font-size:12.5px;font-weight:650;color:var(--rc-body)}
+.account-form-row{display:flex;gap:8px;align-items:stretch}
+.account-form-row .form-input{flex:1;min-width:0}
+.account-form-row .btn{flex:none;justify-content:center}
+.account-status{min-height:20px;margin:0;color:var(--rc-muted);font-size:12.5px;line-height:1.45}
+.account-google{margin-top:4px}
+.account-note{margin:12px 0 0;color:var(--rc-muted);font-size:12px;line-height:1.5}
+.account-summary{
+  display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px;padding:14px 16px;
+  border:1px solid var(--rc-line-soft);border-radius:12px;background:#fff;
+}
+.account-summary>div{min-width:0;display:flex;flex-direction:column;gap:3px}
+.account-summary strong{color:var(--rc-ink);font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.account-label{color:var(--rc-muted);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.account-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.account-actions .btn{justify-content:center}
+.account-actions-grid{display:grid;grid-template-columns:1fr 1fr}
+.account-danger{color:#b91c1c!important;border-color:#fecaca!important}
+.account-danger:hover{background:#fef2f2!important;border-color:#fca5a5!important}
+.account-telemetry-toggle{
+  display:flex;gap:9px;align-items:flex-start;margin-top:14px;color:var(--rc-body);
+  font-size:13px;line-height:1.45;cursor:pointer;
+}
+.account-telemetry-toggle input{margin-top:2px;flex:none}
+@media (max-width:640px){
+  .account-dialog{width:100%}
+  .account-summary{grid-template-columns:1fr}
+  .account-form-row,.account-actions-grid{flex-direction:column;grid-template-columns:1fr}
+  .account-form-row .btn,.account-actions .btn{width:100%}
+  .app-header:has(#btn-account:not([hidden])) .brand-tag{display:none}
+  .app-header:has(#btn-account:not([hidden])) #btn-header-demo-top span{display:none}
+  #btn-account{padding-left:9px!important;padding-right:9px!important}
+}
+@media print{
+  #modal-account,#btn-account,.cloud-status{display:none!important}
+}

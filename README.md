@@ -44,7 +44,8 @@ open http://localhost:3000
 
 - **No framework** — HTML5, Vanilla ES6+, and CSS3
 - **Browser libraries** — PDF.js and Mammoth are loaded from a CDN for local document extraction
-- **Optional serverless AI proxy** — Netlify/Vercel functions call Gemini only for opted-in AI requests; there is no resume database
+- **Optional serverless AI proxy** — Netlify/Vercel functions call Gemini only for opted-in AI requests
+- **Env-gated production shell** — Supabase accounts/cloud save, Razorpay ₹99/month Pro and privacy-safe telemetry stay disabled until provider credentials are configured; guest mode remains local-first
 
 ## Deploy (Free)
 
@@ -52,7 +53,7 @@ open http://localhost:3000
 |---|---|
 | **GitHub Pages** | Settings → Pages → Deploy from branch `main` |
 | **Netlify** | Connect the repo; `netlify.toml` builds a clean `public/` directory and deploys the function |
-| **Vercel** | Connect the repo; `vercel.json` builds `public/` and deploys `api/parse-resume.js` |
+| **Vercel** | Connect the repo; `vercel.json` builds `public/` and deploys the API functions. This is the production deployment for accounts/cloud/payments |
 
 ## License
 
@@ -60,7 +61,11 @@ MIT License — Free to use, modify, and distribute.
 
 ## Privacy and AI mode
 
-AI processing is off by default. Enabling Gemini AI sends the resume/JD text—and rendered page images for visual parsing—needed for that request to Google through a stateless serverless proxy, or directly from the browser when the user supplies their own key. Do not enable AI mode for content you are not permitted to share with Google.
+AI processing is off by default. Enabling Gemini AI sends the resume/JD text—and rendered page images for visual parsing—needed for that request to Google through a serverless proxy. A user-supplied Gemini key is recorded as user-funded and does not consume the free owner-funded allowance once accounts/payments are enabled. Do not enable AI mode for content you are not permitted to share with Google.
+
+Guest mode is local-first. When Supabase accounts are configured and a user signs in, ResuCraft asks before uploading an existing local resume, JD, saved versions or tracker entries; the sample profile is never uploaded automatically. Cloud records are protected by Supabase Row Level Security. Telemetry, when enabled, records coarse product events, scrubbed client errors and AI usage/cost metadata without resume, JD, chat or cover-letter text.
+
+See `docs/production-shell.md` and `.env.example` for provider setup, AI entitlement defaults, Razorpay webhook configuration and the live-verification checklist. Accounts, cloud save and Pro are not live until those provider steps are completed and tested.
 
 ## Production build
 
@@ -75,7 +80,7 @@ The build copies only production assets into `public/`. Tests, scratch files, ra
 
 - Transparent Resume–JD Match Estimate with evidence labels and AI change preview/accept-reject.
 - Local cover-letter generator and interview preparation questions.
-- Multiple locally saved resume versions and a local application tracker.
+- Saved resume versions and an application tracker, local in guest mode and cloud-synced after sign-in/import approval.
 - DOCX export in addition to PDF/print and plain-text copy.
 - Lazy-loaded PDF/DOCX readers, keyboard-accessible modals/tabs/accordions and reduced-motion support.
 

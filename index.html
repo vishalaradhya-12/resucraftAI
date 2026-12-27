@@ -38,8 +38,8 @@
     rel="stylesheet">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/styles.css?v=20261227_p0_quality">
-  <link rel="stylesheet" href="css/resume-templates.css?v=20261227_p0_quality">
+  <link rel="stylesheet" href="css/styles.css?v=20261227_production_shell">
+  <link rel="stylesheet" href="css/resume-templates.css?v=20261227_production_shell">
 
   <style>
     .quickstart-guide {
@@ -154,6 +154,9 @@
         </svg>
         <span>Download PDF</span>
       </button>
+
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-account" hidden
+        title="Sign in for cloud save and Pro">Sign in</button>
 
       <!-- Utilities Popover Menu (More Options) -->
       <div class="header-utils-wrap">
@@ -411,6 +414,8 @@
             <div class="shell-menu-separator" role="separator"></div>
             <button type="button" class="shell-menu-item" role="menuitem" id="btn-export-docx">Download DOCX</button>
             <button type="button" class="shell-menu-item" role="menuitem" id="btn-copy-ats-results" title="Copy plaintext for application forms">Copy Text</button>
+            <div class="shell-menu-separator" role="separator" id="account-menu-separator" hidden></div>
+            <button type="button" class="shell-menu-item" role="menuitem" id="btn-open-account" hidden>Sign in / Pro</button>
           </div>
         </div>
         <button type="button" class="btn btn-primary btn-sm" id="btn-print-pdf-results" title="Download tailored PDF">
@@ -488,6 +493,7 @@
               <div class="arc-body">
                 <div class="arc-title" id="arc-candidate-name">Vishal Aradhya JC</div>
                 <div class="arc-meta" id="arc-candidate-meta">Senior Business Analyst • 3 Roles • 18 Skills</div>
+                <div class="cloud-status" data-cloud-status hidden>Local only</div>
               </div>
               <div class="arc-footer">
                 <button type="button" class="btn btn-primary btn-micro" id="btn-card-ai-rescan"
@@ -1566,18 +1572,38 @@
           your browser. Resume and job-description content is not sent to ResuCraft or Google in local mode.
         </div>
         <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px;">
-          <strong style="color: #0F172A; display: block; margin-bottom: 3px;">2. No resume database</strong>
-          ResuCraft has no user accounts and does not operate a resume database or server-side file storage. Your current
-          draft is kept in page memory, so refreshing can lose unsaved edits. Preferences and a hashed JD-keyword cache
-          may be kept in <code>localStorage</code>; a user-supplied Gemini key is kept only in
-          <code>sessionStorage</code>.
+          <strong style="color: #0F172A; display: block; margin-bottom: 3px;">2. Guest mode and optional cloud save</strong>
+          You can use ResuCraft without an account. In guest mode, your current draft is kept in page memory, while
+          saved versions, tracker entries, preferences and a hashed JD-keyword cache may be kept in
+          <code>localStorage</code>; a user-supplied Gemini key is kept only in <code>sessionStorage</code>.
+          When accounts are enabled and you sign in, ResuCraft asks before uploading an existing local resume, job
+          description, saved versions or tracker entries. The sample profile is never uploaded automatically. Cloud
+          records are stored in Supabase Postgres and protected by row-level security so each account can access only
+          its own rows. Account export and deletion are available from the Account panel.
         </div>
         <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px;">
           <strong style="color: #0F172A; display: block; margin-bottom: 3px;">3. Optional Gemini AI processing</strong>
           AI is off until you enable it or explicitly choose an AI action. When enabled, the resume/JD text and, for
           visual parsing, rendered page images needed for that request are sent over HTTPS through a stateless
-          serverless proxy (or directly from your browser if using your own key) to Google's Gemini API. Google's
+          serverless proxy to Google's Gemini API. If you supply your own Gemini key, it is used only for that request and recorded as user-funded; a direct browser fallback is used only before accounts are enabled or for a signed-in user spending their own key. Google's
           terms and retention policies then apply. Turning AI off stops future AI requests.
+        </div>
+        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px;">
+          <strong style="color: #0F172A; display: block; margin-bottom: 3px;">4. Payments</strong>
+          When Pro payments are enabled, Razorpay handles checkout and payment credentials. ResuCraft does not store
+          card or UPI credentials; it stores only the subscription status, plan, billing period and provider IDs
+          needed to recognise Pro access and handle cancellation or disputes.
+        </div>
+        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px;">
+          <strong style="color: #0F172A; display: block; margin-bottom: 3px;">5. Privacy-safe telemetry</strong>
+          When telemetry is enabled, ResuCraft records coarse product events, scrubbed client errors and AI usage
+          metadata such as task, model, token counts, latency and estimated cost. It does not record resume, JD,
+          chat or cover-letter text in telemetry. You can turn product telemetry off for this browser below; the
+          browser Do Not Track setting is also respected.
+          <label style="display: flex; gap: 8px; align-items: center; margin-top: 10px; cursor: pointer;">
+            <input type="checkbox" data-telemetry-opt-out>
+            <span>Turn off product telemetry on this browser</span>
+          </label>
         </div>
       </div>
       <div class="modal-footer"
@@ -1593,16 +1619,103 @@
     </div>
   </div>
 
+
+  <!-- ================= ACCOUNT, CLOUD SAVE & PRO MODAL ================= -->
+  <div class="modal-backdrop" id="modal-account" style="display: none;" role="dialog" aria-modal="true"
+    aria-labelledby="account-modal-title">
+    <div class="modal-dialog account-dialog">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div>
+            <h3 id="account-modal-title">Account, Cloud Save &amp; Pro</h3>
+            <p class="modal-subtitle">Guest mode stays local. Sign in only when you want your work saved across devices.</p>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn" id="btn-close-account-modal" title="Close" aria-label="Close account panel">&times;</button>
+      </div>
+      <div class="modal-body account-body">
+        <div class="account-panel" id="account-import-panel" hidden></div>
+
+        <section class="account-panel" id="account-setup-state">
+          <strong>Accounts are not enabled yet</strong>
+          <p>Cloud save and Pro payments are still being configured. Nothing has been uploaded, and ResuCraft remains fully usable in local guest mode.</p>
+        </section>
+
+        <section id="account-signed-out" hidden>
+          <div class="account-panel">
+            <strong>Save your work across devices</strong>
+            <p>We will email you a secure sign-in link. After sign-in, ResuCraft will ask before uploading any local resume, job description, saved versions or tracker entries. The sample profile is never uploaded automatically.</p>
+            <p class="account-policy" data-ai-policy></p>
+          </div>
+          <form id="account-magic-form" class="account-form">
+            <label for="account-email-input">Email address</label>
+            <div class="account-form-row">
+              <input id="account-email-input" class="form-input" type="email" autocomplete="email"
+                placeholder="you@example.com" required>
+              <button type="submit" class="btn btn-primary btn-sm">Email me a sign-in link</button>
+            </div>
+            <p class="account-status" id="account-auth-status" role="status" aria-live="polite"></p>
+          </form>
+          <button type="button" class="btn btn-secondary btn-sm account-google" id="btn-account-google" hidden>
+            Continue with Google
+          </button>
+          <p class="account-note">Open the email link in this same browser to finish signing in securely.</p>
+        </section>
+
+        <section id="account-signed-in" hidden>
+          <div class="account-summary">
+            <div>
+              <span class="account-label">Signed in as</span>
+              <strong id="account-email">Signed in</strong>
+            </div>
+            <div>
+              <span class="account-label">Plan</span>
+              <strong id="account-plan">Free plan</strong>
+            </div>
+            <div>
+              <span class="account-label">Cloud save</span>
+              <strong data-cloud-status>Checking cloud…</strong>
+            </div>
+          </div>
+
+          <div class="account-panel account-pro-panel">
+            <strong>ResuCraft Pro — ₹99/month</strong>
+            <p>Unlimited resumes, JD tailoring, chat corrections and exports for normal human use. No credits, counters or usage warnings. Cancel anytime; access continues until the end of the paid cycle.</p>
+            <p class="account-policy" data-ai-policy></p>
+            <div class="account-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-upgrade-pro">Upgrade to Pro — ₹99/month</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-pro" hidden>Cancel Pro at cycle end</button>
+            </div>
+          </div>
+
+          <div class="account-actions account-actions-grid">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cloud-save-now">Save to cloud now</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-export-account">Export my account data</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-account-sign-out">Sign out &amp; clear this browser</button>
+            <button type="button" class="btn btn-secondary btn-sm account-danger" id="btn-delete-account">Delete account</button>
+          </div>
+
+          <label class="account-telemetry-toggle">
+            <input type="checkbox" id="account-telemetry-opt-out" data-telemetry-opt-out>
+            <span>Turn off privacy-safe product telemetry on this browser</span>
+          </label>
+          <p class="account-note">Cloud save stores your resume, current job description, saved versions and tracker entries in your account. It does not store your original uploaded file.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <!-- Third-Party PDF & Word Client-Side Extraction Engines -->
 
   <!-- Script Modules with Cache Busters -->
-  <script src="js/sample-data.js?v=20261227_p0_quality"></script>
-  <script src="js/parser-v3.js?v=20261227_p0_quality"></script>
-  <script src="js/resume-parser.js?v=20261227_p0_quality"></script>
-  <script src="js/engine.js?v=20261227_p0_quality"></script>
-  <script src="js/templates.js?v=20261227_p0_quality"></script>
-  <script src="js/chat-corrections.js?v=20261227_p0_quality"></script>
-  <script src="js/app.js?v=20261227_p0_quality"></script>
+  <script src="js/sample-data.js?v=20261227_production_shell"></script>
+  <script src="js/parser-v3.js?v=20261227_production_shell"></script>
+  <script src="js/resume-parser.js?v=20261227_production_shell"></script>
+  <script src="js/engine.js?v=20261227_production_shell"></script>
+  <script src="js/templates.js?v=20261227_production_shell"></script>
+  <script src="js/chat-corrections.js?v=20261227_production_shell"></script>
+  <script src="js/app.js?v=20261227_production_shell"></script>
+  <script src="js/production-shell.js?v=20261227_production_shell"></script>
 </body>
 
 </html>

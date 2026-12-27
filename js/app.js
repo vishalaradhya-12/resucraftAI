@@ -879,6 +879,9 @@ class ResuCraftApp {
 
     // Privacy Modal & 1-Click Erase Local Data
     const eraseAllLocalData = () => {
+      if (window.ResuCraftProduction && typeof window.ResuCraftProduction.clearLocalAccountData === 'function') {
+        window.ResuCraftProduction.clearLocalAccountData();
+      }
       try {
         ['resucraft_session', 'resucraft_gemini_key', 'resucraft_welcome_seen', 'resucraft_ai_consent',
           'resucraft_jd_ai_cache', 'resucraft_color_theme', 'resucraft_font_family', 'resucraft_onboarded_v1', 'resucraft_versions', 'resucraft_applications']
@@ -907,7 +910,7 @@ class ResuCraftApp {
       this.runATSAnalysis();
       this.renderResumePreview();
       this.updateProfileStatusUI();
-      this.showToast('All local browser data erased.', 'success');
+      this.showToast('All local browser data erased. Cloud data, if any, remains until you delete your account.', 'success');
     };
 
     const privacyModal = document.getElementById('modal-privacy-security');
@@ -3319,10 +3322,14 @@ class ResuCraftApp {
           : rawParsed;
         if (parsed && typeof parsed.name === 'string' && parsed.name && (Array.isArray(parsed.experience) || parsed.skills)) {
           this.resumeData = parsed;
+          this.isCustomResume = true;
+          this.hasUserLoadedResume = true;
+          this.currentProfileId = 'custom';
           this.populateEditor();
           this.runATSAnalysis();
           this.renderResumePreview();
           this.resetCanvasScroll();
+          this.updateProfileStatusUI();
           this.showToast('Successfully imported resume profile!', 'success');
           this.saveSession();
         } else {
@@ -3937,7 +3944,8 @@ class ResuCraftApp {
         <div><strong>${this.escapeHtml(v.name)}</strong><div style="font-size:12px;color:var(--text-muted);">${this.escapeHtml(new Date(v.createdAt).toLocaleString())}</div></div>
         <div style="display:flex;gap:6px;"><button type="button" class="btn btn-secondary btn-sm" data-load-version="${this.escapeHtml(v.id)}">Load</button><button type="button" class="btn btn-secondary btn-sm" data-delete-version="${this.escapeHtml(v.id)}">Delete</button></div>
       </div>`).join('') : '<p>No saved versions yet.</p>';
-    this.openTools('Saved Resume Versions', 'Stored only in this browser. Erase Local Data removes them.', `
+    const cloudUser = window.ResuCraftProduction && window.ResuCraftProduction.state && window.ResuCraftProduction.state.user;
+    this.openTools('Saved Resume Versions', cloudUser ? 'Saved in this browser and synced to your account when cloud save is approved.' : 'Stored only in this browser. Erase Local Data removes them.', `
       <div style="display:flex;gap:8px;flex-wrap:wrap;"><input id="version-name" class="form-input" style="flex:1;min-width:220px;" placeholder="Version name, e.g. Data Analyst — Fintech"><button type="button" class="btn btn-primary btn-sm" id="btn-save-version">Save Current Version</button></div>
       <div style="margin-top:14px;">${rows}</div>`);
     document.getElementById('btn-save-version').addEventListener('click', () => {
@@ -3946,16 +3954,20 @@ class ResuCraftApp {
       list.unshift({ id: String(Date.now()), name, createdAt: new Date().toISOString(), jdText: this.jdText || '', resumeData: JSON.parse(JSON.stringify(this.resumeData)) });
       this.writeLocalList('resucraft_versions', list.slice(0, 30));
       this.openVersions();
-      this.showToast('Resume version saved locally.', 'success');
+      this.showToast(cloudUser ? 'Resume version saved and queued for cloud sync.' : 'Resume version saved locally.', 'success');
     });
     document.querySelectorAll('[data-load-version]').forEach(btn => btn.addEventListener('click', () => {
       const version = this.readLocalList('resucraft_versions').find(v => v.id === btn.getAttribute('data-load-version'));
       if (!version) return;
       this._preTailorSnapshot = JSON.parse(JSON.stringify(this.resumeData));
       this.resumeData = JSON.parse(JSON.stringify(version.resumeData));
+      this.isCustomResume = true;
+      this.hasUserLoadedResume = true;
+      this.currentProfileId = 'custom';
       this.jdText = version.jdText || this.jdText;
       const jd = document.getElementById('jd-input-text'); if (jd) jd.value = this.jdText;
-      this.populateEditor(); this.runATSAnalysis(); this.renderResumePreview();
+      const scannerJd = document.getElementById('scanner-jd-input'); if (scannerJd) scannerJd.value = this.jdText;
+      this.populateEditor(); this.runATSAnalysis(); this.renderResumePreview(); this.updateProfileStatusUI();
       document.getElementById('modal-tools').style.display = 'none';
       this.showToast(`Loaded version: ${version.name}`, 'success');
     }));
@@ -3974,7 +3986,8 @@ class ResuCraftApp {
         <select class="form-select" data-app-status="${this.escapeHtml(app.id)}">${['Saved','Applied','Interview','Offer','Rejected'].map(status => `<option ${status === app.status ? 'selected' : ''}>${status}</option>`).join('')}</select>
         <button type="button" class="btn btn-secondary btn-sm" data-delete-app="${this.escapeHtml(app.id)}">Delete</button>
       </div>`).join('') : '<p>No applications tracked yet.</p>';
-    this.openTools('Application Tracker', 'Stored only in this browser.', `
+    const cloudUser = window.ResuCraftProduction && window.ResuCraftProduction.state && window.ResuCraftProduction.state.user;
+    this.openTools('Application Tracker', cloudUser ? 'Saved in this browser and synced to your account when cloud save is approved.' : 'Stored only in this browser.', `
       <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;">
         <input id="tracker-role" class="form-input" placeholder="Role" value="${this.escapeHtml(inferred.role === 'the advertised role' ? '' : inferred.role)}">
         <input id="tracker-company" class="form-input" placeholder="Company" value="${this.escapeHtml(inferred.company === 'your organisation' ? '' : inferred.company)}">

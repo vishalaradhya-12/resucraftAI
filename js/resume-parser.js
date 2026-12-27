@@ -2752,9 +2752,20 @@ Create one experience entry per employer/role, never one per line or sentence; s
     return this.normalizeGeminiOutput(parsedObj);
   }
 
+  canUseDirectGeminiFallback() {
+    const production = typeof window !== 'undefined' ? window.ResuCraftProduction : null;
+    const config = production && production.state ? production.state.config : null;
+    // Direct browser-to-Gemini calls bypass server entitlement/cost records.
+    // Allow them only before accounts are enabled, or for a signed-in user
+    // spending their own key after the proxy has already been tried.
+    return !config || !config.accountsEnabled || Boolean(production.state.user);
+  }
+
   /**
-   * AI Deep Parse using Google Gemini Flash
-   * Automatically prioritizes direct browser call when API key is present to save Netlify credits!
+   * AI Deep Parse using Google Gemini Flash.
+   * The serverless proxy is tried first so account entitlement and AI cost
+   * observability cannot be bypassed. A user-supplied key is sent only as
+   * the x-gemini-key header for that request and recorded as user-funded.
    */
   async parseWithGemini(rawText, options = {}) {
     const hasImages = Array.isArray(options.images) && options.images.length > 0;
@@ -2764,15 +2775,6 @@ Create one experience entry per employer/role, never one per line or sentence; s
 
     this.assertAiConsent();
     const apiKey = options.apiKey || this.getStoredGeminiKey();
-
-    // Direct Client-Side First: If user entered an API key, call Gemini directly (0 Netlify credits used!)
-    if (apiKey) {
-      try {
-        return await this.parseDirectWithGemini(rawText, apiKey, options.images, options);
-      } catch (directErr) {
-        console.warn('Direct client Gemini call failed, attempting serverless fallback:', directErr);
-      }
-    }
 
     let imgs = Array.isArray(options.images) ? options.images : [];
     let payload = {
@@ -2827,33 +2829,34 @@ Create one experience entry per employer/role, never one per line or sentence; s
           body: JSON.stringify(payload)
         });
       } catch (err2) {
-        if (apiKey) {
+        if (apiKey && this.canUseDirectGeminiFallback()) {
           return await this.parseDirectWithGemini(rawText, apiKey, options.images, options);
         }
         throw new Error('Network error reaching resume parsing service. Please check your internet connection.');
       }
     }
 
-    // If Netlify credit limit is reached (402 Payment Required or 429)
-    if (response.status === 402 || response.status === 429) {
-      if (apiKey) {
-        return await this.parseDirectWithGemini(rawText, apiKey, options.images, options);
-      }
-      const customErr = new Error('Netlify credit limit reached. Please enter your free Google Gemini API key to parse resumes directly with 0 server costs.');
-      customErr.code = 'NO_API_KEY';
-      throw customErr;
-    }
-
     const result = await response.json().catch(() => ({}));
 
     if (!response.ok || !result.success) {
+      const blockedCodes = ['AUTH_REQUIRED', 'FREE_AI_LIMIT_REACHED', 'AI_BUDGET_REACHED', 'ORIGIN_NOT_ALLOWED'];
+      if (blockedCodes.includes(result.error)) {
+        const blockedErr = new Error(result.message || 'AI access is not available for this account right now.');
+        blockedErr.code = result.error;
+        throw blockedErr;
+      }
       if (result.error === 'NO_API_KEY') {
         const customErr = new Error(result.message || 'Gemini API key is required.');
         customErr.code = 'NO_API_KEY';
         throw customErr;
       }
-      if (apiKey) {
+      if (apiKey && this.canUseDirectGeminiFallback()) {
         return await this.parseDirectWithGemini(rawText, apiKey, options.images, options);
+      }
+      if (response.status === 402 || response.status === 429) {
+        const customErr = new Error(result.message || 'AI parsing is temporarily rate-limited. Please try again shortly or use local parsing.');
+        customErr.code = result.error || 'RATE_LIMITED';
+        throw customErr;
       }
       throw new Error(result.message || `AI parsing failed (HTTP ${response.status}).`);
     }
@@ -2892,7 +2895,10 @@ Create one experience entry per employer/role, never one per line or sentence; s
     }
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.success || !json.data) {
-      throw new Error(json.message || `AI request failed (HTTP ${res.status})`);
+      const err = new Error(json.message || `AI request failed (HTTP ${res.status})`);
+      err.code = json.error || 'AI_REQUEST_FAILED';
+      err.status = res.status;
+      throw err;
     }
     return json.data;
   }

@@ -32,7 +32,10 @@ async function runAll() {
 test('All JS & serverless files pass Node syntax check', () => {
   const files = [
     'js/app.js', 'js/engine.js', 'js/parser-v3.js', 'js/resume-parser.js',
-    'js/templates.js', 'js/sample-data.js', 'js/chat-corrections.js', 'api/parse-resume.js'
+    'js/templates.js', 'js/sample-data.js', 'js/chat-corrections.js',
+    'js/production-shell.js', 'api/parse-resume.js', 'netlify/functions/parse-resume.js',
+    'api/_lib/production.mjs', 'api/config.mjs', 'api/health.mjs',
+    'api/telemetry.mjs', 'api/billing.mjs', 'api/razorpay-webhook.mjs', 'api/account.mjs'
   ];
   for (const f of files) {
     execSync(`node -c ${f}`, { stdio: 'pipe' });
@@ -1743,7 +1746,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261227_p0_quality'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261227_production_shell'));
 });
 
 
@@ -2081,7 +2084,7 @@ test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () =
   assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
   assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
   assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261227_p0_quality') && html.includes('css/styles.css?v=20261227_p0_quality'), 'cache-bust version bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261227_production_shell') && html.includes('css/styles.css?v=20261227_production_shell'), 'cache-bust version bumped');
   assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
   assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
   assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
@@ -2274,7 +2277,7 @@ test('67. Chat hybrid wiring: consent gating, typing, enable-AI retry, history/c
   assert.ok(app.includes('result.unknown') && app.includes('this.isAiEnabled()'), 'unknown routes by consent state');
   assert.ok(app.includes('applyOperations'), 'AI operations validated locally before applying');
   assert.ok(html.includes('only with your consent'), 'panel copy must be honest about consent');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261227_p0_quality'), 'cache-bust bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261227_production_shell'), 'cache-bust bumped');
   assert.ok(app.includes('add country code +91'), 'chips include realistic follow-up');
 });
 
@@ -2353,7 +2356,7 @@ test('70. Editor period field, DOCX/plain-text period, inline-sync period wiring
   assert.ok(app.includes('.classic-proj-period, .proj-period'), 'inline sync reads period element');
   assert.ok(app.includes("period: x.period || prev.period || ''"), 'inline sync writes period back');
   const html = fs.readFileSync('index.html', 'utf8');
-  assert.ok(html.includes('js/templates.js?v=20261227_p0_quality'), 'cache-bust bumped');
+  assert.ok(html.includes('js/templates.js?v=20261227_production_shell'), 'cache-bust bumped');
 });
 
 test('71. Chat layout complaints, why-guard, set project dates, set_project_dates op', () => {
@@ -2513,7 +2516,7 @@ test('74. Inline bold/italic/underline persist across all templates safely', () 
     'template switch syncs inline edits first');
   const css = fs.readFileSync('css/resume-templates.css', 'utf8');
   assert.ok(/\.tpl-tech \.summary-text \{[^}]*text-align: left/.test(css), 'Tech summary not justified');
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261227_p0_quality'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261227_production_shell'), 'cache-bust bumped');
 });
 
 
@@ -2576,7 +2579,7 @@ test('75. Confirm-to-add: ticked gap skill added, unticked stays out, upskilling
   assert.ok(/surface them via skillsToAdd/i.test(fn._security.TAILOR_FULL_SYSTEM_INSTRUCTION), 'surface evidenced skills');
   assert.ok(/BI dashboarding/.test(fn._security.TAILOR_FULL_SYSTEM_INSTRUCTION), 'adjacent generic framing');
   assert.ok(/KEYWORD MIRRORING/.test(fn._security.TAILOR_SYSTEM_INSTRUCTION), 'bullet mirroring');
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/app.js?v=20261227_p0_quality'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/app.js?v=20261227_production_shell'), 'cache-bust bumped');
 });
 
 // 76. Auto-bold important words: tools, metrics, capped density
@@ -2629,7 +2632,7 @@ test('76. Auto-bold tools/metrics in bullets+summary, capped, no full-line bold'
   // XSS payload stays escaped.
   const evil = templates.processText('Built Python <script>alert(1)</script> tools reducing errors by 20% across teams.', []);
   assert.ok(!evil.includes('<script>'), 'no script injection: ' + evil);
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261227_p0_quality'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261227_production_shell'), 'cache-bust bumped');
 });
 
 // 77. UI/UX overhaul: constrained layout, sticky preview/toolbar, modal + chat safe areas
@@ -2653,7 +2656,7 @@ test('77. UI design-system layer: max-width shell, sticky panes, modal footer, c
   assert.ok(layer.includes(':focus-visible'), 'focus states');
   const tpl = fs.readFileSync('css/resume-templates.css', 'utf8');
   assert.ok(tpl.includes('max-width: min(794px, 100%)'), 'resume page never wider than pane');
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('css/styles.css?v=20261227_p0_quality'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('css/styles.css?v=20261227_production_shell'), 'cache-bust bumped');
 });
 
 // 78. Editor shell: slim header, menus, match detail in left panel, one toolbar row
@@ -2700,7 +2703,7 @@ test('78. Editor shell: 56px header, Tools/Design menus, match breakdown, toast 
   assert.ok(/#toast-container\{[^}]*left:max\(20px,calc\(\(100vw - var\(--rc-max\)\)\/2 \+ 20px\)\);[^}]*right:auto;bottom:20px/.test(layer), 'toast bottom-left');
   assert.ok(/@media \(max-width:768px\)[\s\S]*#toast-container\{[^}]*bottom:calc\(72px/.test(layer), 'mobile toast above chat fab');
   assert.ok(layer.includes('.shell-menu,.results-header-bar{display:none!important}'), 'shell print-hidden');
-  assert.ok(html.includes('css/styles.css?v=20261227_p0_quality'), 'cache-bust bumped');
+  assert.ok(html.includes('css/styles.css?v=20261227_production_shell'), 'cache-bust bumped');
 });
 
 // 79. P0 parser: decorative Canva headings, skill bars, numeric dates, pipe skills
@@ -2863,4 +2866,344 @@ test('84. P0 print layer wins over editor shell and allows pagination', () => {
   assert.ok(app.includes('!this.inlineEditing && !this._inlineDirty'), 'export does not reinterpret rendered resume as edits');
   assert.ok(app.includes("'.classic-exp-title, .proj-name, .exp-role, .exp-title'"), 'generic template title sync selector');
 });
+// 85. Production shell config, entitlement, signatures and telemetry safety
+test('85. Production config gates features and never exposes server secrets', async () => {
+  const prod = await import(require('url').pathToFileURL(require('path').resolve('api/_lib/production.mjs')).href);
+  const empty = prod.getProductionConfig({});
+  assert.strictEqual(empty.accountsEnabled, false);
+  assert.strictEqual(empty.paymentsEnabled, false);
+  assert.strictEqual(empty.requireAuthForAi, false);
+  assert.strictEqual(empty.aiEntitlementMode, 'observe');
+
+  const accountsOnly = prod.getProductionConfig({
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_public',
+    SUPABASE_SECRET_KEY: 'sb_secret_private'
+  });
+  assert.strictEqual(accountsOnly.accountsEnabled, true);
+  assert.strictEqual(accountsOnly.paymentsEnabled, false);
+  assert.strictEqual(accountsOnly.requireAuthForAi, false, 'guest AI unchanged before payments');
+  assert.strictEqual(accountsOnly.aiEntitlementMode, 'observe');
+
+  const previewPayments = prod.getProductionConfig({
+    APP_ENV: 'preview',
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_public',
+    SUPABASE_SECRET_KEY: 'sb_secret_private',
+    RAZORPAY_KEY_ID: 'rzp_test_public',
+    RAZORPAY_KEY_SECRET: 'razorpay-secret-private',
+    RAZORPAY_PRO_PLAN_ID: 'plan_99',
+    RAZORPAY_WEBHOOK_SECRET: 'webhook-secret-private'
+  });
+  assert.strictEqual(previewPayments.paymentsEnabled, true);
+  assert.strictEqual(previewPayments.requireAuthForAi, true, 'owner-funded AI requires account once Pro exists');
+  assert.strictEqual(previewPayments.aiEntitlementMode, 'enforce');
+  const publicJson = JSON.stringify(prod.publicConfig(previewPayments));
+  assert.ok(!publicJson.includes('sb_secret_private'));
+  assert.ok(!publicJson.includes('razorpay-secret-private'));
+  assert.ok(!publicJson.includes('webhook-secret-private'));
+  assert.ok(publicJson.includes('sb_publishable_public'));
+
+  const productionTestKeys = prod.getProductionConfig({
+    APP_ENV: 'production',
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_public',
+    SUPABASE_SECRET_KEY: 'sb_secret_private',
+    RAZORPAY_KEY_ID: 'rzp_test_public',
+    RAZORPAY_KEY_SECRET: 'secret',
+    RAZORPAY_PRO_PLAN_ID: 'plan_99',
+    RAZORPAY_WEBHOOK_SECRET: 'secret'
+  });
+  assert.strictEqual(productionTestKeys.paymentsEnabled, false, 'production rejects Razorpay test keys');
+
+  const now = new Date('2026-12-27T00:00:00Z');
+  const active = prod.subscriptionEntitlement({
+    status: 'active', current_period_end: '2027-01-27T00:00:00Z'
+  }, now);
+  assert.strictEqual(active.isPro, true);
+  assert.strictEqual(active.accessUntil, '2027-01-27T00:00:00.000Z');
+  const pendingGrace = prod.subscriptionEntitlement({
+    status: 'pending', current_period_end: '2026-12-26T00:00:00Z'
+  }, now);
+  assert.strictEqual(pendingGrace.isPro, true);
+  assert.strictEqual(pendingGrace.accessUntil, '2026-12-29T00:00:00.000Z');
+  assert.strictEqual(prod.subscriptionEntitlement({
+    status: 'cancelled', current_period_end: '2026-12-26T00:00:00Z'
+  }, now).isPro, false);
+  assert.strictEqual(prod.subscriptionEntitlement({
+    status: 'cancelled', current_period_end: '2027-01-27T00:00:00Z', cancel_at_period_end: true
+  }, now).isPro, true);
+
+  const crypto = require('crypto');
+  const checkoutSig = crypto.createHmac('sha256', 'secret').update('pay_1|sub_1').digest('hex');
+  assert.ok(prod.verifyRazorpayCheckoutSignature(
+    { paymentId: 'pay_1', subscriptionId: 'sub_1', signature: checkoutSig }, 'secret'
+  ));
+  assert.ok(!prod.verifyRazorpayCheckoutSignature(
+    { paymentId: 'pay_1', subscriptionId: 'sub_2', signature: checkoutSig }, 'secret'
+  ));
+  const raw = '{"event":"subscription.charged"}';
+  const webhookSig = crypto.createHmac('sha256', 'whsec').update(raw).digest('hex');
+  assert.ok(prod.verifyRazorpayWebhookSignature(raw, webhookSig, 'whsec'));
+  assert.ok(!prod.verifyRazorpayWebhookSignature(raw + ' ', webhookSig, 'whsec'));
+
+  const event = prod.sanitizeProductEvent({
+    event_name: 'export_completed',
+    path: '/',
+    properties: {
+      format: 'pdf', template: 'classic-ats', signed_in: true, plan: 'pro',
+      email: 'person@example.com', resume: 'private resume text'
+    }
+  });
+  assert.deepStrictEqual(event.properties, {
+    format: 'pdf', template: 'classic-ats', signed_in: true, plan: 'pro'
+  });
+  assert.strictEqual(prod.sanitizeProductEvent({ event_name: 'resume_text', properties: {} }), null);
+  const scrubbed = prod.sanitizeClientError({
+    message: 'Failed for person@example.com +91 9876543210 https://example.com/?code=secret sb_secret_example',
+    stack: 'at run (https://example.com/app.js?token=abcdefghijklmnopqrstuvwxyz123456)',
+    path: '/'
+  });
+  assert.ok(!/person@example|9876543210|sb_secret|code=secret/.test(JSON.stringify(scrubbed)));
+  assert.strictEqual(
+    prod.estimateGeminiCostInr('gemini-3-flash-preview', {
+      promptTokenCount: 1000000, candidatesTokenCount: 1000000, thoughtsTokenCount: 0
+    }, 92.85),
+    324.975
+  );
+});
+
+// 86. Production APIs fail honestly when providers are not configured
+test('86. Production APIs return disabled states instead of fake success', async () => {
+  const keys = [
+    'APP_ENV', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_ANON_KEY',
+    'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'RAZORPAY_KEY_ID',
+    'RAZORPAY_KEY_SECRET', 'RAZORPAY_PRO_PLAN_ID', 'RAZORPAY_WEBHOOK_SECRET',
+    'TELEMETRY_ENABLED'
+  ];
+  const saved = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  keys.forEach(k => delete process.env[k]);
+  try {
+    const base = require('path').resolve('api');
+    const configApi = await import(require('url').pathToFileURL(`${base}/config.mjs`).href);
+    const healthApi = await import(require('url').pathToFileURL(`${base}/health.mjs`).href);
+    const telemetryApi = await import(require('url').pathToFileURL(`${base}/telemetry.mjs`).href);
+    const billingApi = await import(require('url').pathToFileURL(`${base}/billing.mjs`).href);
+    const accountApi = await import(require('url').pathToFileURL(`${base}/account.mjs`).href);
+    const webhookApi = await import(require('url').pathToFileURL(`${base}/razorpay-webhook.mjs`).href);
+    const origin = { Origin: 'https://resucraftai.vercel.app', 'Content-Type': 'application/json' };
+
+    const configRes = await configApi.GET();
+    const configJson = await configRes.json();
+    assert.strictEqual(configJson.config.accountsEnabled, false);
+    assert.strictEqual(configJson.config.paymentsEnabled, false);
+    assert.strictEqual(configJson.config.supabaseUrl, '');
+
+    const healthRes = await healthApi.GET();
+    const healthJson = await healthRes.json();
+    assert.strictEqual(healthJson.checks.accounts, 'disabled');
+    assert.strictEqual(healthJson.checks.database, 'disabled');
+
+    const telemetryRes = await telemetryApi.POST(new Request('https://resucraftai.vercel.app/api/telemetry', {
+      method: 'POST', headers: origin,
+      body: JSON.stringify({ kind: 'event', event_name: 'app_loaded', properties: { view: 'scanner' } })
+    }));
+    assert.strictEqual(telemetryRes.status, 202);
+    assert.strictEqual((await telemetryRes.json()).stored, false);
+
+    const billingRes = await billingApi.POST(new Request('https://resucraftai.vercel.app/api/billing', {
+      method: 'POST', headers: origin, body: JSON.stringify({ action: 'checkout' })
+    }));
+    assert.strictEqual(billingRes.status, 503);
+    assert.strictEqual((await billingRes.json()).error, 'PAYMENTS_NOT_ENABLED');
+
+    const accountRes = await accountApi.POST(new Request('https://resucraftai.vercel.app/api/account', {
+      method: 'POST', headers: origin, body: JSON.stringify({ action: 'export' })
+    }));
+    assert.strictEqual(accountRes.status, 503);
+    assert.strictEqual((await accountRes.json()).error, 'ACCOUNTS_NOT_ENABLED');
+
+    const webhookRes = await webhookApi.POST(new Request('https://resucraftai.vercel.app/api/razorpay-webhook', {
+      method: 'POST', headers: origin, body: '{}'
+    }));
+    assert.strictEqual(webhookRes.status, 503);
+  } finally {
+    keys.forEach(k => {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    });
+  }
+});
+
+// 87. Migration, client shell, CSP and build safeguards
+test('87. Production shell migration/client/CSP/build safeguards are present', () => {
+  const migration = fs.readFileSync('supabase/migrations/20261227100000_production_shell.sql', 'utf8');
+  for (const table of [
+    'profiles', 'resumes', 'resume_versions', 'applications', 'subscriptions',
+    'billing_events', 'ai_usage_events', 'product_events', 'client_errors'
+  ]) {
+    assert.ok(migration.includes(`alter table public.${table} enable row level security`), `${table} RLS`);
+  }
+  assert.ok(migration.includes('revoke all on public.billing_events from anon, authenticated'));
+  assert.ok(migration.includes('revoke all on public.ai_usage_events from anon, authenticated'));
+  assert.ok(migration.includes('grant select on public.subscriptions to authenticated'));
+  assert.ok(!migration.includes('grant insert on public.subscriptions to authenticated'));
+  assert.ok(migration.includes('with (security_invoker = true)'));
+  assert.ok(migration.includes('grant execute on function public.ai_owner_cost_since(timestamptz) to service_role'));
+  assert.ok(migration.includes("enforce_resucraft_row_limit('20')"));
+  assert.ok(migration.includes('resumes.id = resume_versions.resume_id'));
+
+  const html = fs.readFileSync('index.html', 'utf8');
+  for (const id of [
+    'btn-account', 'btn-open-account', 'modal-account', 'account-magic-form',
+    'account-import-panel', 'btn-upgrade-pro', 'btn-cancel-pro',
+    'btn-export-account', 'btn-delete-account'
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `${id} in account UI`);
+  }
+  assert.ok(html.includes('js/production-shell.js?v=20261227_production_shell'));
+  assert.ok(!html.includes('ResuCraft has no user accounts'), 'privacy copy no longer denies optional accounts');
+  assert.ok(html.includes('sample profile is never uploaded automatically'));
+  assert.ok(html.includes('data-telemetry-opt-out'));
+
+  const client = fs.readFileSync('js/production-shell.js', 'utf8');
+  assert.ok(client.includes('cloudSyncApproved'), 'explicit cloud import approval gate');
+  assert.ok(client.includes('Never upload the sample profile'));
+  assert.ok(client.includes('revision=eq.${baseRevision}'), 'conditional cloud update');
+  assert.ok(client.includes('showConflictPrompt'), 'whole-document conflict UX');
+  assert.ok(client.includes('https://checkout.razorpay.com/v1/checkout.js'));
+  assert.ok(client.includes('clearLocalAccountData'));
+  assert.ok(client.includes('syncListChanges'), 'version/tracker deletion sync');
+
+  const build = fs.readFileSync('scripts/build-public.js', 'utf8');
+  assert.ok(build.includes("'js/production-shell.js'"));
+  assert.ok(build.includes('forbiddenSecretPatterns'));
+  const vercel = fs.readFileSync('vercel.json', 'utf8');
+  const netlify = fs.readFileSync('netlify.toml', 'utf8');
+  for (const cfg of [vercel, netlify]) {
+    assert.ok(cfg.includes('https://*.supabase.co'));
+    assert.ok(cfg.includes('https://checkout.razorpay.com'));
+    assert.ok(cfg.includes('frame-src https://api.razorpay.com'));
+    assert.ok(!cfg.includes("script-src 'self' 'unsafe-inline'"));
+  }
+});
+
+// 88. AI proxy entitlement helpers and account gate
+test('88. AI proxy meters tasks/cost and gates owner-funded AI after payments', async () => {
+  delete require.cache[require.resolve('../netlify/functions/parse-resume')];
+  const fn = require('../netlify/functions/parse-resume');
+  const empty = fn._security.productionAiConfig({});
+  assert.strictEqual(empty.accountsEnabled, false);
+  assert.strictEqual(empty.aiEntitlementMode, 'observe');
+  const payments = fn._security.productionAiConfig({
+    APP_ENV: 'preview',
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_public',
+    SUPABASE_SECRET_KEY: 'sb_secret_private',
+    RAZORPAY_KEY_ID: 'rzp_test_public',
+    RAZORPAY_KEY_SECRET: 'secret',
+    RAZORPAY_PRO_PLAN_ID: 'plan_99',
+    RAZORPAY_WEBHOOK_SECRET: 'secret'
+  });
+  assert.strictEqual(payments.paymentsEnabled, true);
+  assert.strictEqual(payments.requireAuthForAi, true);
+  assert.strictEqual(payments.aiEntitlementMode, 'enforce');
+  assert.strictEqual(fn._security.aiTaskForPayload({ mode: 'chat' }), 'chat');
+  assert.strictEqual(fn._security.aiTaskForPayload({ repairContext: { issues: [] } }), 'repair');
+  assert.strictEqual(fn._security.aiTaskForPayload({ text: 'resume' }), 'parse');
+  assert.strictEqual(
+    fn._security.estimateGeminiCostInr('gemini-3.5-flash-lite', {
+      promptTokenCount: 1000000, candidatesTokenCount: 1000000
+    }, 100),
+    280
+  );
+
+  const keys = [
+    'APP_ENV', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY',
+    'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_PRO_PLAN_ID',
+    'RAZORPAY_WEBHOOK_SECRET', 'GEMINI_API_KEY', 'AI_REQUIRE_AUTH',
+    'AI_ENTITLEMENT_MODE', 'AI_DAILY_OWNER_BUDGET_INR'
+  ];
+  const saved = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  Object.assign(process.env, {
+    APP_ENV: 'preview',
+    SUPABASE_URL: 'http://127.0.0.1:9',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+    SUPABASE_SECRET_KEY: 'sb_secret_test',
+    RAZORPAY_KEY_ID: 'rzp_test_public',
+    RAZORPAY_KEY_SECRET: 'secret',
+    RAZORPAY_PRO_PLAN_ID: 'plan_99',
+    RAZORPAY_WEBHOOK_SECRET: 'secret',
+    GEMINI_API_KEY: 'test-gemini-key'
+  });
+  delete process.env.AI_REQUIRE_AUTH;
+  delete process.env.AI_ENTITLEMENT_MODE;
+  delete process.env.AI_DAILY_OWNER_BUDGET_INR;
+  try {
+    fn._security.resetRateLimit();
+    const gated = await fn.handler({
+      httpMethod: 'POST',
+      headers: {
+        origin: 'https://resucraftai.vercel.app',
+        'x-forwarded-for': '203.0.113.201',
+        'x-resucraft-anonymous-id': 'anon-test-123'
+      },
+      body: JSON.stringify({ text: 'A sufficiently long synthetic resume text for AI parsing.' })
+    }, {});
+    assert.strictEqual(gated.statusCode, 401);
+    assert.strictEqual(JSON.parse(gated.body).error, 'AUTH_REQUIRED');
+
+    fn._security.resetRateLimit();
+    const noOrigin = await fn.handler({
+      httpMethod: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.202' },
+      body: JSON.stringify({ text: 'A sufficiently long synthetic resume text for AI parsing.' })
+    }, {});
+    assert.strictEqual(noOrigin.statusCode, 403);
+    assert.strictEqual(JSON.parse(noOrigin.body).error, 'ORIGIN_NOT_ALLOWED');
+  } finally {
+    keys.forEach(k => {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    });
+    fn._security.resetRateLimit();
+  }
+
+  const proxy = fs.readFileSync('netlify/functions/parse-resume.js', 'utf8');
+  assert.ok(proxy.includes('usageMetadata'), 'Gemini usage metadata captured');
+  assert.ok(proxy.includes('FREE_AI_LIMIT_REACHED'));
+  assert.ok(proxy.includes('recordAiUsage'));
+  assert.ok(!proxy.includes('resume_text'), 'AI usage schema has no resume text field');
+});
+
+// 89. Billing/webhook/account/BYOK security invariants
+test('89. Billing, webhook, account deletion and BYOK routing keep server authority', () => {
+  const billing = fs.readFileSync('api/billing.mjs', 'utf8');
+  assert.ok(billing.includes('subscriptionId: stored.provider_subscription_id'));
+  assert.ok(billing.includes('Number(payment.amount) !== PRO_PRICE_PAISE'));
+  assert.ok(billing.includes("payment.currency !== 'INR'"));
+  assert.ok(billing.includes('cancel_at_cycle_end: cancelAtCycleEnd'));
+  assert.ok(billing.includes("status === 'created'"), 'created subscription reuse reduces duplicates');
+
+  const webhook = fs.readFileSync('api/razorpay-webhook.mjs', 'utf8');
+  assert.ok(webhook.includes('const rawBody = await request.text()'));
+  assert.ok(webhook.includes('verifyRazorpayWebhookSignature(rawBody, signature'));
+  assert.ok(webhook.includes('provider_event_id=eq.'));
+  assert.ok(webhook.includes('notes: {}'), 'stored billing payload does not retain user_id note');
+  assert.ok(webhook.includes('profileExists'), 'deleted/unknown user webhook does not resurrect account');
+
+  const account = fs.readFileSync('api/account.mjs', 'utf8');
+  assert.ok(account.includes('authenticatedAtSeconds'));
+  assert.ok(account.includes('claims.amr'));
+  assert.ok(account.includes("payload.confirmation !== 'DELETE'"));
+  assert.ok(account.includes('account_delete_billing_anonymise_failed'));
+  assert.ok(account.includes('limit=20'), 'account export is bounded');
+
+  const parser = fs.readFileSync('js/resume-parser.js', 'utf8');
+  assert.ok(!parser.includes('Direct Client-Side First'), 'BYOK no longer bypasses proxy first');
+  assert.ok(parser.includes('canUseDirectGeminiFallback'));
+  assert.ok(parser.includes('FREE_AI_LIMIT_REACHED'));
+  assert.ok(parser.includes("headers['x-gemini-key'] = apiKey"));
+});
+
 runAll();

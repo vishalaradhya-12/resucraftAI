@@ -48,7 +48,7 @@ function isAllowedOrigin(origin) {
 function corsHeaders(event) {
   const origin = event && event.headers ? (event.headers.origin || event.headers.Origin || '') : '';
   const headers = {
-    'Access-Control-Allow-Headers': 'Content-Type, x-gemini-key',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-gemini-key, x-resucraft-anonymous-id',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Content-Type': 'application/json',
     'Cache-Control': 'no-store',
@@ -85,6 +85,347 @@ function checkRateLimit(event) {
     }
   }
   return true;
+}
+
+
+/* --------------------------------------------------------------------------
+ * Production shell: AI entitlement + cost observability
+ *
+ * Guest/local behaviour is unchanged until Supabase accounts are configured.
+ * Once Razorpay Pro is enabled, owner-funded AI requires a signed-in account
+ * and free users get a monthly allowance; Pro is unlimited for normal human
+ * use. A user-supplied Gemini key is recorded as user-funded and does not
+ * consume the free owner-funded allowance, but it does not bypass sign-in
+ * when accounts/payments are enabled.
+ * ------------------------------------------------------------------------ */
+const PRODUCTION_RELEASE = '20261227_production_shell';
+const GEMINI_PRICES_USD_PER_MILLION = {
+  'gemini-3-flash-preview': { input: 0.50, output: 3.00 },
+  'gemini-3.5-flash': { input: 1.50, output: 9.00 },
+  'gemini-3.5-flash-lite': { input: 0.30, output: 2.50 },
+  'gemini-2.5-flash': { input: 0.30, output: 2.50 }
+};
+
+function cleanEnv(value) {
+  return String(value || '').trim();
+}
+
+function boolEnv(value, fallback = false) {
+  if (value === undefined || value === null || value === '') return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(String(value).trim().toLowerCase());
+}
+
+function productionAiConfig(env = process.env) {
+  const supabaseUrl = cleanEnv(env.SUPABASE_URL).replace(/\/+$/, '');
+  const supabasePublishableKey = cleanEnv(env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY);
+  const supabaseSecretKey = cleanEnv(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY);
+  const razorpayKeyId = cleanEnv(env.RAZORPAY_KEY_ID);
+  const environment = cleanEnv(env.APP_ENV || env.VERCEL_ENV || 'production').toLowerCase();
+  const razorpayMode = razorpayKeyId.startsWith('rzp_live_')
+    ? 'live'
+    : razorpayKeyId.startsWith('rzp_test_')
+      ? 'test'
+      : razorpayKeyId ? 'unknown' : 'unconfigured';
+  const paymentsModeAllowed = environment === 'production'
+    ? razorpayMode === 'live'
+    : razorpayMode === 'test' || boolEnv(env.ALLOW_LIVE_PAYMENTS_IN_PREVIEW, false);
+  let supabaseUrlValid = false;
+  try {
+    const parsed = new URL(supabaseUrl);
+    supabaseUrlValid = parsed.protocol === 'https:' ||
+      (parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname));
+  } catch { supabaseUrlValid = false; }
+  const accountsEnabled = Boolean(supabaseUrlValid && supabasePublishableKey);
+  const serverDataEnabled = Boolean(supabaseUrlValid && supabaseSecretKey);
+  const paymentsEnabled = Boolean(
+    accountsEnabled && serverDataEnabled && razorpayKeyId &&
+    cleanEnv(env.RAZORPAY_KEY_SECRET) &&
+    cleanEnv(env.RAZORPAY_PRO_PLAN_ID).startsWith('plan_') &&
+    cleanEnv(env.RAZORPAY_WEBHOOK_SECRET) &&
+    paymentsModeAllowed
+  );
+  const freeMonthly = Number.parseInt(String(env.AI_FREE_MONTHLY_REQUESTS || '25'), 10);
+  return {
+    supabaseUrl,
+    supabasePublishableKey,
+    supabaseSecretKey,
+    accountsEnabled,
+    serverDataEnabled,
+    paymentsEnabled,
+    telemetryEnabled: serverDataEnabled && boolEnv(env.TELEMETRY_ENABLED, true),
+    requireAuthForAi: accountsEnabled && boolEnv(env.AI_REQUIRE_AUTH, paymentsEnabled),
+    aiEntitlementMode: cleanEnv(env.AI_ENTITLEMENT_MODE || (paymentsEnabled ? 'enforce' : 'observe'))
+      .toLowerCase() === 'enforce' ? 'enforce' : 'observe',
+    aiFreeMonthlyRequests: Number.isFinite(freeMonthly) ? Math.max(0, freeMonthly) : 25,
+    aiDailyOwnerBudgetInr: Math.max(0, Number(env.AI_DAILY_OWNER_BUDGET_INR || 0) || 0),
+    usdInrRate: Number(env.USD_INR_RATE || 92.85) || 92.85
+  };
+}
+
+function eventHeader(event, name) {
+  const headers = (event && event.headers) || {};
+  const wanted = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === wanted) return String(value || '');
+  }
+  return '';
+}
+
+function supabaseAiHeaders(config, options = {}) {
+  const headers = {
+    apikey: options.service ? config.supabaseSecretKey : config.supabasePublishableKey,
+    'Content-Type': 'application/json'
+  };
+  if (options.userToken) {
+    headers.Authorization = `Bearer ${options.userToken}`;
+  } else if (options.service && !config.supabaseSecretKey.startsWith('sb_secret_')) {
+    headers.Authorization = `Bearer ${config.supabaseSecretKey}`;
+  } else if (!options.service && !config.supabasePublishableKey.startsWith('sb_publishable_')) {
+    headers.Authorization = `Bearer ${config.supabasePublishableKey}`;
+  }
+  if (options.prefer) headers.Prefer = options.prefer;
+  return headers;
+}
+
+async function supabaseAiRequest(config, path, options = {}) {
+  const response = await fetch(`${config.supabaseUrl}/rest/v1/${path}`, {
+    method: options.method || 'GET',
+    headers: supabaseAiHeaders(config, options),
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+      ? AbortSignal.timeout(options.timeoutMs || 8000)
+      : undefined
+  });
+  const text = await response.text();
+  let data = null;
+  if (text) {
+    try { data = JSON.parse(text); } catch { data = text; }
+  }
+  if (!response.ok) {
+    const err = new Error(
+      data && typeof data === 'object'
+        ? data.message || data.error_description || data.error || `Supabase HTTP ${response.status}`
+        : `Supabase HTTP ${response.status}`
+    );
+    err.status = response.status;
+    throw err;
+  }
+  return data;
+}
+
+async function verifyAiUser(event, config) {
+  const match = eventHeader(event, 'authorization').match(/^Bearer\s+(.+)$/i);
+  const token = match ? match[1].trim() : '';
+  if (!token || !config.accountsEnabled) return { user: null, tokenPresent: Boolean(token) };
+  try {
+    const response = await fetch(`${config.supabaseUrl}/auth/v1/user`, {
+      headers: supabaseAiHeaders(config, { userToken: token }),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? AbortSignal.timeout(8000)
+        : undefined
+    });
+    if (response.status === 401 || response.status === 403) {
+      return { user: null, tokenPresent: true, invalidToken: true };
+    }
+    if (!response.ok) return { user: null, tokenPresent: true, unavailable: true };
+    const user = await response.json().catch(() => null);
+    return { user: user && user.id ? user : null, tokenPresent: true, invalidToken: !(user && user.id) };
+  } catch {
+    return { user: null, tokenPresent: true, unavailable: true };
+  }
+}
+
+function aiSubscriptionEntitlement(subscription, now = new Date()) {
+  if (!subscription) return { isPro: false, status: 'free' };
+  const periodEnd = subscription.current_period_end
+    ? new Date(subscription.current_period_end)
+    : null;
+  const graceEnd = periodEnd ? new Date(periodEnd.getTime() + 3 * 24 * 60 * 60 * 1000) : null;
+  const status = subscription.status || 'free';
+  let isPro = false;
+  if (['active', 'authenticated'].includes(status)) {
+    isPro = !periodEnd || periodEnd > now || graceEnd > now;
+  } else if (['pending', 'halted'].includes(status)) {
+    isPro = Boolean((periodEnd && periodEnd > now) || (graceEnd && graceEnd > now));
+  } else if (['paused', 'cancelled', 'completed'].includes(status)) {
+    isPro = Boolean(periodEnd && periodEnd > now);
+  }
+  return { isPro, status };
+}
+
+async function getAiEntitlement(config, userId) {
+  const rows = await supabaseAiRequest(
+    config,
+    `subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=status,current_period_end,cancel_at_period_end,created_at&order=created_at.desc&limit=5`,
+    { service: true }
+  );
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const entitlement = aiSubscriptionEntitlement(row);
+    if (entitlement.isPro) return { plan: 'pro', isPro: true, status: entitlement.status };
+  }
+  return { plan: 'free', isPro: false, status: rows && rows[0] ? rows[0].status : 'free' };
+}
+
+async function countFreeAiRequests(config, userId, allowance) {
+  if (allowance <= 0) return 1;
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+  const rows = await supabaseAiRequest(
+    config,
+    `ai_usage_events?user_id=eq.${encodeURIComponent(userId)}&funding=eq.owner&status=in.(success,error)&created_at=gte.${encodeURIComponent(monthStart)}&select=id&limit=${allowance + 1}`,
+    { service: true }
+  );
+  return Array.isArray(rows) ? rows.length : 0;
+}
+
+async function ownerAiCostTodayInr(config) {
+  const now = new Date();
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const data = await supabaseAiRequest(config, 'rpc/ai_owner_cost_since', {
+    method: 'POST',
+    service: true,
+    body: { since: dayStart.toISOString() }
+  });
+  if (typeof data === 'number') return data;
+  if (Array.isArray(data) && data[0]) {
+    return Number(data[0].ai_owner_cost_since || data[0].sum || 0) || 0;
+  }
+  return Number(data) || 0;
+}
+
+function aiTaskForPayload(payload) {
+  if (payload && payload.repairContext) return 'repair';
+  if (payload && ['jd', 'tailor', 'tailor_full', 'chat'].includes(payload.mode)) return payload.mode;
+  return 'parse';
+}
+
+function estimateGeminiCostInr(model, usage = {}, usdInr = 92.85) {
+  const price = GEMINI_PRICES_USD_PER_MILLION[model];
+  if (!price) return null;
+  const prompt = Number(usage.promptTokenCount || usage.prompt_tokens || 0);
+  const output = Number(usage.candidatesTokenCount || usage.output_tokens || 0);
+  const thoughts = Number(usage.thoughtsTokenCount || usage.thoughts_tokens || 0);
+  const usd = (prompt * price.input + (output + thoughts) * price.output) / 1_000_000;
+  return Math.round(usd * usdInr * 1_000_000) / 1_000_000;
+}
+
+async function recordAiUsage(context, status, usage = {}, errorCode = null) {
+  if (!context || !context.config.serverDataEnabled || !context.config.telemetryEnabled) return false;
+  const model = context.model || 'unknown';
+  const row = {
+    user_id: context.userId || null,
+    anonymous_id: context.anonymousId || null,
+    task: context.task,
+    model,
+    status,
+    funding: context.funding,
+    latency_ms: Math.max(0, Date.now() - context.startedAt),
+    prompt_tokens: Number(usage.promptTokenCount || 0) || null,
+    output_tokens: Number(usage.candidatesTokenCount || 0) || null,
+    thoughts_tokens: Number(usage.thoughtsTokenCount || 0) || null,
+    total_tokens: Number(usage.totalTokenCount || 0) || null,
+    estimated_cost_inr: estimateGeminiCostInr(model, usage, context.config.usdInrRate),
+    error_code: errorCode ? String(errorCode).slice(0, 120) : null,
+    release: PRODUCTION_RELEASE
+  };
+  try {
+    await supabaseAiRequest(context.config, 'ai_usage_events', {
+      method: 'POST',
+      service: true,
+      prefer: 'return=minimal',
+      body: row,
+      timeoutMs: 3000
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function authorizeAiRequest(event, payload, suppliedKey) {
+  const config = productionAiConfig();
+  const anonymousRaw = eventHeader(event, 'x-resucraft-anonymous-id');
+  const context = {
+    config,
+    userId: null,
+    anonymousId: /^[A-Za-z0-9_-]{8,80}$/.test(anonymousRaw) ? anonymousRaw : null,
+    task: aiTaskForPayload(payload),
+    funding: suppliedKey ? 'user_key' : 'owner',
+    plan: 'free',
+    model: 'unknown',
+    startedAt: Date.now()
+  };
+  const fail = (status, code, message) => ({ context, error: { status, code, message } });
+
+  if (config.accountsEnabled && !eventHeader(event, 'origin')) {
+    return fail(403, 'ORIGIN_NOT_ALLOWED', 'Origin not allowed.');
+  }
+
+  const auth = await verifyAiUser(event, config);
+  if (auth.user) context.userId = auth.user.id;
+  const ownerFunded = context.funding === 'owner';
+  const entitlementRequired = config.aiEntitlementMode === 'enforce' && ownerFunded;
+
+  if (auth.invalidToken && (config.requireAuthForAi || entitlementRequired)) {
+    return fail(401, 'AUTH_REQUIRED', 'Your sign-in expired. Sign in again to continue with AI.');
+  }
+  if (auth.unavailable && (config.requireAuthForAi || entitlementRequired)) {
+    return fail(503, 'AUTH_UNAVAILABLE', 'Sign-in verification is temporarily unavailable. Local tools still work.');
+  }
+  if (config.requireAuthForAi && !auth.user) {
+    return fail(401, 'AUTH_REQUIRED', 'Sign in to use Gemini AI. Local parsing, tailoring and export remain available without an account.');
+  }
+
+  if (auth.user && config.serverDataEnabled) {
+    try {
+      const entitlement = await getAiEntitlement(config, auth.user.id);
+      context.plan = entitlement.plan;
+      context.isPro = entitlement.isPro;
+    } catch {
+      if (entitlementRequired) {
+        return fail(503, 'ENTITLEMENT_UNAVAILABLE', 'Pro status could not be verified right now. Local tools still work.');
+      }
+    }
+  }
+
+  if (entitlementRequired) {
+    if (!config.serverDataEnabled) {
+      return fail(503, 'ENTITLEMENT_UNAVAILABLE', 'AI entitlement checks are not configured yet.');
+    }
+    if (!auth.user) {
+      return fail(401, 'AUTH_REQUIRED', 'Sign in to use Gemini AI. Local tools remain available without an account.');
+    }
+    if (!context.isPro) {
+      try {
+        const used = await countFreeAiRequests(config, auth.user.id, config.aiFreeMonthlyRequests);
+        if (used >= config.aiFreeMonthlyRequests) {
+          return fail(
+            402,
+            'FREE_AI_LIMIT_REACHED',
+            `You have used this month's ${config.aiFreeMonthlyRequests} free AI requests. Upgrade to Pro for unlimited normal use, or keep using local tools.`
+          );
+        }
+      } catch {
+        return fail(503, 'ENTITLEMENT_UNAVAILABLE', 'Free AI usage could not be verified right now. Local tools still work.');
+      }
+    }
+  }
+
+  if (ownerFunded && config.aiDailyOwnerBudgetInr > 0) {
+    if (!config.serverDataEnabled) {
+      return fail(503, 'AI_BUDGET_UNAVAILABLE', 'AI budget checks are not configured yet.');
+    }
+    try {
+      const spentToday = await ownerAiCostTodayInr(config);
+      if (spentToday >= config.aiDailyOwnerBudgetInr) {
+        return fail(503, 'AI_BUDGET_REACHED', 'Gemini AI is paused for today to control costs. Local tools still work.');
+      }
+    } catch {
+      return fail(503, 'AI_BUDGET_UNAVAILABLE', 'AI budget status could not be verified right now. Local tools still work.');
+    }
+  }
+
+  return { context, error: null };
 }
 
 function validatePayload(payload) {
@@ -311,6 +652,8 @@ RULES:
 
 exports.handler = async function (event, context) {
   const headers = corsHeaders(event);
+  const aiStartedAt = Date.now();
+  let aiContext = null;
   const origin = event.headers ? (event.headers.origin || event.headers.Origin || '') : '';
   if (origin && !isAllowedOrigin(origin)) {
     return {
@@ -380,7 +723,24 @@ exports.handler = async function (event, context) {
       };
     }
 
+    const authorization = await authorizeAiRequest(event, payload, suppliedKey);
+    aiContext = authorization.context;
+    aiContext.startedAt = aiStartedAt;
+    if (authorization.error) {
+      await recordAiUsage(aiContext, 'blocked', {}, authorization.error.code);
+      return {
+        statusCode: authorization.error.status,
+        headers,
+        body: JSON.stringify({
+          success: false,
+          error: authorization.error.code,
+          message: authorization.error.message
+        })
+      };
+    }
+
     if (!apiKey || apiKey.trim() === '') {
+      await recordAiUsage(aiContext, 'blocked', {}, 'NO_API_KEY');
       return {
         statusCode: 401,
         headers,
@@ -399,6 +759,7 @@ exports.handler = async function (event, context) {
     const isAuxMode = isTailorMode || isJdMode || isTailorFullMode || isChatMode;
     const { text, images } = payload;
     if (!isAuxMode && !text && (!images || images.length === 0) && !payload.document) {
+      await recordAiUsage(aiContext, 'blocked', {}, 'EMPTY_INPUT');
       return {
         statusCode: 400,
         headers,
@@ -528,6 +889,7 @@ exports.handler = async function (event, context) {
     const tryEndpoint = async (endpointObj) => {
       const t0 = Date.now();
       const modelName = (endpointObj.url.match(/models\/([^:]+)/) || [])[1] || endpointObj.url;
+      if (aiContext) aiContext.model = modelName;
       triedUrls.add(endpointObj.url);
       const mode = endpointObj.thinkingMode || 'none';
       let res = await postToGemini(endpointObj.url, mode);
@@ -571,6 +933,7 @@ exports.handler = async function (event, context) {
 
         // Only invalid/unauthorized API keys should short-circuit immediately; 429/503/404 fall through to next model bucket
         if (result.status === 401 || result.status === 403) {
+          await recordAiUsage(aiContext, 'error', {}, 'GEMINI_API_ERROR');
           return {
             statusCode: result.status,
             headers,
@@ -643,6 +1006,7 @@ exports.handler = async function (event, context) {
     }
 
     if (!response || !response.ok) {
+      await recordAiUsage(aiContext, 'error', {}, 'GEMINI_API_ERROR');
       return {
         statusCode: 502,
         headers,
@@ -656,10 +1020,13 @@ exports.handler = async function (event, context) {
     }
 
     const geminiData = await response.json();
+    const usageMetadata = geminiData.usageMetadata || {};
+    if (aiContext) aiContext.model = usedModel;
     const candidate = geminiData.candidates && geminiData.candidates[0];
     const outputText = candidate && candidate.content && candidate.content.parts && candidate.content.parts[0] && candidate.content.parts[0].text;
 
     if (!outputText) {
+      await recordAiUsage(aiContext, 'error', usageMetadata, 'NO_RESPONSE');
       return {
         statusCode: 500,
         headers,
@@ -672,6 +1039,7 @@ exports.handler = async function (event, context) {
     }
 
     if (candidate && candidate.finishReason === 'MAX_TOKENS') {
+      await recordAiUsage(aiContext, 'error', usageMetadata, 'MAX_TOKENS');
       return {
         statusCode: 502,
         headers,
@@ -691,6 +1059,7 @@ exports.handler = async function (event, context) {
         const cleanedJson = outputText.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
         parsedResume = JSON.parse(cleanedJson);
       } catch (e2) {
+        await recordAiUsage(aiContext, 'error', usageMetadata, 'JSON_PARSE_ERROR');
         return {
           statusCode: 500,
           headers,
@@ -702,6 +1071,8 @@ exports.handler = async function (event, context) {
         };
       }
     }
+
+    await recordAiUsage(aiContext, 'success', usageMetadata);
 
     // Return successfully extracted structured resume
     return {
@@ -716,6 +1087,7 @@ exports.handler = async function (event, context) {
     };
 
   } catch (error) {
+    if (aiContext) await recordAiUsage(aiContext, 'error', {}, 'INTERNAL_ERROR');
     return {
       statusCode: 500,
       headers,
@@ -728,4 +1100,15 @@ exports.handler = async function (event, context) {
   }
 };
 
-exports._security = { isAllowedOrigin, validatePayload, resetRateLimit: () => rateLimitBuckets.clear(), CHAT_SYSTEM_INSTRUCTION, TAILOR_SYSTEM_INSTRUCTION, TAILOR_FULL_SYSTEM_INSTRUCTION };
+exports._security = {
+  isAllowedOrigin,
+  validatePayload,
+  resetRateLimit: () => rateLimitBuckets.clear(),
+  productionAiConfig,
+  aiTaskForPayload,
+  estimateGeminiCostInr,
+  aiSubscriptionEntitlement,
+  CHAT_SYSTEM_INSTRUCTION,
+  TAILOR_SYSTEM_INSTRUCTION,
+  TAILOR_FULL_SYSTEM_INSTRUCTION
+};
