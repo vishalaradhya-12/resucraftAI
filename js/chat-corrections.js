@@ -68,7 +68,8 @@
     'delete', 'add', 'change', 'update', 'replace', 'rename', 'move', 'duplicate',
     'duplicates', 'bullet', 'dates', 'date', 'period', 'format', 'capitalize', 'uppercase',
     'lowercase', 'prefix', 'append', 'prepend', 'undo', 'help', 'degree', 'institution',
-    'linkedin', 'github', 'portfolio', 'website', 'designation', 'headline', 'objective'];
+    'linkedin', 'github', 'portfolio', 'website', 'designation', 'headline', 'objective',
+    'resume', 'current', 'promoted', 'moved', 'based', 'username', 'properly', 'certified', 'called', 'showing', 'template', 'spacing', 'font', 'cramped', 'aligned'];
   function editDistance(a, b) {
     const m = a.length, n = b.length;
     if (Math.abs(m - n) > 2) return 99;
@@ -138,6 +139,8 @@
   // Light Hinglish -> English command templates (Vishal's register).
   function translateHinglish(msg) {
     let m;
+    if ((m = msg.match(/^(?:mera|meri|my) (.+?) change (?:karke|kar ke|karke) (.+?) (?:kar do|kardo|karna)$/i)) && fieldFor(m[1])) return `set my ${m[1]} to ${m[2]}`;
+    if ((m = msg.match(/^(.+?) change (?:karke|kar ke) (.+?) (?:kar do|kardo|karna)$/i)) && fieldFor(m[1])) return `set my ${m[1]} to ${m[2]}`;
     if ((m = msg.match(/^skills? (?:mein|me) (.+?) add (?:karo|kar do|kardo)$/i))) return `add skill ${m[1]}`;
     if ((m = msg.match(/^(.+?) skills? (?:mein|me) add (?:karo|kar do|kardo)$/i))) return `add skill ${m[1]}`;
     if ((m = msg.match(/^(.+?) galat hai[,\s]+(?:use |isko |ye )?(.+?) (?:kar do|kardo|karna)$/i))) {
@@ -316,6 +319,17 @@
     if (!Array.isArray(data.skills[cat])) data.skills[cat] = [];
     data.skills[cat].push(skill);
     return done(data, `Done — added skill "${skill}" under ${cat}.`, { type: 'add_skill', value: skill });
+  }
+  function addSkills(orig, data, rawSkills, rawCategory) {
+    const skills = String(rawSkills || '').split(/\s*,\s*|\s+and\s+/i).map(cleanValue).filter(Boolean);
+    if (skills.length <= 1) return addSkill(orig, data, rawSkills, rawCategory);
+    const replies = [];
+    for (const skill of skills) {
+      const r = addSkill(orig, data, skill, rawCategory);
+      if (!r.ok) return r;
+      replies.push(r.reply.replace(/^Done — /, ''));
+    }
+    return done(data, `Done — ${replies.join(' ')}`, { type: 'add_skill', value: skills[skills.length - 1] });
   }
   function removeSkill(orig, data, rawSkill) {
     const skill = cleanValue(rawSkill);
@@ -497,8 +511,37 @@
         ? `No project date is stored in here, so nothing can sit beside the title yet. Tell me the date, e.g. "${data.projects[0].name} project date is 07/2026", and it will show on the title row, right-aligned.`
         : 'There are no projects in here yet, so there is no project date to place. Add a project first, then tell me its date.');
     }
+    if (/location/.test(text) && /(not showing|missing|blank|header|not there)/.test(text)) {
+      return info(orig, data.location
+        ? `Your location is stored as "${data.location}" and Classic ATS shows it in the header contact line. If the preview header does not show it, hard-refresh; if another template hides it, switch to Classic ATS or tell me the correct city with "my location is ...".`
+        : 'Your location is blank, so the header has nothing to show. Tell me "my location is Bengaluru, India" and I will add it to the header.');
+    }
+    if (/skills?/.test(text) && /(cramped|tight|crowded|spacing|too much|looks)/.test(text)) {
+      return info(orig, 'That is template density, not your data. Open Design in the preview toolbar and try Comfortable density or a different template; Classic ATS is the most compact. I have not changed your skills.');
+    }
+    if (/bullets?/.test(text) && /(align|alignment|indent|spacing|not straight)/.test(text)) {
+      return info(orig, 'Bullet alignment is controlled by the template. Classic ATS uses a fixed hanging indent so wrapped lines align under the text, not the bullet. If yours still looks uneven, hard-refresh or switch template in the preview toolbar; your bullet text is unchanged.');
+    }
+    if (/company name/.test(text) && /(above|before|top|bullets)/.test(text)) {
+      const top = data.experience[0];
+      return info(orig, top
+        ? `In Classic ATS the order is title, then company with dates, then bullets — e.g. ${top.title}, ${top.company}${top.period ? ` (${top.period})` : ''}, then its bullets. If a company is showing below bullets, that entry was parsed as a separate stub; say "remove duplicates" or tell me the company name and I will check the entry.`
+        : 'There are no experience entries yet, so there is no company line to place above bullets.');
+    }
+    if (/(one page|1 page|single page)/.test(text)) {
+      return info(orig, 'Use the page-fit pill in the preview toolbar to see the current length, then Design → Compact density. If it still runs over, shorten bullets or remove older detail; I will not silently delete content to force one page.');
+    }
+    if (/spacing/.test(text) && /(section|sections|too much|too little|gap)/.test(text)) {
+      return info(orig, 'Section spacing is template density. Open Design in the preview toolbar: Compact reduces gaps, Comfortable increases them. Your resume content is unchanged.');
+    }
+    if (/font/.test(text) && /(small|big|large|read|size)/.test(text)) {
+      return info(orig, 'Open Design in the preview toolbar to change font and density. For ATS submissions keep Classic ATS at the default size; larger fonts can push the resume to another page.');
+    }
+    if (/template/.test(text) && /(old|dated|fashioned|boring|ugly|bad)/.test(text)) {
+      return info(orig, 'Try Tech, Executive or Nordic in the preview toolbar for a more modern look. Keep Classic ATS for strict ATS portals, where plain structure beats decoration.');
+    }
     // Section-order complaints: templates own section order.
-    if ((isWhy || /^(move|put|shift|bring)\b/.test(text)) &&
+    if ((isWhy || /^(move|put|shift|bring)\b/.test(text) || /\bmove it (?:up|down)\b/.test(text)) &&
         /\b(education|projects?|skills?|experience|certifications?|summary)\b/.test(text) &&
         /\b(below|down|under|above|before|after|first|last|top|bottom)\b/.test(text)) {
       return info(orig, 'Section order comes from the template, not the data, so I cannot reorder sections by chat yet. Classic ATS runs Summary → Skills → Experience → Projects → Certifications → Education; try another template (Tech Modern / Executive / Harvard Minimal / Nordic) if you want a different order.');
@@ -652,7 +695,7 @@
       if (stripped === old) return info(orig, `Your phone "${old}" has no country code to remove. Nothing changed.`);
       return setPhone(orig, data, stripped, 'updated from');
     }
-    if (/^(?:make (?:it|my number|the number) (?:in )?international(?: format)?|format (?:my )?(?:number|phone|mobile)(?: properly| nicely| correctly)?|fix (?:my )?(?:number|phone) format(?:ting)?)$/.test(lower)) {
+    if (/^(?:make (?:it|my number|the number) (?:in )?international(?: format)?|format (?:my )?(?:phone number|mobile number|number|phone|mobile)(?: properly| nicely| correctly)?|fix (?:my )?(?:number|phone) format(?:ting)?)$/.test(lower)) {
       return setPhone(orig, data, formatPhone(data.phone || ''), 'formatted from');
     }
 
@@ -689,7 +732,7 @@
       return fail(orig, `Same for which field? Try "same for email" or "same for title".`);
     }
     // Capitalize / case transforms.
-    if ((m = lower.match(/^(?:capitalize|capitalise) (?:my )?(.+)$/)) ||
+    if ((m = lower.match(/^(?:capitalize|capitalise) (?:my )?(.+?)(?: properly| nicely| correctly)?$/)) ||
         (m = lower.match(/^make (?:my )?(.+?) (?:capitalized|title case|proper case)$/))) {
       const field = fieldFor(m[1]) || (ctx.lastField ? { prop: ctx.lastField, display: FIELD_DISPLAY[ctx.lastField] } : null);
       if (field) return applyTransform(orig, data, field, 'capitalize');
@@ -720,6 +763,11 @@
       return setField(orig, data, field, `${old}${sep}${cleanValue(m[1])}`);
     }
 
+    if ((m = msg.match(/^i (?:have )?(?:moved|relocated|shifted) to (.+?)(?:,?\s*(?:update|change|set) (?:my )?(?:city|location))?$/i)) ||
+        (m = msg.match(/^(?:i am|i'm)? ?(?:based|located|living) in (.+?)(?: now)?$/i)) ||
+        (m = msg.match(/^based in (.+?)(?: now)?$/i))) {
+      return setField(orig, data, fieldFor('location'), m[1]);
+    }
     // Natural statements about work.
     if ((m = msg.match(/^i (?:currently )?work(?:ing)? at (.+?) as (?:a |an )?(.+)$/i)) ||
         (m = msg.match(/^i (?:am|'m) (?:a |an )?(.+?) at (.+)$/i)) && [m[0], m[2], m[1]]) {
@@ -830,6 +878,26 @@
         : `No — your ${field.display} is blank. Tell me the value and I will add it.`);
       const section = { education: data.education, skills: skillLocations(data), projects: data.projects, certifications: data.certifications, experience: data.experience }[norm(m[1])];
       if (section) return info(orig, section.length ? `Yes — ${section.length} ${norm(m[1])} entr${section.length === 1 ? 'y' : 'ies'} in here.` : `No — no ${norm(m[1])} in here yet. Tell me what to add.`);
+    }
+    if ((m = q.match(/^what (?:is )?(?:my )?(email|phone|number|location|title|name|linkedin|github)(?: is)?(?: on (?:the|my) resume| in (?:this|here))?$/))) {
+      const field = fieldFor(m[1]);
+      if (field) return info(orig, data[field.prop] ? `Your ${field.display} in here is "${data[field.prop]}".` : `Your ${field.display} is blank in here.`);
+    }
+    if (/^what is my current title(?: here)?$/.test(q) || /^current title$/.test(q)) {
+      const top = data.experience[0];
+      return info(orig, data.targetTitle
+        ? `Your headline title is "${data.targetTitle}"${top ? `, and your top role is ${top.title} at ${top.company}` : ''}.`
+        : top ? `Your top role is ${top.title} at ${top.company}. No separate headline title is set.` : 'No title is set yet.');
+    }
+    if (/^how many years(?: of)? experience does (?:it|this) show$/.test(q) || /^how many years experience do i have$/.test(q)) {
+      const stated = String(data.summary || '').match(/(\d+(?:\.\d+)?)\+?\s*years?/i);
+      if (stated) return info(orig, `Your summary says ${stated[1]}+ years of experience.`);
+      const years = data.experience.flatMap(e => (String(e.period || '').match(/\d{4}/g) || []).map(Number));
+      if (years.length) return info(orig, `No years-of-experience claim is in your summary. Your listed roles span ${Math.min(...years)} to ${Math.max(...years)}${/present|current/i.test(data.experience.map(e=>e.period).join(' ')) ? ' and Present' : ''}.`);
+      return info(orig, 'No years-of-experience claim or dated roles are in here yet.');
+    }
+    if (/^(?:which|what) project is (?:listed|in (?:this|here))$/.test(q)) {
+      return info(orig, data.projects.length ? `Projects listed:\n• ${data.projects.map(p => p.name).join('\n• ')}` : 'No projects listed yet.');
     }
     if ((m = q.match(/^do i have (?:the )?skill (.+)$/)) || (m = q.match(/^is (.+?) in (?:my )?skills?$/))) {
       const hit = skillLocations(data).find(l => norm(l.skill) === norm(m[1]));
@@ -1050,8 +1118,13 @@
       return setProjectDates(orig, data, m[1], m[2]);
     }
     if ((m = msg.match(/^(?:change|set|update|fix) (?:the )?project (?:dates?|period) (?:to|as) (.+)$/i)) ||
-        (m = msg.match(/^(?:the )?project (?:dates?|period) (?:is|was|should be) (.+)$/i))) {
+        (m = msg.match(/^(?:the )?project (?:dates?|period) (?:is|was|should be) (.+)$/i)) ||
+        (m = msg.match(/^add (?:the )?date (.+?) to (?:my |the )?project$/i)) ||
+        (m = msg.match(/^add (?:a )?project date (?:of )?(.+)$/i))) {
       return setProjectDates(orig, data, '', m[1]);
+    }
+    if ((m = msg.match(/^add (?:the )?date (.+?) to (?:my |the )?(.+?) project$/i))) {
+      return setProjectDates(orig, data, m[2], m[1]);
     }
 
     const contextual = contextualCommand(orig, data, msg, lower, context);
@@ -1170,6 +1243,40 @@
       return done(data, `Done — your title at ${hit.entry.company} changed from "${old}" to "${value}".`);
     }
 
+    if ((m = msg.match(/^(?:change|set|update|fix) (.+?) (start|end) date (?:to|as) (.+)$/i)) ||
+        (m = msg.match(/^(.+?) (start|end) date (?:is|was|should be) (.+)$/i))) {
+      const hit = findExperience(orig, data, m[1]);
+      if (hit.error) return hit.error;
+      const parts = String(hit.entry.period || '').split(/\s*[-–]\s*/);
+      const start = m[2].toLowerCase() === 'start' ? cleanValue(m[3]) : (parts[0] || '');
+      const end = m[2].toLowerCase() === 'end' ? cleanValue(m[3]) : (parts[1] || 'Present');
+      const old = hit.entry.period || '';
+      hit.entry.period = start && end ? `${start} - ${end}` : (start || end);
+      return done(data, `Done — dates for ${hit.entry.company} changed from "${old || '(blank)'}" to "${hit.entry.period}".`,
+        { type: 'experience_dates', value: hit.entry.company });
+    }
+    if ((m = msg.match(/^my current (?:job|role) started (?:in|on) (.+)$/i)) ||
+        (m = msg.match(/^i started (?:my )?(?:current )?(?:job|role) (?:in|on) (.+)$/i))) {
+      const hit = data.experience.find(e => /present|current/i.test(e.period || '')) || data.experience[0];
+      if (!hit) return fail(orig, 'No experience entries yet, so there is no current job to date.');
+      const end = (String(hit.period || '').split(/\s*[-–]\s*/)[1] || 'Present').trim() || 'Present';
+      const old = hit.period || '';
+      hit.period = `${cleanValue(m[1])} - ${end}`;
+      return done(data, `Done — dates for ${hit.company} changed from "${old || '(blank)'}" to "${hit.period}".`,
+        { type: 'experience_dates', value: hit.company });
+    }
+    if ((m = msg.match(/^i (?:got|was) promoted to (.+?) at (.+)$/i)) ||
+        (m = msg.match(/^my (?:new )?title at (.+?) is now (.+)$/i)) && [m[0], m[2], m[1]]) {
+      const title = cleanValue(m[1]), company = cleanValue(m[2]);
+      const hit = findExperience(orig, data, company);
+      if (hit.error) return hit.error;
+      const old = hit.entry.title;
+      hit.entry.title = title;
+      if (norm(data.targetTitle) === norm(old)) data.targetTitle = title;
+      return done(data, `Done — your title at ${hit.entry.company} changed from "${old}" to "${title}".`,
+        { type: 'experience_title', value: hit.entry.company });
+    }
+
     // Dates at a company (never why-questions or layout words — those
     // are handled above; a project name here means project dates)
     if ((m = msg.match(/^(.+?) (?:dates?|period|duration|tenure) (?:are|is|was|were) (.+)$/i)) ||
@@ -1192,17 +1299,25 @@
     }
 
     // Skills / certifications / education / projects add-remove
-    if ((m = msg.match(/^add (?:a |the )?skills?[:\s]+(.+?)(?: (?:to|under|in) (.+))?$/i))) return addSkill(orig, data, m[1], m[2]);
+    if ((m = msg.match(/^add (?:a |the )?skills?[:\s]+(.+?)(?: (?:to|under|in) (?:my )?skills?)?$/i))) return addSkills(orig, data, m[1]);
+    if ((m = msg.match(/^add (.+?) to (?:my )?skills?$/i)) ||
+        (m = msg.match(/^put (.+?) in (?:my )?skills?$/i)) ||
+        (m = msg.match(/^i (?:also )?(?:know|have|use) (.+?)(?:,?\s*(?:add it|add that|please add))$/i))) return addSkills(orig, data, m[1]);
+    if ((m = msg.match(/^i (?:do not|don't|dont) know (.+?)(?:,?\s*(?:remove it|remove that|delete it))$/i))) return removeSkill(orig, data, m[1]);
     if ((m = msg.match(/^(?:remove|delete) (.+?) from (?:my )?skills?$/i)) ||
         (m = msg.match(/^(?:remove|delete) (?:the )?skill[:\s]+(.+)$/i))) return removeSkill(orig, data, m[1]);
-    if ((m = msg.match(/^add (?:a |the )?(?:certification|certificate|cert)[:\s]+(.+)$/i))) return addCert(orig, data, m[1]);
+    if ((m = msg.match(/^add (?:a |the )?(?:certification|certificate|cert)[:\s]+(.+)$/i)) ||
+        (m = msg.match(/^i (?:got|earned|completed|passed) (.+?) certified(?:,?\s*(?:add it|add that))?$/i)) ||
+        (m = msg.match(/^i am (.+?) certified(?:,?\s*(?:add it|add that))?$/i))) return addCert(orig, data, m[1]);
     if ((m = msg.match(/^(?:remove|delete) (?:the )?(?:certification|certificate|cert)[:\s]+(.+)$/i)) ||
         (m = msg.match(/^(?:remove|delete) (.+?) (?:certification|certificate|cert)$/i))) return removeCert(orig, data, m[1]);
     if ((m = msg.match(/^add (?:my )?education[:\s]+(.+)$/i)) ||
         (m = msg.match(/^my education is (.+)$/i)) ||
-        (m = msg.match(/^add (?:a )?degree[:\s]+(.+)$/i))) return addEducation(orig, data, m[1]);
+        (m = msg.match(/^add (?:my |a |the )?degree[:\s]+(.+)$/i)) ||
+        (m = msg.match(/^add (?:my )?(.+? degree .+)$/i))) return addEducation(orig, data, m[1]);
     if ((m = msg.match(/^(?:remove|delete) (?:the )?education(?: entry)?[:\s]+(.+)$/i))) return removeEducation(orig, data, m[1]);
-    if ((m = msg.match(/^add (?:a |the )?project[:\s]+(.+)$/i))) return addProject(orig, data, m[1]);
+    if ((m = msg.match(/^add (?:a |the )?(?:new )?project (?:called|named)[:\s]+(.+)$/i)) ||
+        (m = msg.match(/^add (?:a |the )?(?:new )?project[:\s]+(.+)$/i))) return addProject(orig, data, m[1]);
     if ((m = msg.match(/^(?:remove|delete) (?:the )?project[:\s]+(.+)$/i))) return removeProject(orig, data, m[1]);
 
     // Remove experience entry
@@ -1223,9 +1338,16 @@
     if ((m = msg.match(new RegExp('^(?:change|set|update|fix|correct|edit) (?:my |the )?' + FIELD_LABEL + '(?:\\s+(?:to|as|is)|\\s*[:=])\\s*(.+)$', 'i'))) ||
         (m = msg.match(new RegExp('^my ' + FIELD_LABEL + '(?:\\s+is|\\s*[:=])\\s*(.+)$', 'i'))) ||
         (m = msg.match(new RegExp('^' + FIELD_LABEL + '\\s*[:=]\\s*(.+)$', 'i'))) ||
-        (m = msg.match(new RegExp('^add (?:my )?' + FIELD_LABEL + '[:\\s]+(?:is |as )?(.+)$', 'i')))) {
+        (m = msg.match(new RegExp('^add (?:my )?' + FIELD_LABEL + '[:\\s]+(?:is |as )?(.+)$', 'i'))) ||
+        (m = msg.match(new RegExp('^(?:my )?' + FIELD_LABEL + ' is (.+)$', 'i'))) ||
+        (m = msg.match(/^(linkedin|github) username is (.+)$/i))) {
       const field = fieldFor(m[1]);
-      if (field) return setField(orig, data, field, m[2]);
+      if (field) {
+        let value = cleanValue(m[2]);
+        if (/username/i.test(msg) && field.prop === 'github' && !/github\.com/i.test(value)) value = `github.com/${value.replace(/^@/, '')}`;
+        if (/username/i.test(msg) && field.prop === 'linkedin' && !/linkedin\.com/i.test(value)) value = `linkedin.com/in/${value.replace(/^@/, '')}`;
+        return setField(orig, data, field, value);
+      }
     }
     if ((m = msg.match(/^(?:i am|i'm) (?:based|located|living) in (.+)$/i)) ||
         (m = msg.match(/^i live in (.+)$/i))) {
@@ -1280,6 +1402,7 @@
   // a new command, so values like "Bengaluru, India" stay intact.
   function splitCompound(msg) {
     if (/^add (?:a )?bullet/i.test(msg)) return [msg];
+    if (/^i (?:have )?(?:moved|relocated|shifted) to .+,?\s*(?:update|change|set) (?:my )?(?:city|location)$/i.test(msg)) return [msg];
     const parts = [];
     let rest = msg;
     const splitter = /\s*(?:;|\band then\b|\bthen\b|,?\s+and)\s+(?=(?:add|remove|delete|change|set|update|move|rename|replace|undo|capitalize)\b)/i;

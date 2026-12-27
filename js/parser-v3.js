@@ -6,12 +6,12 @@
  */
 (function (global) {
   'use strict';
-  const clean = s => String(s == null ? '' : s).replace(/&amp;/g,'&').replace(/&nbsp;/g,' ').replace(/([A-Za-z])\uFFFD([A-Za-z])/g, '$1-$2').replace(/[\uFFFD]/g, '').replace(/[ \t]+/g, ' ').trim();
+  const clean = s => String(s == null ? '' : s).replace(/&amp;/g,'&').replace(/&nbsp;/g,' ').replace(/&ndash;/gi,'–').replace(/&mdash;/gi,'—').replace(/&bull;/gi,'•').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/[█▓▒░■□●○]{2,}/g,' ').replace(/([A-Za-z])\uFFFD([A-Za-z])/g, '$1-$2').replace(/[\uFFFD]/g, '').replace(/[ \t]+/g, ' ').trim();
   const norm = s => clean(s).toLowerCase().replace(/[^a-z0-9+#.]+/g, ' ').replace(/\s+/g, ' ').trim();
   const tokens = s => new Set(norm(s).split(/\s+/).filter(w => w.length >= 2));
   const overlap = (a, b) => { const A=tokens(a),B=tokens(b); if(!A.size||!B.size)return 0; let h=0; for(const w of A)if(B.has(w))h++; return h/Math.min(A.size,B.size); };
   const groundingRatio = (v, src) => { const t=tokens(v); if(!t.size)return 1; let h=0; for(const w of t)if(src.has(w))h++; return h/t.size; };
-  const dedupeStrings = list => { const out=[]; for(const raw of list||[]){ const text=clean(raw); if(!text)continue; const n=norm(text); const i=out.findIndex(x=>{const xn=norm(x); return xn===n||(Math.min(xn.length,n.length)>=10&&(xn.includes(n)||n.includes(xn)))||overlap(x,text)>=0.9;}); if(i===-1)out.push(text); else if(text.length>out[i].length&&overlap(out[i],text)>=0.75)out[i]=text; } return out; };
+  const dedupeStrings = list => { const out=[]; for(const raw of list||[]){ const text=clean(raw); if(!text)continue; const n=norm(text); const i=out.findIndex(x=>{const xn=norm(x); const minTokens=Math.min(tokens(x).size,tokens(text).size); return xn===n||(Math.min(xn.length,n.length)>=10&&(xn.includes(n)||n.includes(xn)))||(minTokens>=4&&overlap(x,text)>=0.9);}); if(i===-1)out.push(text); else if(text.length>out[i].length&&overlap(out[i],text)>=0.75)out[i]=text; } return out; };
   const isUpper = s => { const l=String(s||'').replace(/[^A-Za-z]/g,''); return l.length>=3&&l===l.toUpperCase(); };
   const collapseTracked = s => { const t=clean(s); return /^(?:[A-Z]\s+){2,}[A-Z](?:\s{2,}(?:[A-Z]\s+)*[A-Z])*$/.test(t) ? t.split(/\s{2,}/).map(w=>w.replace(/\s+/g,'')).join(' ') : t; };
 
@@ -40,7 +40,7 @@
   function classifyHeading(rawLine) {
     if (!rawLine) return null;
     const line = typeof rawLine === 'string' ? { text: rawLine } : rawLine;
-    const text = collapseTracked(clean(line.text).replace(/^[•\-*#\d.)(\[\]_=─━—–|\s]+/, '').replace(/[:\-–—_=─━\]|\s]+$/, ''));
+    const text = collapseTracked(clean(line.text).replace(/^[^A-Za-z0-9+#]+/, '').replace(/[^A-Za-z0-9+#)]+$/, ''));
     if (!text || text.length > 65) return null;
     for (const [k, re] of HEADINGS) if (re.test(text)) return k;
     const sp = text.replace(/\s+/g, '');
@@ -63,12 +63,44 @@
       const blocks=(page.blocks||[]).filter(b=>clean(b.text)).map(b=>({text:clean(b.text),raw:b.text,x:b.x||0,y:b.y||0,width:b.width||0,fontSize:b.fontSize||0,font:(b.fonts||[]).join(' '),page:page.page||1,column:'main',order:order++})).sort((a,b)=>a.y-b.y||a.x-b.x);
       if(!blocks.length)continue;
       const headerCut=Math.max(80,(page.height||792)*0.13);
-      const header=blocks.filter(b=>b.y<headerCut), body=blocks.filter(b=>b.y>=headerCut);
-      const sidebar=body.filter(b=>b.x<width*0.38), main=body.filter(b=>b.x>=width*0.38);
-      const twoColumn=sidebar.length>=4&&main.length>=4&&sidebar.some(b=>classifyHeading(b))&&main.some(b=>classifyHeading(b));
-      header.forEach(b=>b.column='header');
-      if(twoColumn){ main.forEach(b=>b.column='main'); sidebar.forEach(b=>b.column='sidebar'); out.push(...header,...main,...sidebar); }
-      else { body.forEach(b=>b.column='main'); out.push(...header,...body); }
+      // Detect the actual column gutter from block x-starts instead of a
+      // fixed 38% threshold: real sidebars end anywhere from ~28% to ~45%
+      // of page width, and a fixed cut interleaves the columns.
+      const starts=[...new Set(blocks.map(b=>Math.round(b.x)))].sort((a,b)=>a-b);
+      let bestSplit=null;
+      for(let i=0;i<starts.length-1;i++){
+        const split=(starts[i]+starts[i+1])/2;
+        if(split<width*0.15||split>width*0.65||starts[i+1]-starts[i]<45)continue;
+        const left=blocks.filter(b=>b.x<split), right=blocks.filter(b=>b.x>=split);
+        if(left.length<4||right.length<4)continue;
+        const leftHeadings=left.filter(b=>classifyHeading(b)).length;
+        const rightHeadings=right.filter(b=>classifyHeading(b)).length;
+        if(!leftHeadings||!rightHeadings)continue;
+        const crossing=blocks.filter(b=>b.x<split&&b.x+(b.width||0)>starts[i+1]-8).length;
+        if(crossing>Math.max(3,blocks.length*0.25))continue;
+        const score=(leftHeadings+rightHeadings)*12+Math.min(left.length,right.length)-crossing*5-Math.abs(split-width*0.35)/12;
+        if(!bestSplit||score>bestSplit.score)bestSplit={split,left,right,score};
+      }
+      if(bestSplit){
+        const columns=[bestSplit.left,bestSplit.right].map(col=>[...col].sort((a,b)=>a.y-b.y||a.x-b.x));
+        const mainIdx=columns.findIndex(col=>col.some(b=>classifyHeading(b)==='experience'));
+        const main=columns[mainIdx>=0?mainIdx:1], sidebar=columns[mainIdx===0?1:0];
+        const splitHeader=col=>{
+          const firstHeading=col.findIndex(b=>classifyHeading(b));
+          if(firstHeading<=0||col[firstHeading].y>(page.height||792)*0.4)return {header:[],body:col};
+          return {header:col.slice(0,firstHeading),body:col.slice(firstHeading)};
+        };
+        const mainParts=splitHeader(main), sidebarParts=splitHeader(sidebar);
+        const header=[...mainParts.header,...sidebarParts.header];
+        header.forEach(b=>b.column='header');
+        mainParts.body.forEach(b=>b.column='main');
+        sidebarParts.body.forEach(b=>b.column='sidebar');
+        out.push(...header,...mainParts.body,...sidebarParts.body);
+      } else {
+        const header=blocks.filter(b=>b.y<headerCut), body=blocks.filter(b=>b.y>=headerCut);
+        header.forEach(b=>b.column='header'); body.forEach(b=>b.column='main');
+        out.push(...header,...body);
+      }
       for(const link of page.links||[])out.push({text:link,raw:link,x:0,y:9999,width:0,fontSize:0,font:'',page:page.page||1,column:'main',order:order++});
     }
     return out.length?out:textToLines(fallbackText);
@@ -88,7 +120,7 @@
 
   const EMAIL_RE=/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/;
   const PHONE_RE=/(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{2,4}\)?[\s.-]?\d{3,5}[\s.-]?\d{4,5}|\d{10}|\d{5}[\s-]?\d{5})/;
-  const ROLE_RE=/\b(analyst|engineer|developer|manager|director|architect|scientist|consultant|specialist|designer|officer|executive|pharmacist|accountant|auditor|administrator|coordinator|intern|trainee|lead|leader|head|chief|associate|assistant)\b/i;
+  const ROLE_RE=/\b(analyst|engineer|developer|manager|director|architect|scientist|consultant|specialist|designer|officer|executive|pharmacist|accountant|auditor|administrator|coordinator|intern|trainee|lead|leader|head|chief|associate|assistant|nurse|teacher|professor|lecturer|vp|vice president|president|partner|principal|founder|owner|supervisor|technician|therapist|surgeon|physician|lawyer|attorney|editor|writer|producer|planner|strategist|representative|recruiter|controller|governance|sponsor)\b/i;
   const COMPANY_RE=/\b(engineering|technologies|technology|solutions|systems|labs|laboratories|company|corp|corporation|inc|ltd|llc|pvt|private|limited|group|services|consulting|industries|bank|hospital|university|institute)\b/i;
 
   function extractContacts(lines,labelled){
@@ -138,7 +170,7 @@
   function appendWrapped(list,text){ const t=clean(text); if(!t)return; if(list.length&&(/^[a-z0-9(]/.test(t)||/^(and|or|with|to|for|in|on|by)\b/i.test(t)))list[list.length-1]=clean(list[list.length-1]+' '+t); else list.push(t); }
 
   const MONTH='(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
-  const DATE_RANGE_RE=new RegExp(`\\b(${MONTH}\\.?\\s*\\/?\\s*\\d{4}|\\d{4})\\s*[-–—]\\s*(present|current|${MONTH}\\.?\\s*\\/?\\s*\\d{4}|\\d{4})\\b`,'i');
+  const DATE_RANGE_RE=new RegExp(`\\b(${MONTH}\\.?\\s*\\/?\\s*\\d{4}|\\d{1,2}\\/\\d{4}|\\d{4})\\s*[-–—]\\s*(present|current|${MONTH}\\.?\\s*\\/?\\s*\\d{4}|\\d{1,2}\\/\\d{4}|\\d{4})\\b`,'i');
   const normalizePeriod=s=>clean(s).replace(new RegExp(`\\b(${MONTH})\\s*\\/\\s*(\\d{4})`,'gi'),'$1 $2');
 
   function parseExperience(lines){
@@ -172,6 +204,9 @@
         if(before)assignHeader(role,before);
         role.period=period; continue;
       }
+      // PDF text extraction often drops bullet glyphs. A full sentence
+      // after a complete role header is a bullet, not the next header.
+      if(current&&current.period&&(current.title||current.company)&&text.length>=45&&/[.!?]$/.test(text)&&text.split(/\s+/).length>=6&&!classifyHeading(text)){appendWrapped(current.bullets,text);continue;}
       if(current&&current.period&&current.title&&current.company&&(line.x>265||current.bullets.length)&&/^(extracted|enabled|built|analyzed|led|created|developed|implemented|managed|delivered|improved|reduced|increased|[a-z])\b/i.test(text)&&!/^(academic project|key projects|certification|education|skills)$/i.test(text)) {appendWrapped(current.bullets,text);continue;}
       if(current&&current.period&&(current.title||current.company)&&text.length>55&&/[.!]$/.test(text)&&/^(extracted|enabled|built|analyzed|defined|monitored|translated|wrote|conducted|partnered|collaborated|developed|performed|presented|acted|led|created|designed|implemented|managed|delivered|improved|reduced|increased)\b/i.test(text)){appendWrapped(current.bullets,text);continue;}
       if(current&&current.bullets.length){
@@ -242,7 +277,7 @@
     const parts=value.split(/\s*[•|]\s*/).map(clean).filter(Boolean);
     if(parts.length<2)return null;
     const left=parts[0], right=clean(parts.slice(1).join(', '));
-    if(left.split(/\s+/).length<=6&&left.length<=55&&!/[.!?]$/.test(left)&&ROLE_RE.test(left)&&(right.includes(',')||TECH_KEYWORD_RE.test(right)))
+    if(left.split(/\s+/).length<=6&&left.length<=55&&!/[.!?]$/.test(left)&&(ROLE_RE.test(left)||/\b(author|creator|owner|developer|maintainer|contributor|founder|researcher|writer|designer|analyst|engineer|lead|manager)\b/i.test(left))&&(right.includes(',')||TECH_KEYWORD_RE.test(right)||right.split(/\s+/).length<=5))
       return {role:left,tech:right};
     return null;
   }
@@ -250,7 +285,7 @@
     const value=clean(text);
     return FRAGMENT_RE.test(value)||/^[a-z]/.test(value)||/\bwas used\.?$|\bwas$/.test(value)||value.length>130
       ||(PROJECT_ACTION_RE.test(value)&&value.length>35)
-      ||(value.length>70&&/[.!?]$/.test(value)&&value.split(/\s+/).length>=8);
+      ||(value.length>55&&/[.!?]$/.test(value)&&value.split(/\s+/).length>=8);
   };
   // A short generic tail ("Engine", "Analytics Platform") after a long,
   // still-incomplete title is the wrapped remainder of that title.
@@ -259,9 +294,10 @@
     const value=clean(text); if(!value||/^[a-z]/.test(value)||/[.!?]$/.test(value))return false;
     const words=value.split(/\s+/);
     if(/(?:&|-|–|—|,|\b(?:and|of|for|with|the|to))$/i.test(project.name)&&words.length<=4&&value.length<=40)return true;
-    if(project.name.length<20)return false;
+    if(project.name.length<20&&!(words.length<=2&&value.length<=28))return false;
     if(words.length===1&&GENERIC_TITLE_TAIL_RE.test(value))return true;
     if(words.length<=3&&value.length<=32&&GENERIC_TITLE_TAIL_RE.test(words[words.length-1]))return true;
+    if(words.length<=2&&value.length<=28&&/^[A-Z]/.test(value))return true;
     return false;
   }
   function parseProjects(lines){
@@ -274,7 +310,7 @@
       // Wrapped link: previous link ends in '-', a lone lowercase token
       // completes it; "Engine copilot" splits title tail + link tail.
       if(current&&current.link&&current.link.endsWith('-')){
-        if(/^[a-z0-9][a-z0-9-]*$/.test(text)){current.link+=text;continue;}
+        if(/^[a-z0-9][a-z0-9-]*$/.test(text)){current.link=/\/[a-z]-$/.test(current.link)?current.link.slice(0,-1)+text:current.link+text;continue;}
         const split=text.match(/^([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2})\s+([a-z][a-z0-9-]*)$/);
         if(split&&isTitleContinuation(split[1],current)){current.name=clean(current.name+' '+split[1]);current.link+=split[2];continue;}
       }
@@ -283,6 +319,12 @@
         if(!extracted.text){ if(current&&!current.link)current.link=extracted.link; else if(!current)pendingLink=extracted.link; continue; }
         text=extracted.text;
         if(current&&!current.link&&isTitleContinuation(text,current)){current.name=clean(current.name+' '+text);current.link=extracted.link;continue;}
+      }
+      const leadingPeriod=text.match(new RegExp(`^(${PROJECT_DATE_TOKEN}(?:\\s*(?:[-–—]|to)\\s*(?:${PROJECT_DATE_TOKEN}|present|current))?)\\s+(?:github repo|gitlab repo|colab notebook|project link|live demo|demo|link)\\b.*$`,'i'));
+      if(leadingPeriod){
+        if(current&&current.name){ if(!current.period)current.period=clean(leadingPeriod[1]); if(extracted.link&&!current.link)current.link=extracted.link; }
+        else pendingPeriod=clean(leadingPeriod[1]);
+        continue;
       }
       const periodOnly=projectPeriodOnly(text);
       if(periodOnly){
@@ -310,7 +352,7 @@
     return projects.map(p=>({...p,bullets:dedupeStrings(p.bullets)})).filter(p=>p.name&&!INTEREST_RE.test(p.name));
   }
 
-  const DEGREE_RE=/\b(b\.?\s?tech|m\.?\s?tech|b\.?\s?e\.?|m\.?\s?e\.?|bachelor|master|ph\.?\s?d|mba|b\.?\s?sc|m\.?\s?sc|bca|mca|diploma|high school|secondary|puc|intermediate)\b/i;
+  const DEGREE_RE=/\b(b\.?\s?tech|m\.?\s?tech|b\.?\s?e\.?|m\.?\s?e\.?|bachelor|master|ph\.?\s?d|mba|bba|b\.?\s?com|m\.?\s?com|b\.?\s?des|m\.?\s?des|b\.?\s?sc|m\.?\s?sc|bca|mca|b\.?\s?a\.?|m\.?\s?a\.?|diploma|high school|secondary|puc|intermediate)\b/i;
   function parseEducation(lines){
     const out=[]; let current=null;
     for(const line of lines){
@@ -318,11 +360,14 @@
       const year=(text.match(DATE_RANGE_RE)||text.match(/\b(?:19|20)\d{2}\b/)||[])[0]||'';
       const gpa=(text.match(/\b(?:gpa|cgpa)[:\s]*[\d.]+\s*(?:\/\s*\d+)?/i)||[])[0]||'';
       if(DEGREE_RE.test(text)){
-        const [degree,...rest]=text.split(/\s+[-–—]\s+|\s*,\s*/);
-        current={degree:clean(degree),institution:clean(rest.join(', ').replace(/\b(?:gpa|cgpa)[:\s]*[\d.]+\s*(?:\/\s*\d+)?/i,'')),location:'',year:year||gpa};
+        const [degree,...rest]=text.split(/\s+[-–—]\s+|\s*\|\s*|\s*,\s*/);
+        const restText=clean(rest.join(', ').replace(/\b(?:gpa|cgpa)[:\s]*[\d.]+\s*(?:\/\s*\d+)?/i,'').replace(/\s*[•|]\s*(?:graduated\s*)?(?:19|20)\d{2}.*$/i,'').replace(/\s+https?:\/\/\S+.*$/i,''));
+        const [institution,...locParts]=restText.split(/\s*[•|]\s*/).map(clean).filter(Boolean);
+        current={degree:clean(degree),institution:institution||'',location:locParts.join(', '),year:year||gpa};
         out.push(current); continue;
       }
       if(current){
+        if(/^(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com|github\.com)\//i.test(text))continue;
         if(/^course\s*work/i.test(text))current.degree=clean(current.degree+' ('+text+')');
         else if(gpa&&!current.year)current.year=gpa;
         else if(!current.institution)current.institution=text;
@@ -335,11 +380,11 @@
 
   function parseCertifications(lines){
     const out=[];
-    for(const line of lines){ const text=stripBullet(clean(line.text)); if(!text||/^(contact|phone|email|address|location)$/i.test(text)||EMAIL_RE.test(text)||/^\+?\d[\d\s-]{6,}$/.test(text)||/^#\d+/.test(text)||/\b(cross|road|street|extension)\b/i.test(text)||/^\d{6}$/.test(text))continue;
+    for(const line of lines){ const text=stripBullet(clean(line.text)); if(!text||/^(contact|phone|email|address|location)$/i.test(text)||/^(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com|github\.com)\//i.test(text)||EMAIL_RE.test(text)||/^\+?\d[\d\s-]{6,}$/.test(text)||/^#\d+/.test(text)||/\b(cross|road|street|extension)\b/i.test(text)||/^\d{6}$/.test(text))continue;
       if(out.length&&/^[a-z]/.test(text))out[out.length-1]=clean(out[out.length-1]+' '+text); else out.push(text); }
     return dedupeStrings(out);
   }
-  function splitSkillList(text){ return dedupeStrings(String(text||'').split(/[,;•|]/).map(s=>clean(s.replace(/^[-–—*]\s*/,''))).filter(s=>s&&s.length<=60)); }
+  function splitSkillList(text){ return dedupeStrings(String(text||'').split(/[,;•|]/).map(s=>clean(s.replace(/^[-–—*]\s*/,'').replace(/\s*\(?\d{1,3}%?\)?\s*$/,'').replace(/[█▓▒░■□●○]+/g,' '))).filter(s=>s&&s.length<=60)); }
   function parseSkills(lines,defaultCategory){
     const skills={}; let category=defaultCategory||'Technical Skills';
     const add=(cat,items)=>{ if(items.length)skills[cat]=dedupeStrings([...(skills[cat]||[]),...items]); };
@@ -347,11 +392,13 @@
       const text=stripBullet(clean(line.text)); if(!text)continue;
       const labelled=text.match(/^([A-Za-z][A-Za-z &/()+-]{1,45}):\s*(.+)$/);
       if(labelled&&!/https?/i.test(labelled[1])){category=clean(labelled[1]);add(category,splitSkillList(labelled[2]));}
-      else if(text.includes(',')||text.includes(';'))add(category,splitSkillList(text));
+      else if(text.includes(',')||text.includes(';')||text.includes('|'))add(category,splitSkillList(text));
       else if(text.length<=60){
+        const skillText=clean(text.replace(/\s*\(?\d{1,3}%?\)?\s*$/,'').replace(/[█▓▒░■□●○]+/g,' '));
+        if(!skillText)continue;
         const existing=skills[category]||[];
-        if(existing.length&&(/^[a-z(]/.test(text)||/^(analysis|skills|databases|tools)$/i.test(text)))existing[existing.length-1]=clean(existing[existing.length-1]+' '+text);
-        else add(category,[text]);
+        if(existing.length&&(/^[a-z(]/.test(skillText)||/^(analysis|skills|databases|tools)$/i.test(skillText)))existing[existing.length-1]=clean(existing[existing.length-1]+' '+skillText);
+        else add(category,[skillText]);
       }
     }
     return skills;
@@ -425,6 +472,8 @@
       items.forEach((other, j) => { if (j > idx && nearDup(item.text, other.text)) { cluster.push(other); clustered.add(j); } });
       const entryIdx = [...new Set(cluster.map(c => c.ei))];
       if (entryIdx.length < 2) return;
+      const occurrenceCount = Math.max(0, ...cluster.map(c => bulletOccurrences(c.text).length));
+      if (occurrenceCount >= entryIdx.length) return;
       const owners = new Set();
       cluster.forEach(c => bulletOccurrences(c.text).forEach(pos => { const o = ownerFor(pos); if (o >= 0) owners.add(o); }));
       if (!owners.size) {

@@ -412,7 +412,22 @@ const CANONICAL_SKILL_ONTOLOGY = [
     category: "Technical Skills",
     skillType: "language",
     aliases: ["javascript", "ecmascript", "es6"]
-  }
+  },
+  { id: "react", canonical: "React", category: "Technical Skills", skillType: "tool", aliases: ["react", "react.js", "reactjs"] },
+  { id: "nodejs", canonical: "Node.js", category: "Technical Skills", skillType: "tool", aliases: ["node.js", "nodejs", "node js"] },
+  { id: "graphql", canonical: "GraphQL", category: "Technical Skills", skillType: "tool", aliases: ["graphql"] },
+  { id: "postgresql", canonical: "PostgreSQL", category: "Programming & Querying", skillType: "platform", aliases: ["postgresql", "postgres"] },
+  { id: "mysql", canonical: "MySQL", category: "Programming & Querying", skillType: "platform", aliases: ["mysql"] },
+  { id: "patient_assessment", canonical: "Patient Assessment", category: "Healthcare", skillType: "domain", aliases: ["patient assessment", "clinical assessment"] },
+  { id: "triage", canonical: "Triage", category: "Healthcare", skillType: "domain", aliases: ["triage", "patient triage"] },
+  { id: "emr_documentation", canonical: "EMR Documentation", category: "Healthcare", skillType: "domain", aliases: ["emr documentation", "ehr documentation", "electronic medical records"] },
+  { id: "iv_therapy", canonical: "IV Therapy", category: "Healthcare", skillType: "domain", aliases: ["iv therapy", "intravenous therapy"] },
+  { id: "medication_administration", canonical: "Medication Administration", category: "Healthcare", skillType: "domain", aliases: ["medication administration", "medicine administration"] },
+  { id: "gaap", canonical: "GAAP", category: "Finance", skillType: "domain", aliases: ["gaap", "generally accepted accounting principles"] },
+  { id: "variance_analysis", canonical: "Variance Analysis", category: "Finance", skillType: "domain", aliases: ["variance analysis"] },
+  { id: "financial_modeling", canonical: "Financial Modeling", category: "Finance", skillType: "domain", aliases: ["financial modeling", "financial modelling"] },
+  { id: "forecasting", canonical: "Forecasting", category: "Finance", skillType: "domain", aliases: ["forecasting", "financial forecasting"] },
+  { id: "audit_support", canonical: "Audit Support", category: "Finance", skillType: "domain", aliases: ["audit support", "corporate auditing", "internal audit"] }
 ];
 
 // Universal non-skill hiring/logistics boilerplate (never block real domain fields like pharma, healthcare, finance, HR, or engineering)
@@ -513,6 +528,12 @@ class ResumeEngine {
       }
     });
 
+    const sqlEntity = scoredEntities.get('sql');
+    if (sqlEntity && ['postgresql', 'mysql'].includes(String(sqlEntity.matchedAlias || '').toLowerCase()) &&
+        (scoredEntities.has('postgresql') || scoredEntities.has('mysql'))) {
+      scoredEntities.delete('sql');
+    }
+
     // 2b. Unconditional Domain-Agnostic Statistical & Syntactic JD Extractor
     // Extracts real tools, delimited list competencies, domain phrases, and acronyms for ANY profession
     const genericStopWords = new Set([
@@ -528,7 +549,7 @@ class ResumeEngine {
       'priority', 'priorities', 'adoption', 'reuse', 'evolution', 'management', 'leadership', 'concepts',
       'tools', 'insights', 'environment', 'standards', 'principles', 'communication', 'workflows', 'workflow',
       'dashboards', 'dashboard', 'datasets', 'dataset', 'reports', 'reporting', 'prototypes', 'applications',
-      'issues', 'bottlenecks', 'inefficiencies', 'fixes', 'enablement', 'triage', 'monitoring', 'scheduling',
+      'issues', 'bottlenecks', 'inefficiencies', 'fixes', 'enablement',
       'and', 'the', 'for', 'with', 'you', 'your', 'are', 'our', 'who', 'all', 'any', 'not', 'can', 'may', 'etc'
     ]);
     const stopPhrases = new Set([
@@ -548,7 +569,12 @@ class ResumeEngine {
     }
 
     const addDynamicTerm = (rawTerm, sectionWeight = 1.2) => {
-      let clean = String(rawTerm || '').trim()
+      let raw = String(rawTerm || '').trim();
+      const colon = raw.match(/^(.{2,60}?)\s*:\s*(.{2,60})$/);
+      if (colon && /\b(required|requirements?|skills?|qualifications?|experience|role|position|title|analyst|engineer|nurse|teacher|developer|designer|consultant|specialist|executive|manager|officer|associate|director|lead|head)\b/i.test(colon[1])) {
+        raw = colon[2].trim();
+      }
+      let clean = raw
         .replace(/^(?:[-•*]\s*)?(?:(?:hands[- ]on|proven|strong|solid|working|extensive|deep)\s+)?(?:role|position|title|skills?|tools?|requirements?|qualifications?|must have|familiarity|experience|exposure|knowledge|proficiency|background|expertise)\s*(?:[:\-–]|(?:in|with|of|on|using)\b)?\s*/i, '')
         .replace(/^[,.;:()\[\]•\-–—]+|[,.;:[\]•\-–—]+$/g, '')
         .trim();
@@ -595,6 +621,8 @@ class ResumeEngine {
       }
       // Block role titles, org/team/department names, degree majors, and shift/hiring boilerplate
       if (/\b(?:associate|controllers?|director|manager|officer|president|vp|team|teams|department|division|consumer\s+and\s+business|digital\s+banking|wealth\s+management|asset\s+management|program\s+management|job\s+summary|analytics\s+solutions|analytics\s+framework|product\s+delivery|bachelor|master|shift)\b/i.test(lower)) return;
+      if (lower.split(/\s+/).length <= 4 && /\b(?:analyst|engineer|nurse|teacher|developer|designer|consultant|specialist|executive|architect|administrator|coordinator|representative|technician|therapist|physician|surgeon|lawyer|attorney|editor|writer|producer|planner|strategist|recruiter|supervisor|principal|partner|founder|owner)$/i.test(lower)) return;
+      if (/^(?:senior|junior|lead|chief|head|principal|staff|registered|certified)\s+.+\b(?:analyst|engineer|nurse|teacher|developer|designer|consultant|specialist|executive|manager|officer|director|lead)$/i.test(lower)) return;
       // Do not emit an adjective-noun clause if every significant non-generic token is already a matched canonical entity
       const tokens = lower.split(/\s+/).filter(Boolean);
       if (tokens.length >= 2 && tokens.every(t => matchedCanonicalNames.has(t) || genericStopWords.has(t))) return;
@@ -1123,8 +1151,12 @@ class ResumeEngine {
    * Generates 3 authentic, domain-tailored summary variations based strictly on the candidate's real background + target JD.
    * NEVER fabricates employers, degrees, certifications, or fake metrics.
    */
-  generateTailoredSummaries(candidateName, targetRole, yearsExp = "3+", topKeywords = [], originalSummary = "") {
-    const rawKeywords = (topKeywords || []).slice(0, 4).map(k => typeof k === 'string' ? k : (k && k.term ? k.term : '')).filter(Boolean);
+  generateTailoredSummaries(candidateName, targetRole, yearsExp = "3+", topKeywords = [], originalSummary = "", options = {}) {
+    let rawKeywords = (topKeywords || []).slice(0, 4).map(k => typeof k === 'string' ? k : (k && k.term ? k.term : '')).filter(Boolean);
+    if (options.resumeData) {
+      const confirmed = new Set((options.confirmedKeywords || []).map(k => String(k.term || k).toLowerCase()));
+      rawKeywords = rawKeywords.filter(k => confirmed.has(k.toLowerCase()) || this.classifyKeywordEvidence(options.resumeData, k).status === 'evidenced');
+    }
     const kwString = rawKeywords.length > 0 ? rawKeywords.join(", ") : "cross-functional collaboration, process optimization, and analytical reporting";
     const cleanRole = (targetRole && !targetRole.endsWith('.')) ? targetRole : "Experienced Professional";
     const cleanOrig = (originalSummary || "").trim().replace(/\.+$/, "");
@@ -1155,8 +1187,18 @@ class ResumeEngine {
   /**
    * Strategically tailors the resume to incorporate core JD competencies cleanly without stacking or repeating clauses.
    */
-  autoTailorResume(resumeData, missingKeywords = [], jdText = "") {
-    if (!resumeData) return { skillsAdded: [], bulletsUpdated: 0, updatedTargets: [], summaryUpdated: false, changelog: [] };
+  autoTailorResume(resumeData, missingKeywords = [], jdText = "", options = {}) {
+    if (!resumeData) return { skillsAdded: [], bulletsUpdated: 0, updatedTargets: [], summaryUpdated: false, changelog: [], blockedKeywords: [] };
+    const confirmed = new Set((options.confirmedKeywords || []).map(k => String(k.term || k).toLowerCase()));
+    const blockedKeywords = [];
+    const allowedMissing = (missingKeywords || []).filter(k => {
+      const term = String(k.term || k).trim();
+      if (!term) return false;
+      const evidence = this.classifyKeywordEvidence(resumeData, term);
+      const allowed = confirmed.has(term.toLowerCase()) || evidence.status === 'evidenced';
+      if (!allowed) blockedKeywords.push({ term, status: evidence.status, reason: evidence.reason });
+      return allowed;
+    });
 
     const skillsAdded = [];
     let bulletsUpdated = 0;
@@ -1166,10 +1208,10 @@ class ResumeEngine {
 
     if (!resumeData.skills) resumeData.skills = {};
 
-    const validMissing = this.sanitizeTailorKeywords(missingKeywords).slice(0, 4);
+    const validMissing = this.sanitizeTailorKeywords(allowedMissing).slice(0, 4);
 
     // 1. Intelligently map concrete JD skills into existing resume categories or a clean neutral bucket
-    const expandedMissing = (missingKeywords || [])
+    const expandedMissing = allowedMissing
       .filter(k => {
         const term = (k.term || k).toLowerCase().trim();
         return !NOISE_BLACKLIST.has(term) && term.length >= 2;
@@ -1264,14 +1306,17 @@ class ResumeEngine {
       }
     }
 
-    return { skillsAdded, bulletsUpdated, updatedTargets, summaryUpdated, changelog };
+    return { skillsAdded, bulletsUpdated, updatedTargets, summaryUpdated, changelog, blockedKeywords };
   }
 
   /**
    * Weaves a single keyword cleanly into an untailored experience bullet (never duplicates bullets or stacks suffixes)
    */
-  weaveKeywordIntoExperience(resumeData, keyword) {
+  weaveKeywordIntoExperience(resumeData, keyword, options = {}) {
     if (!Array.isArray(resumeData.experience) || resumeData.experience.length === 0 || !keyword) return false;
+    const confirmed = new Set((options.confirmedKeywords || []).map(k => String(k.term || k).toLowerCase()));
+    if (!options.confirmed && !confirmed.has(String(keyword.term || keyword).toLowerCase()) &&
+        this.classifyKeywordEvidence(resumeData, keyword).status !== 'evidenced') return false;
     const cleaned = this.sanitizeTailorKeywords([keyword]);
     if (cleaned.length === 0) return false;
     const targetKw = cleaned[0].term;

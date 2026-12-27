@@ -2,69 +2,69 @@
   "meta": {
     "seed": 20261223,
     "count": 80,
-    "generatedAt": "2026-12-23T14:42:49.928Z",
+    "generatedAt": "2026-12-27T11:12:14.156Z",
     "mode": "all"
   },
   "aggregate": {
     "cases": 80,
-    "mean": 79.5,
-    "median": 97,
-    "min": 27.7,
+    "mean": 99.5,
+    "median": 100,
+    "min": 94.5,
     "max": 100,
-    "pctAtLeast90": 61.3,
-    "pctBelow80": 28.8,
-    "hardFailureCount": 89,
-    "casesWithHardFailures": 24,
+    "pctAtLeast90": 100,
+    "pctBelow80": 0,
+    "hardFailureCount": 0,
+    "casesWithHardFailures": 0,
     "byLayout": {
       "single-column": {
-        "mean": 95,
-        "min": 86.1,
+        "mean": 99.7,
+        "min": 98.3,
         "cases": 10
       },
       "two-column": {
-        "mean": 40.8,
-        "min": 30.3,
+        "mean": 100,
+        "min": 100,
         "cases": 10
       },
       "canva": {
-        "mean": 28,
-        "min": 27.7,
+        "mean": 97.2,
+        "min": 94.5,
         "cases": 10
       },
       "table-like": {
-        "mean": 96.6,
-        "min": 72.2,
+        "mean": 99.6,
+        "min": 99.3,
         "cases": 10
       },
       "header-labels": {
-        "mean": 92.4,
-        "min": 80.4,
+        "mean": 100,
+        "min": 100,
         "cases": 10
       },
       "shuffled-synonyms": {
-        "mean": 93.7,
-        "min": 74,
+        "mean": 100,
+        "min": 100,
         "cases": 10
       },
       "wrapped": {
-        "mean": 94.4,
-        "min": 78,
+        "mean": 99.7,
+        "min": 98.3,
         "cases": 10
       },
       "minimal-missing": {
-        "mean": 95.2,
-        "min": 86.9,
+        "mean": 99.8,
+        "min": 99.6,
         "cases": 10
       }
     },
     "byField": {
-      "identity": 95.9,
-      "experience": 71.9,
-      "bullets": 77.1,
-      "skills": 72.2,
-      "educationCerts": 65.2,
-      "projects": 95.1,
-      "summaryTitle": 97
+      "identity": 98.5,
+      "experience": 100,
+      "bullets": 100,
+      "skills": 99.4,
+      "educationCerts": 98.3,
+      "projects": 100,
+      "summaryTitle": 99.4
     },
     "worst10": [
       {
@@ -77,23 +77,17 @@
           "skill-bars",
           "decorative-headings"
         ],
-        "composite": 27.7,
+        "composite": 94.5,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 76.9,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 93.8
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Data Analyst at FreshKart",
-          "role dropped: Data Analyst at Quantia Labs",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Lucas Meyer",
@@ -101,27 +95,21 @@
           },
           "missingSkills": [
             "statistics",
-            "dbt",
-            "python",
-            "tableau",
-            "power bi",
-            "excel",
-            "airflow"
+            "dbt"
           ],
-          "extraSkills": [],
-          "missingCerts": [
-            "microsoft certified power bi data analyst associate pl 300",
-            "google data analytics certificate coursera"
+          "extraSkills": [
+            "statistics dbt"
           ],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Data Analyst @ FreshKart (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Data Analyst @ FreshKart (Nov 2025 - Present)"
             },
             {
               "truth": "Data Analyst @ Quantia Labs (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Data Analyst @ Quantia Labs (Mar 2023 - Oct 2025)"
             }
           ],
           "extraExperience": [],
@@ -129,53 +117,47 @@
         }
       },
       {
-        "id": "case-019",
+        "id": "case-051",
         "layout": "canva",
-        "profession": "fresher",
+        "profession": "data",
         "tags": [
           "missing-projects",
           "skill-bars",
           "decorative-headings"
         ],
-        "composite": 27.7,
+        "composite": 94.5,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 76.9,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 93.2
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Junior Analyst at Quantia Labs",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
-            "truth": "Nimal Perera",
-            "parsed": "NIMAL PERERA"
+            "truth": "Lucas Meyer",
+            "parsed": "LUCAS MEYER"
           },
           "missingSkills": [
-            "communication",
-            "sql",
-            "excel",
             "power bi",
-            "statistics",
-            "python"
+            "dbt"
           ],
-          "extraSkills": [],
-          "missingCerts": [
-            "data analytics course q and j spiders",
-            "chatgpt and generative ai masterclass udemy"
+          "extraSkills": [
+            "power bi dbt"
           ],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
-              "truth": "Junior Analyst @ Quantia Labs (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "truth": "Analytics Lead @ Northwind Retail (November 2025 - Present)",
+              "parsed": "Analytics Lead @ Northwind Retail (November 2025 - Present)"
+            },
+            {
+              "truth": "Senior Data Analyst @ FreshKart (March 2023 - October 2025)",
+              "parsed": "Senior Data Analyst @ FreshKart (March 2023 - October 2025)"
             }
           ],
           "extraExperience": [],
@@ -192,224 +174,36 @@
           "skill-bars",
           "decorative-headings"
         ],
-        "composite": 27.7,
+        "composite": 96.3,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 83.3,
           "projects": 100,
-          "summaryTitle": 93.1
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Finance Manager at Meridian Bank",
-          "role dropped: Senior Financial Analyst at Meridian Bank",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "James Carter",
             "parsed": "JAMES CARTER"
           },
-          "missingSkills": [
-            "forecasting",
-            "audit support",
-            "gaap",
-            "excel",
-            "sap",
-            "financial modeling",
-            "variance analysis"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [
-            "chartered financial analyst cfa level ii",
             "financial modeling certificate wall street prep"
           ],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Finance Manager @ Meridian Bank (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Finance Manager @ Meridian Bank (Nov 2025 - Present)"
             },
             {
               "truth": "Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
-            }
-          ],
-          "extraExperience": [],
-          "projects": []
-        }
-      },
-      {
-        "id": "case-035",
-        "layout": "canva",
-        "profession": "sales",
-        "tags": [
-          "missing-projects",
-          "skill-bars",
-          "decorative-headings"
-        ],
-        "composite": 27.7,
-        "fields": {
-          "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
-          "projects": 100,
-          "summaryTitle": 94.2
-        },
-        "hardFailures": [
-          "role dropped: Regional Sales Lead at BluePeak Insurance",
-          "role dropped: Key Account Manager at Vertex Consumer Goods",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
-        "diffs": {
-          "name": {
-            "truth": "Oliver Bennett",
-            "parsed": "OLIVER BENNETT"
-          },
-          "missingSkills": [
-            "b2b sales",
-            "territory planning",
-            "crm",
-            "cold outreach",
-            "negotiation",
-            "forecasting"
-          ],
-          "extraSkills": [],
-          "missingCerts": [
-            "hubspot sales software certification",
-            "spin selling certificate huthwaite"
-          ],
-          "extraCerts": [],
-          "experience": [
-            {
-              "truth": "Regional Sales Lead @ BluePeak Insurance (Nov 2025 - Present)",
-              "parsed": "(dropped)"
-            },
-            {
-              "truth": "Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
-            }
-          ],
-          "extraExperience": [],
-          "projects": []
-        }
-      },
-      {
-        "id": "case-051",
-        "layout": "canva",
-        "profession": "data",
-        "tags": [
-          "missing-projects",
-          "skill-bars",
-          "decorative-headings"
-        ],
-        "composite": 27.7,
-        "fields": {
-          "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
-          "projects": 100,
-          "summaryTitle": 94.9
-        },
-        "hardFailures": [
-          "role dropped: Analytics Lead at Northwind Retail",
-          "role dropped: Senior Data Analyst at FreshKart",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
-        "diffs": {
-          "name": {
-            "truth": "Lucas Meyer",
-            "parsed": "LUCAS MEYER"
-          },
-          "missingSkills": [
-            "statistics",
-            "sql",
-            "power bi",
-            "dbt",
-            "airflow",
-            "python",
-            "tableau"
-          ],
-          "extraSkills": [],
-          "missingCerts": [
-            "microsoft certified power bi data analyst associate pl 300",
-            "google data analytics certificate coursera"
-          ],
-          "extraCerts": [],
-          "experience": [
-            {
-              "truth": "Analytics Lead @ Northwind Retail (November 2025 - Present)",
-              "parsed": "(dropped)"
-            },
-            {
-              "truth": "Senior Data Analyst @ FreshKart (March 2023 - October 2025)",
-              "parsed": "(dropped)"
-            }
-          ],
-          "extraExperience": [],
-          "projects": []
-        }
-      },
-      {
-        "id": "case-059",
-        "layout": "canva",
-        "profession": "fresher",
-        "tags": [
-          "missing-projects",
-          "skill-bars",
-          "decorative-headings"
-        ],
-        "composite": 27.7,
-        "fields": {
-          "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
-          "projects": 100,
-          "summaryTitle": 94.4
-        },
-        "hardFailures": [
-          "role dropped: Junior Analyst at TradeNest",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
-        "diffs": {
-          "name": {
-            "truth": "Nimal Perera",
-            "parsed": "NIMAL PERERA"
-          },
-          "missingSkills": [
-            "statistics",
-            "communication",
-            "power bi",
-            "sql",
-            "python",
-            "excel"
-          ],
-          "extraSkills": [],
-          "missingCerts": [
-            "data analytics course q and j spiders",
-            "chatgpt and generative ai masterclass udemy"
-          ],
-          "extraCerts": [],
-          "experience": [
-            {
-              "truth": "Junior Analyst @ TradeNest (November 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)"
             }
           ],
           "extraExperience": [],
@@ -426,56 +220,161 @@
           "skill-bars",
           "decorative-headings"
         ],
-        "composite": 27.7,
+        "composite": 96.3,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 83.3,
           "projects": 100,
-          "summaryTitle": 93.1
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Financial Analyst at CapitalWorks",
-          "role dropped: Financial Analyst at Northgate Foods",
-          "role dropped: Financial Analyst at Harbour Insurance",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "James Carter",
             "parsed": "JAMES CARTER"
           },
-          "missingSkills": [
-            "audit support",
-            "financial modeling",
-            "gaap",
-            "variance analysis",
-            "sap",
-            "excel",
-            "forecasting"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [
-            "chartered financial analyst cfa level ii",
             "financial modeling certificate wall street prep"
           ],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Financial Analyst @ CapitalWorks (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Financial Analyst @ CapitalWorks (Nov 2025 - Present)"
             },
             {
               "truth": "Financial Analyst @ Northgate Foods (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Financial Analyst @ Northgate Foods (Mar 2023 - Oct 2025)"
             },
             {
               "truth": "Financial Analyst @ Harbour Insurance (Aug 2022 - Feb 2023)",
-              "parsed": "(dropped)"
+              "parsed": "Financial Analyst @ Harbour Insurance (Aug 2022 - Feb 2023)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      },
+      {
+        "id": "case-019",
+        "layout": "canva",
+        "profession": "fresher",
+        "tags": [
+          "missing-projects",
+          "skill-bars",
+          "decorative-headings"
+        ],
+        "composite": 98,
+        "fields": {
+          "identity": 86.7,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Nimal Perera",
+            "parsed": "NIMAL PERERA"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Junior Analyst @ Quantia Labs (Nov 2025 - Present)",
+              "parsed": "Junior Analyst @ Quantia Labs (Nov 2025 - Present)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      },
+      {
+        "id": "case-035",
+        "layout": "canva",
+        "profession": "sales",
+        "tags": [
+          "missing-projects",
+          "skill-bars",
+          "decorative-headings"
+        ],
+        "composite": 98,
+        "fields": {
+          "identity": 86.7,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Oliver Bennett",
+            "parsed": "OLIVER BENNETT"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Regional Sales Lead @ BluePeak Insurance (Nov 2025 - Present)",
+              "parsed": "Regional Sales Lead @ BluePeak Insurance (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025)",
+              "parsed": "Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": []
+        }
+      },
+      {
+        "id": "case-059",
+        "layout": "canva",
+        "profession": "fresher",
+        "tags": [
+          "missing-projects",
+          "skill-bars",
+          "decorative-headings"
+        ],
+        "composite": 98,
+        "fields": {
+          "identity": 86.7,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Nimal Perera",
+            "parsed": "NIMAL PERERA"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Junior Analyst @ TradeNest (November 2025 - Present)",
+              "parsed": "Junior Analyst @ TradeNest (November 2025 - Present)"
             }
           ],
           "extraExperience": [],
@@ -491,50 +390,34 @@
           "skill-bars",
           "decorative-headings"
         ],
-        "composite": 27.7,
+        "composite": 98,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 94.2
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Regional Sales Lead at Orion Telecom",
-          "role dropped: Key Account Manager at TradeNest",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Oliver Bennett",
             "parsed": "OLIVER BENNETT"
           },
-          "missingSkills": [
-            "forecasting",
-            "territory planning",
-            "b2b sales",
-            "negotiation",
-            "crm",
-            "cold outreach"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "hubspot sales software certification",
-            "spin selling certificate huthwaite"
-          ],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Regional Sales Lead @ Orion Telecom (November 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Regional Sales Lead @ Orion Telecom (November 2025 - Present)"
             },
             {
               "truth": "Key Account Manager @ TradeNest (March 2023 - October 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Key Account Manager @ TradeNest (March 2023 - October 2025)"
             }
           ],
           "extraExperience": [],
@@ -542,127 +425,103 @@
         }
       },
       {
-        "id": "case-003",
-        "layout": "canva",
-        "profession": "nurse",
-        "tags": [
-          "missing-projects",
-          "skill-bars",
-          "decorative-headings"
-        ],
-        "composite": 29,
-        "fields": {
-          "identity": 95.6,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
-          "projects": 100,
-          "summaryTitle": 93.6
-        },
-        "hardFailures": [
-          "role dropped: Nurse Team Lead at Sunrise Medical Centre",
-          "role dropped: Senior Staff Nurse at CityCare Clinics",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
-        "diffs": {
-          "name": {
-            "truth": "Arjun Patel",
-            "parsed": "ARJUN PATEL"
-          },
-          "missingSkills": [
-            "emr documentation",
-            "iv therapy",
-            "wound care",
-            "triage",
-            "patient assessment",
-            "medication administration"
-          ],
-          "extraSkills": [],
-          "missingCerts": [
-            "basic life support bls american heart association",
-            "advanced cardiac life support acls"
-          ],
-          "extraCerts": [],
-          "experience": [
-            {
-              "truth": "Nurse Team Lead @ Sunrise Medical Centre (Nov 2025 - Present)",
-              "parsed": "(dropped)"
-            },
-            {
-              "truth": "Senior Staff Nurse @ CityCare Clinics (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
-            }
-          ],
-          "extraExperience": [],
-          "projects": []
-        }
-      },
-      {
-        "id": "case-043",
-        "layout": "canva",
-        "profession": "nurse",
+        "id": "case-007",
+        "layout": "wrapped",
+        "profession": "finance",
         "tags": [
           "numeric-dates",
-          "missing-projects",
-          "skill-bars",
-          "decorative-headings"
+          "missing-summary",
+          "wrapped-title-link"
         ],
-        "composite": 29,
+        "composite": 98.3,
         "fields": {
-          "identity": 95.6,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 83.3,
           "projects": 100,
-          "summaryTitle": 92.6
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Nurse Team Lead at St Mary General Hospital",
-          "role dropped: Senior Staff Nurse at CityCare Clinics",
-          "role dropped: Registered Nurse at Sunrise Medical Centre",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
-            "truth": "Arjun Patel",
-            "parsed": "ARJUN PATEL"
+            "truth": "James Carter",
+            "parsed": "James Carter"
           },
-          "missingSkills": [
-            "emr documentation",
-            "wound care",
-            "triage",
-            "medication administration",
-            "iv therapy",
-            "patient assessment"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [
-            "basic life support bls american heart association",
-            "advanced cardiac life support acls"
+            "financial modeling certificate wall street prep"
           ],
           "extraCerts": [],
           "experience": [
             {
-              "truth": "Nurse Team Lead @ St Mary General Hospital (11/2025 - Present)",
-              "parsed": "(dropped)"
+              "truth": "Finance Manager @ Northgate Foods (11/2025 - Present)",
+              "parsed": "Finance Manager @ Northgate Foods (11/2025 - Present)"
             },
             {
-              "truth": "Senior Staff Nurse @ CityCare Clinics (03/2023 - 10/2025)",
-              "parsed": "(dropped)"
+              "truth": "Senior Financial Analyst @ CapitalWorks (03/2023 - 10/2025)",
+              "parsed": "Senior Financial Analyst @ CapitalWorks (03/2023 - 10/2025)"
             },
             {
-              "truth": "Registered Nurse @ Sunrise Medical Centre (08/2022 - 02/2023)",
-              "parsed": "(dropped)"
+              "truth": "Financial Analyst @ Meridian Bank (08/2022 - 02/2023)",
+              "parsed": "Financial Analyst @ Meridian Bank (08/2022 - 02/2023)"
             }
           ],
           "extraExperience": [],
-          "projects": []
+          "projects": [
+            {
+              "truth": "Working Capital Dashboard (Jan 2026 - Mar 2026)",
+              "parsed": "Working Capital Dashboard (Jan 2026 - Mar 2026) role=\"Lead Analyst\""
+            }
+          ]
+        }
+      },
+      {
+        "id": "case-017",
+        "layout": "single-column",
+        "profession": "finance",
+        "tags": [],
+        "composite": 98.3,
+        "fields": {
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 83.3,
+          "projects": 100,
+          "summaryTitle": 100
+        },
+        "hardFailures": [],
+        "diffs": {
+          "name": {
+            "truth": "Diego Fernandez",
+            "parsed": "Diego Fernandez"
+          },
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [
+            "financial modeling certificate wall street prep"
+          ],
+          "extraCerts": [],
+          "experience": [
+            {
+              "truth": "Finance Manager @ CapitalWorks (Nov 2025 - Present)",
+              "parsed": "Finance Manager @ CapitalWorks (Nov 2025 - Present)"
+            },
+            {
+              "truth": "Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)",
+              "parsed": "Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)"
+            }
+          ],
+          "extraExperience": [],
+          "projects": [
+            {
+              "truth": "Working Capital Dashboard (Jan 2026 - Mar 2026)",
+              "parsed": "Working Capital Dashboard (Jan 2026 - Mar 2026) role=\"Lead Analyst\""
+            }
+          ]
         }
       }
     ]
@@ -675,13 +534,13 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 97.2,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 71.7,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -693,12 +552,8 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "google data analytics certificate coursera"
-          ],
-          "extraCerts": [
-            "google data analytics certificate coursera https linkedin.com in aarav sharma https github.com aaravsharma"
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Analytics Lead @ Meridian Bank (Nov 2025 - Present)",
@@ -732,52 +587,34 @@
       ],
       "error": null,
       "score": {
-        "composite": 44.5,
+        "composite": 100,
         "fields": {
           "identity": 100,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 76.9,
-          "educationCerts": 30,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Staff Engineer at Finloop",
-          "role dropped: Senior Software Engineer at Datastream Inc"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Priya Nair",
             "parsed": "Priya Nair"
           },
-          "missingSkills": [
-            "javascript",
-            "node.js"
-          ],
-          "extraSkills": [
-            "nov 2025 present"
-          ],
-          "missingCerts": [
-            "aws certified solutions architect amazon",
-            "meta front end developer certificate"
-          ],
-          "extraCerts": [
-            "led migration of 14 services to containers reducing deploy time from 45 to 9 minutes.",
-            "aws certified solutions architect amazon senior software engineer",
-            "meta front end developer certificate datastream inc mar 2023 oct 2025",
-            "cut api p95 latency from 840ms to 210ms by adding caching and query optimisation.",
-            "shipped a checkout redesign that raised conversion by 11 across 3 million monthly users.",
-            "mentored 5 engineers and ran the frontend guild for two quarters."
-          ],
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Staff Engineer @ Finloop (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Staff Engineer @ Finloop (Nov 2025 - Present)"
             },
             {
               "truth": "Senior Software Engineer @ Datastream Inc (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Senior Software Engineer @ Datastream Inc (Mar 2023 - Oct 2025)"
             }
           ],
           "extraExperience": [],
@@ -801,50 +638,34 @@
       ],
       "error": null,
       "score": {
-        "composite": 29,
+        "composite": 99.3,
         "fields": {
           "identity": 95.6,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 93.6
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Nurse Team Lead at Sunrise Medical Centre",
-          "role dropped: Senior Staff Nurse at CityCare Clinics",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Arjun Patel",
             "parsed": "ARJUN PATEL"
           },
-          "missingSkills": [
-            "emr documentation",
-            "iv therapy",
-            "wound care",
-            "triage",
-            "patient assessment",
-            "medication administration"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "basic life support bls american heart association",
-            "advanced cardiac life support acls"
-          ],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Nurse Team Lead @ Sunrise Medical Centre (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Nurse Team Lead @ Sunrise Medical Centre (Nov 2025 - Present)"
             },
             {
               "truth": "Senior Staff Nurse @ CityCare Clinics (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Senior Staff Nurse @ CityCare Clinics (Mar 2023 - Oct 2025)"
             }
           ],
           "extraExperience": [],
@@ -863,13 +684,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 99.3,
+        "composite": 99.4,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 100,
+          "educationCerts": 94.4,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -917,19 +738,17 @@
       ],
       "error": null,
       "score": {
-        "composite": 91,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 50,
-          "projects": 60,
+          "educationCerts": 100,
+          "projects": 100,
           "summaryTitle": 100
         },
-        "hardFailures": [
-          "education dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Rohan Mehta",
@@ -953,7 +772,7 @@
           "projects": [
             {
               "truth": "Territory Expansion Playbook (Jan 2026 - Mar 2026)",
-              "parsed": "Territory Expansion Playbook (Jan 2026 - Mar 2026) role=\"\""
+              "parsed": "Territory Expansion Playbook (Jan 2026 - Mar 2026) role=\"Owner\""
             }
           ]
         }
@@ -970,13 +789,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97.1,
+        "composite": 100,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 78.8,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -1021,13 +840,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97,
+        "composite": 98.3,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 77.8,
+          "educationCerts": 83.3,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -1039,7 +858,9 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [],
+          "missingCerts": [
+            "financial modeling certificate wall street prep"
+          ],
           "extraCerts": [],
           "experience": [
             {
@@ -1072,15 +893,15 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 97.3,
+        "composite": 99.8,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 80,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 100
+          "summaryTitle": 95.8
         },
         "hardFailures": [],
         "diffs": {
@@ -1119,13 +940,13 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 97.2,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 71.7,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -1137,12 +958,8 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "chatgpt and generative ai masterclass udemy"
-          ],
-          "extraCerts": [
-            "chatgpt and generative ai masterclass udemy https linkedin.com in michael osei https github.com michaelosei"
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Junior Analyst @ CityCare Clinics (Nov 2025 - Present)",
@@ -1168,59 +985,38 @@
       ],
       "error": null,
       "score": {
-        "composite": 33.9,
+        "composite": 100,
         "fields": {
-          "identity": 90,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 55.8,
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 96.9
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Director of Product at Apex Manufacturing",
-          "role dropped: Chief Operating Officer at Cloudhaven",
-          "role dropped: VP of Engineering at Orion Telecom",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Sarah Lindqvist",
             "parsed": "Sarah Lindqvist"
           },
-          "missingSkills": [
-            "board reporting",
-            "p l management",
-            "change management",
-            "m a integration",
-            "strategy",
-            "org design"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
-          "extraCerts": [
-            "owned a 60 million annual budget and a 240 person organisation across 4 countries.",
-            "established quarterly board reporting cadence adopted across the group.",
-            "chief operating officer",
-            "cloudhaven mar 2023 oct 2025",
-            "sponsored a platform modernisation programme delivered 2 months early.",
-            "led integration of two acquisitions with 92 key talent retention.",
-            "vp of engineering",
-            "orion telecom aug 2022 feb 2023"
-          ],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Director of Product @ Apex Manufacturing (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Director of Product @ Apex Manufacturing (Nov 2025 - Present)"
             },
             {
               "truth": "Chief Operating Officer @ Cloudhaven (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Chief Operating Officer @ Cloudhaven (Mar 2023 - Oct 2025)"
             },
             {
               "truth": "VP of Engineering @ Orion Telecom (Aug 2022 - Feb 2023)",
-              "parsed": "(dropped)"
+              "parsed": "VP of Engineering @ Orion Telecom (Aug 2022 - Feb 2023)"
             }
           ],
           "extraExperience": [],
@@ -1245,23 +1041,17 @@
       ],
       "error": null,
       "score": {
-        "composite": 27.7,
+        "composite": 94.5,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 76.9,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 93.8
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Data Analyst at FreshKart",
-          "role dropped: Data Analyst at Quantia Labs",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Lucas Meyer",
@@ -1269,27 +1059,21 @@
           },
           "missingSkills": [
             "statistics",
-            "dbt",
-            "python",
-            "tableau",
-            "power bi",
-            "excel",
-            "airflow"
+            "dbt"
           ],
-          "extraSkills": [],
-          "missingCerts": [
-            "microsoft certified power bi data analyst associate pl 300",
-            "google data analytics certificate coursera"
+          "extraSkills": [
+            "statistics dbt"
           ],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Data Analyst @ FreshKart (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Data Analyst @ FreshKart (Nov 2025 - Present)"
             },
             {
               "truth": "Data Analyst @ Quantia Labs (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Data Analyst @ Quantia Labs (Mar 2023 - Oct 2025)"
             }
           ],
           "extraExperience": [],
@@ -1306,13 +1090,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 100,
+        "composite": 99.7,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 100,
+          "educationCerts": 96.7,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -1357,13 +1141,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 99.2,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 92.2,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -1411,13 +1195,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97.2,
+        "composite": 100,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 79.2,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -1461,13 +1245,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97,
+        "composite": 100,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 77.8,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -1508,15 +1292,15 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 97.1,
+        "composite": 99.8,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 78.8,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 100
+          "summaryTitle": 96
         },
         "hardFailures": [],
         "diffs": {
@@ -1559,13 +1343,13 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 94.8,
+        "composite": 98.3,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 47.6,
+          "educationCerts": 83.3,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -1578,12 +1362,9 @@
           "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [
-            "chartered financial analyst cfa level ii",
             "financial modeling certificate wall street prep"
           ],
-          "extraCerts": [
-            "chartered financial analyst cfa level ii https linkedin.com in diego fernandez"
-          ],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Finance Manager @ CapitalWorks (Nov 2025 - Present)",
@@ -1614,52 +1395,34 @@
       ],
       "error": null,
       "score": {
-        "composite": 30.6,
+        "composite": 100,
         "fields": {
-          "identity": 90,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 22.2,
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 96.8
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Operations Executive at FreshKart",
-          "role dropped: Operations Executive at Metro Distribution",
-          "education dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Aisha Khan",
             "parsed": "Aisha Khan"
           },
-          "missingSkills": [
-            "sap",
-            "process improvement",
-            "team leadership",
-            "vendor management",
-            "inventory planning",
-            "excel"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
-          "extraCerts": [
-            "negotiated vendor terms saving 640000 annually across 28 suppliers.",
-            "managed daily operations for a warehouse shipping 9000 orders per day.",
-            "operations executive",
-            "metro distribution mar 2023 oct 2025",
-            "cut inventory shrinkage from 2.4 to 0.9 with cycle counting."
-          ],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Operations Executive @ FreshKart (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Operations Executive @ FreshKart (Nov 2025 - Present)"
             },
             {
               "truth": "Operations Executive @ Metro Distribution (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Operations Executive @ Metro Distribution (Mar 2023 - Oct 2025)"
             }
           ],
           "extraExperience": [],
@@ -1683,45 +1446,30 @@
       ],
       "error": null,
       "score": {
-        "composite": 27.7,
+        "composite": 98,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 93.2
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Junior Analyst at Quantia Labs",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Nimal Perera",
             "parsed": "NIMAL PERERA"
           },
-          "missingSkills": [
-            "communication",
-            "sql",
-            "excel",
-            "power bi",
-            "statistics",
-            "python"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "data analytics course q and j spiders",
-            "chatgpt and generative ai masterclass udemy"
-          ],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Junior Analyst @ Quantia Labs (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Junior Analyst @ Quantia Labs (Nov 2025 - Present)"
             }
           ],
           "extraExperience": [],
@@ -1740,13 +1488,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97.9,
+        "composite": 99.8,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
-          "skills": 90.9,
-          "educationCerts": 100,
+          "skills": 100,
+          "educationCerts": 97.6,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -1756,9 +1504,7 @@
             "truth": "Grace Mbeki",
             "parsed": "Grace Mbeki"
           },
-          "missingSkills": [
-            "p l management"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
           "extraCerts": [],
@@ -1792,13 +1538,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 99.2,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 91.7,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -1842,13 +1588,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 98,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 80,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -1897,14 +1643,14 @@
       ],
       "error": null,
       "score": {
-        "composite": 78,
+        "composite": 100,
         "fields": {
           "identity": 100,
-          "experience": 50,
+          "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 73.1,
-          "projects": 32,
+          "educationCerts": 100,
+          "projects": 100,
           "summaryTitle": 100
         },
         "hardFailures": [],
@@ -1915,27 +1661,23 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "advanced cardiac life support acls"
-          ],
-          "extraCerts": [
-            "advanced cardiac life support acls https linkedin.com in arjun patel"
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Nurse Team Lead @ St Mary General Hospital (11/2025 - Present)",
-              "parsed": "Nurse Team Lead @ St Mary General Hospital (2025 - Present)"
+              "parsed": "Nurse Team Lead @ St Mary General Hospital (11/2025 - Present)"
             },
             {
               "truth": "Senior Staff Nurse @ Sunrise Medical Centre (03/2023 - 10/2025)",
-              "parsed": "Sunrise Medical Centre @ Senior Staff Nurse ()"
+              "parsed": "Senior Staff Nurse @ Sunrise Medical Centre (03/2023 - 10/2025)"
             }
           ],
           "extraExperience": [],
           "projects": [
             {
               "truth": "Ward Handover Checklist (Jan 2026 - Mar 2026)",
-              "parsed": "Ward Handover () role=\"\""
+              "parsed": "Ward Handover Checklist (Jan 2026 - Mar 2026) role=\"Project Lead\""
             }
           ]
         }
@@ -1948,14 +1690,14 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 87.1,
+        "composite": 99.8,
         "fields": {
           "identity": 100,
-          "experience": 66.7,
+          "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 96.7,
-          "projects": 60,
+          "educationCerts": 100,
+          "projects": 100,
           "summaryTitle": 95.8
         },
         "hardFailures": [],
@@ -1975,14 +1717,14 @@
             },
             {
               "truth": "Senior Teacher @ St Thomas School (March 2023 - October 2025)",
-              "parsed": "St Thomas School @ Senior Teacher (March 2023 - October 2025)"
+              "parsed": "Senior Teacher @ St Thomas School (March 2023 - October 2025)"
             }
           ],
           "extraExperience": [],
           "projects": [
             {
               "truth": "Interactive Algebra Workbook (07/2026)",
-              "parsed": "Interactive Algebra Workbook (07/2026) role=\"\""
+              "parsed": "Interactive Algebra Workbook (07/2026) role=\"Author\""
             }
           ]
         }
@@ -1997,13 +1739,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97,
+        "composite": 100,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 77.8,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -2050,57 +1792,37 @@
       ],
       "error": null,
       "score": {
-        "composite": 37.7,
+        "composite": 100,
         "fields": {
-          "identity": 95,
-          "experience": 16.7,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 43.1,
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Senior UX Designer at Craftly",
-          "invented employer: \"Illustration | Figma | Design Systems | Prototyping | User Research\"",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Ananya Iyer",
             "parsed": "Ananya Iyer"
           },
-          "missingSkills": [
-            "usability testing",
-            "illustration",
-            "figma",
-            "design systems",
-            "prototyping",
-            "user research"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "google ux design certificate coursera"
-          ],
-          "extraCerts": [
-            "redesigned onboarding flow raising activation from 34 to 52 .",
-            "built a design system of 120 components adopted by 4 product teams.",
-            "google ux design certificate coursera senior ux designer craftly march 2023 october 2025",
-            "shipped mobile app redesign rated 4.8 stars across 21000 reviews."
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Design Lead @ Lumen Health (November 2025 - Present)",
-              "parsed": "Design Lead @  ()"
+              "parsed": "Design Lead @ Lumen Health (November 2025 - Present)"
             },
             {
               "truth": "Senior UX Designer @ Craftly (March 2023 - October 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Senior UX Designer @ Craftly (March 2023 - October 2025)"
             }
           ],
-          "extraExperience": [
-            "Usability Testing @ Illustration | Figma | Design Systems | Prototyping | User Research"
-          ],
+          "extraExperience": [],
           "projects": [
             {
               "truth": "Accessible Banking App Concept (07/2026)",
@@ -2122,51 +1844,36 @@
       ],
       "error": null,
       "score": {
-        "composite": 27.7,
+        "composite": 96.3,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 83.3,
           "projects": 100,
-          "summaryTitle": 93.1
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Finance Manager at Meridian Bank",
-          "role dropped: Senior Financial Analyst at Meridian Bank",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "James Carter",
             "parsed": "JAMES CARTER"
           },
-          "missingSkills": [
-            "forecasting",
-            "audit support",
-            "gaap",
-            "excel",
-            "sap",
-            "financial modeling",
-            "variance analysis"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [
-            "chartered financial analyst cfa level ii",
             "financial modeling certificate wall street prep"
           ],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Finance Manager @ Meridian Bank (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Finance Manager @ Meridian Bank (Nov 2025 - Present)"
             },
             {
               "truth": "Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)"
             }
           ],
           "extraExperience": [],
@@ -2183,13 +1890,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 99.3,
+        "composite": 99.4,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 100,
+          "educationCerts": 94.4,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -2237,13 +1944,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 83.9,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
-          "skills": 0,
-          "educationCerts": 88.9,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -2253,17 +1960,8 @@
             "truth": "Michael Osei",
             "parsed": "Michael Osei"
           },
-          "missingSkills": [
-            "power bi",
-            "statistics",
-            "excel",
-            "python",
-            "communication",
-            "sql"
-          ],
-          "extraSkills": [
-            "power bi statistics excel python communication sql"
-          ],
+          "missingSkills": [],
+          "extraSkills": [],
           "missingCerts": [],
           "extraCerts": [],
           "experience": [
@@ -2293,13 +1991,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 95.8,
+        "composite": 100,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
-          "skills": 90.9,
-          "educationCerts": 78.8,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -2309,9 +2007,7 @@
             "truth": "Sarah Lindqvist",
             "parsed": "Sarah Lindqvist"
           },
-          "missingSkills": [
-            "p l management"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
           "extraCerts": [],
@@ -2346,13 +2042,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97.9,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 78.6,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -2399,15 +2095,15 @@
       ],
       "error": null,
       "score": {
-        "composite": 98,
+        "composite": 99.6,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 80,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 100
+          "summaryTitle": 92.9
         },
         "hardFailures": [],
         "diffs": {
@@ -2446,13 +2142,13 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 89,
+        "composite": 100,
         "fields": {
           "identity": 100,
-          "experience": 66.7,
+          "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 73.1,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -2464,12 +2160,8 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "advanced cardiac life support acls"
-          ],
-          "extraCerts": [
-            "advanced cardiac life support acls https linkedin.com in kenji tanaka"
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Nurse Team Lead @ CityCare Clinics (November 2025 - Present)",
@@ -2477,7 +2169,7 @@
             },
             {
               "truth": "Senior Staff Nurse @ Harbour Health (March 2023 - October 2025)",
-              "parsed": "Harbour Health @ Senior Staff Nurse (March 2023 - October 2025)"
+              "parsed": "Senior Staff Nurse @ Harbour Health (March 2023 - October 2025)"
             }
           ],
           "extraExperience": [],
@@ -2500,44 +2192,26 @@
       ],
       "error": null,
       "score": {
-        "composite": 45.8,
+        "composite": 100,
         "fields": {
-          "identity": 90,
-          "experience": 33.3,
-          "bullets": 33.3,
-          "skills": 0,
-          "educationCerts": 64.4,
-          "projects": 60,
-          "summaryTitle": 96.8
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
+          "projects": 100,
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Senior Teacher at Greenfield High School",
-          "role dropped: Mathematics Teacher at Bright Minds Institute",
-          "roles merged into one entry",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Maria Garcia",
             "parsed": "Maria Garcia"
           },
-          "missingSkills": [
-            "assessment design",
-            "google classroom",
-            "classroom management",
-            "curriculum design",
-            "mentoring"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
-          "extraCerts": [
-            "introduced weekly formative quizzes improving homework completion to 92 .",
-            "led the school maths olympiad team to 3 regional medals.",
-            "designed a remedial programme that raised average scores by 18 in one term.",
-            "mathematics teacher",
-            "bright minds institute aug 2022 feb 2023",
-            "taught mathematics to 240 students across grades 9 to 12 with a 96 pass rate."
-          ],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Head of Department @ Greenfield High School (Nov 2025 - Present)",
@@ -2545,18 +2219,18 @@
             },
             {
               "truth": "Senior Teacher @ Greenfield High School (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Senior Teacher @ Greenfield High School (Mar 2023 - Oct 2025)"
             },
             {
               "truth": "Mathematics Teacher @ Bright Minds Institute (Aug 2022 - Feb 2023)",
-              "parsed": "(dropped)"
+              "parsed": "Mathematics Teacher @ Bright Minds Institute (Aug 2022 - Feb 2023)"
             }
           ],
           "extraExperience": [],
           "projects": [
             {
               "truth": "Interactive Algebra Workbook (07/2026)",
-              "parsed": "Interactive Algebra Workbook (07/2026) role=\"\""
+              "parsed": "Interactive Algebra Workbook (07/2026) role=\"Author\""
             }
           ]
         }
@@ -2573,50 +2247,34 @@
       ],
       "error": null,
       "score": {
-        "composite": 27.7,
+        "composite": 98,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 94.2
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Regional Sales Lead at BluePeak Insurance",
-          "role dropped: Key Account Manager at Vertex Consumer Goods",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Oliver Bennett",
             "parsed": "OLIVER BENNETT"
           },
-          "missingSkills": [
-            "b2b sales",
-            "territory planning",
-            "crm",
-            "cold outreach",
-            "negotiation",
-            "forecasting"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "hubspot sales software certification",
-            "spin selling certificate huthwaite"
-          ],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Regional Sales Lead @ BluePeak Insurance (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Regional Sales Lead @ BluePeak Insurance (Nov 2025 - Present)"
             },
             {
               "truth": "Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025)"
             }
           ],
           "extraExperience": [],
@@ -2634,13 +2292,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 99.3,
+        "composite": 99.8,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 100,
+          "educationCerts": 98.1,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -2684,33 +2342,23 @@
       ],
       "error": null,
       "score": {
-        "composite": 84.1,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
-          "skills": 0,
-          "educationCerts": 91,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
-        "hardFailures": [
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Diego Fernandez",
             "parsed": "Diego Fernandez"
           },
-          "missingSkills": [
-            "gaap",
-            "variance analysis",
-            "financial modeling",
-            "excel",
-            "audit support",
-            "sap",
-            "forecasting"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
           "extraCerts": [],
@@ -2749,13 +2397,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97.3,
+        "composite": 100,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 80,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -2800,13 +2448,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 95.5,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 55,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -2818,12 +2466,8 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "data analytics course q and j spiders"
-          ],
-          "extraCerts": [
-            "data analytics course qand j spiders"
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Data Analyst Intern @ Studio North (November 2025 - Present)",
@@ -2849,13 +2493,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 86.9,
+        "composite": 99.8,
         "fields": {
           "identity": 100,
-          "experience": 55.6,
+          "experience": 100,
           "bullets": 100,
-          "skills": 90.9,
-          "educationCerts": 95.8,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 96
         },
@@ -2865,24 +2509,22 @@
             "truth": "Grace Mbeki",
             "parsed": "Grace Mbeki"
           },
-          "missingSkills": [
-            "p l management"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Director of Product @ Cloudhaven (11/2025 - Present)",
-              "parsed": "Director of Product @ Cloudhaven (2025 - Present)"
+              "parsed": "Director of Product @ Cloudhaven (11/2025 - Present)"
             },
             {
               "truth": "Chief Operating Officer @ Apex Manufacturing (03/2023 - 10/2025)",
-              "parsed": "Chief Operating Officer @ Apex Manufacturing ()"
+              "parsed": "Chief Operating Officer @ Apex Manufacturing (03/2023 - 10/2025)"
             },
             {
               "truth": "VP of Engineering @ Orion Telecom (08/2022 - 02/2023)",
-              "parsed": "Orion Telecom @ VP of Engineering ()"
+              "parsed": "VP of Engineering @ Orion Telecom (08/2022 - 02/2023)"
             }
           ],
           "extraExperience": [],
@@ -2905,13 +2547,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97.9,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 78.6,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -2954,59 +2596,41 @@
       ],
       "error": null,
       "score": {
-        "composite": 38.2,
+        "composite": 100,
         "fields": {
           "identity": 100,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 47.1,
-          "educationCerts": 30,
-          "projects": 81.8,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
+          "projects": 100,
           "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Staff Engineer at OpenCartel",
-          "role dropped: Senior Software Engineer at Finloop",
-          "certifications section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Priya Nair",
             "parsed": "Priya Nair"
           },
-          "missingSkills": [
-            "postgresql",
-            "react",
-            "aws"
-          ],
-          "extraSkills": [
-            "november 2025 present",
-            "built an event pipeline processing 60 million events per day with 99.95 uptime",
-            "mentored 5 engineers and ran the frontend guild for two quarters",
-            "cut api p95 latency from 840ms to 210ms by adding caching and query optimisation",
-            "march 2023 october 2025",
-            "shipped a checkout redesign that raised conversion by 11 across 3 million monthly users"
-          ],
-          "missingCerts": [
-            "aws certified solutions architect amazon",
-            "meta front end developer certificate"
-          ],
+          "missingSkills": [],
+          "extraSkills": [],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Staff Engineer @ OpenCartel (November 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Staff Engineer @ OpenCartel (November 2025 - Present)"
             },
             {
               "truth": "Senior Software Engineer @ Finloop (March 2023 - October 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Senior Software Engineer @ Finloop (March 2023 - October 2025)"
             }
           ],
           "extraExperience": [],
           "projects": [
             {
               "truth": "Task Queue Platform (07/2026)",
-              "parsed": "AWS Certified Solutions Architect - Amazon Task Queue Platform (07/2026) role=\"Creator\""
+              "parsed": "Task Queue Platform (07/2026) role=\"Creator\""
             }
           ]
         }
@@ -3024,55 +2648,38 @@
       ],
       "error": null,
       "score": {
-        "composite": 29,
+        "composite": 99.3,
         "fields": {
           "identity": 95.6,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 92.6
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Nurse Team Lead at St Mary General Hospital",
-          "role dropped: Senior Staff Nurse at CityCare Clinics",
-          "role dropped: Registered Nurse at Sunrise Medical Centre",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Arjun Patel",
             "parsed": "ARJUN PATEL"
           },
-          "missingSkills": [
-            "emr documentation",
-            "wound care",
-            "triage",
-            "medication administration",
-            "iv therapy",
-            "patient assessment"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "basic life support bls american heart association",
-            "advanced cardiac life support acls"
-          ],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Nurse Team Lead @ St Mary General Hospital (11/2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Nurse Team Lead @ St Mary General Hospital (11/2025 - Present)"
             },
             {
               "truth": "Senior Staff Nurse @ CityCare Clinics (03/2023 - 10/2025)",
-              "parsed": "(dropped)"
+              "parsed": "Senior Staff Nurse @ CityCare Clinics (03/2023 - 10/2025)"
             },
             {
               "truth": "Registered Nurse @ Sunrise Medical Centre (08/2022 - 02/2023)",
-              "parsed": "(dropped)"
+              "parsed": "Registered Nurse @ Sunrise Medical Centre (08/2022 - 02/2023)"
             }
           ],
           "extraExperience": [],
@@ -3089,13 +2696,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 99.3,
+        "composite": 99.7,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 100,
+          "educationCerts": 96.7,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -3139,19 +2746,17 @@
       ],
       "error": null,
       "score": {
-        "composite": 91,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 50,
-          "projects": 60,
+          "educationCerts": 100,
+          "projects": 100,
           "summaryTitle": 100
         },
-        "hardFailures": [
-          "education dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Rohan Mehta",
@@ -3175,7 +2780,7 @@
           "projects": [
             {
               "truth": "Territory Expansion Playbook (Jan 2026 - Mar 2026)",
-              "parsed": "Territory Expansion Playbook (Jan 2026 - Mar 2026) role=\"\""
+              "parsed": "Territory Expansion Playbook (Jan 2026 - Mar 2026) role=\"Owner\""
             }
           ]
         }
@@ -3193,13 +2798,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97.1,
+        "composite": 100,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 78.8,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -3248,13 +2853,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97,
+        "composite": 98.3,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 77.8,
+          "educationCerts": 83.3,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -3266,7 +2871,9 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [],
+          "missingCerts": [
+            "financial modeling certificate wall street prep"
+          ],
           "extraCerts": [],
           "experience": [
             {
@@ -3297,15 +2904,15 @@
       ],
       "error": null,
       "score": {
-        "composite": 97.3,
+        "composite": 99.8,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 80,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 100
+          "summaryTitle": 95.7
         },
         "hardFailures": [],
         "diffs": {
@@ -3344,13 +2951,13 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 96.9,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 69.4,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -3362,12 +2969,8 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "chatgpt and generative ai masterclass udemy"
-          ],
-          "extraCerts": [
-            "chatgpt and generative ai masterclass udemy https linkedin.com in michael osei https github.com michaelosei"
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Junior Analyst @ TradeNest (Nov 2025 - Present)",
@@ -3393,40 +2996,26 @@
       ],
       "error": null,
       "score": {
-        "composite": 58.1,
+        "composite": 100,
         "fields": {
-          "identity": 90,
-          "experience": 50,
-          "bullets": 50,
-          "skills": 0,
-          "educationCerts": 72.6,
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 96.8
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Chief Operating Officer at Cloudhaven",
-          "roles merged into one entry",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Sarah Lindqvist",
             "parsed": "Sarah Lindqvist"
           },
-          "missingSkills": [
-            "m a integration",
-            "board reporting",
-            "strategy",
-            "p l management",
-            "org design",
-            "change management"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
-          "extraCerts": [
-            "sponsored a platform modernisation programme delivered 2 months early.",
-            "grew revenue 38 over three years while expanding ebitda margin by 6 points."
-          ],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Director of Product @ Orion Telecom (Nov 2025 - Present)",
@@ -3434,7 +3023,7 @@
             },
             {
               "truth": "Chief Operating Officer @ Cloudhaven (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Chief Operating Officer @ Cloudhaven (Mar 2023 - Oct 2025)"
             }
           ],
           "extraExperience": [],
@@ -3458,51 +3047,39 @@
       ],
       "error": null,
       "score": {
-        "composite": 27.7,
+        "composite": 94.5,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 76.9,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 94.9
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Analytics Lead at Northwind Retail",
-          "role dropped: Senior Data Analyst at FreshKart",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Lucas Meyer",
             "parsed": "LUCAS MEYER"
           },
           "missingSkills": [
-            "statistics",
-            "sql",
             "power bi",
-            "dbt",
-            "airflow",
-            "python",
-            "tableau"
+            "dbt"
           ],
-          "extraSkills": [],
-          "missingCerts": [
-            "microsoft certified power bi data analyst associate pl 300",
-            "google data analytics certificate coursera"
+          "extraSkills": [
+            "power bi dbt"
           ],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Analytics Lead @ Northwind Retail (November 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Analytics Lead @ Northwind Retail (November 2025 - Present)"
             },
             {
               "truth": "Senior Data Analyst @ FreshKart (March 2023 - October 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Senior Data Analyst @ FreshKart (March 2023 - October 2025)"
             }
           ],
           "extraExperience": [],
@@ -3519,13 +3096,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 100,
+        "composite": 99.4,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 100,
+          "educationCerts": 94.4,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -3574,15 +3151,15 @@
       ],
       "error": null,
       "score": {
-        "composite": 96.8,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 92.9,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 50
+          "summaryTitle": 100
         },
         "hardFailures": [],
         "diffs": {
@@ -3624,14 +3201,14 @@
       ],
       "error": null,
       "score": {
-        "composite": 84.8,
+        "composite": 100,
         "fields": {
           "identity": 100,
-          "experience": 66.7,
+          "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 71.7,
-          "projects": 60,
+          "educationCerts": 100,
+          "projects": 100,
           "summaryTitle": 100
         },
         "hardFailures": [],
@@ -3642,12 +3219,8 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "child safeguarding certificate"
-          ],
-          "extraCerts": [
-            "child safeguarding certificate https linkedin.com in maria garcia"
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Head of Department @ St Thomas School (Nov 2025 - Present)",
@@ -3655,14 +3228,14 @@
             },
             {
               "truth": "Senior Teacher @ Riverbend Academy (Mar 2023 - Oct 2025)",
-              "parsed": "Riverbend Academy @ Senior Teacher (Mar 2023 - Oct 2025)"
+              "parsed": "Senior Teacher @ Riverbend Academy (Mar 2023 - Oct 2025)"
             }
           ],
           "extraExperience": [],
           "projects": [
             {
               "truth": "Interactive Algebra Workbook (07/2026)",
-              "parsed": "Interactive Algebra Workbook (07/2026) role=\"\""
+              "parsed": "Interactive Algebra Workbook (07/2026) role=\"Author\""
             }
           ]
         }
@@ -3679,13 +3252,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97,
+        "composite": 100,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 77.8,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -3730,15 +3303,15 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 97.1,
+        "composite": 99.8,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 78.8,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 100
+          "summaryTitle": 96
         },
         "hardFailures": [],
         "diffs": {
@@ -3779,13 +3352,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97,
+        "composite": 98.3,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 77.8,
+          "educationCerts": 83.3,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -3797,7 +3370,9 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [],
+          "missingCerts": [
+            "financial modeling certificate wall street prep"
+          ],
           "extraCerts": [],
           "experience": [
             {
@@ -3828,46 +3403,26 @@
       ],
       "error": null,
       "score": {
-        "composite": 45.3,
+        "composite": 100,
         "fields": {
-          "identity": 90,
-          "experience": 33.3,
-          "bullets": 33.3,
-          "skills": 0,
-          "educationCerts": 20,
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 96.9
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Operations Manager at Metro Distribution",
-          "role dropped: Operations Executive at Apex Manufacturing",
-          "roles merged into one entry",
-          "education dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Aisha Khan",
             "parsed": "Aisha Khan"
           },
-          "missingSkills": [
-            "process improvement",
-            "inventory planning",
-            "team leadership",
-            "vendor management",
-            "excel",
-            "sap"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
-          "extraCerts": [
-            "cut inventory shrinkage from 2.4 to 0.9 with cycle counting.",
-            "led a team of 34 associates with 97 on time dispatch performance.",
-            "operations executive",
-            "apex manufacturing aug 2022 feb 2023",
-            "reduced order processing time by 31 through layout redesign.",
-            "managed daily operations for a warehouse shipping 9000 orders per day."
-          ],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Supply Chain Lead @ FreshKart (Nov 2025 - Present)",
@@ -3875,11 +3430,11 @@
             },
             {
               "truth": "Operations Manager @ Metro Distribution (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Operations Manager @ Metro Distribution (Mar 2023 - Oct 2025)"
             },
             {
               "truth": "Operations Executive @ Apex Manufacturing (Aug 2022 - Feb 2023)",
-              "parsed": "(dropped)"
+              "parsed": "Operations Executive @ Apex Manufacturing (Aug 2022 - Feb 2023)"
             }
           ],
           "extraExperience": [],
@@ -3903,45 +3458,30 @@
       ],
       "error": null,
       "score": {
-        "composite": 27.7,
+        "composite": 98,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 94.4
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Junior Analyst at TradeNest",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Nimal Perera",
             "parsed": "NIMAL PERERA"
           },
-          "missingSkills": [
-            "statistics",
-            "communication",
-            "power bi",
-            "sql",
-            "python",
-            "excel"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "data analytics course q and j spiders",
-            "chatgpt and generative ai masterclass udemy"
-          ],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Junior Analyst @ TradeNest (November 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Junior Analyst @ TradeNest (November 2025 - Present)"
             }
           ],
           "extraExperience": [],
@@ -3959,15 +3499,15 @@
       ],
       "error": null,
       "score": {
-        "composite": 72.2,
+        "composite": 99.3,
         "fields": {
-          "identity": 100,
-          "experience": 33.3,
+          "identity": 95,
+          "experience": 100,
           "bullets": 100,
-          "skills": 90.9,
-          "educationCerts": 27.8,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 50
+          "summaryTitle": 100
         },
         "hardFailures": [],
         "diffs": {
@@ -3975,24 +3515,18 @@
             "truth": "Grace Mbeki",
             "parsed": "Grace Mbeki"
           },
-          "missingSkills": [
-            "p l management"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "certified board director institute of directors"
-          ],
-          "extraCerts": [
-            "certified board director institute of directors https linkedin.com in grace mbeki"
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "VP of Engineering @ Orion Telecom (November 2025 - Present)",
-              "parsed": "Orion Telecom @ VP of Engineering (November 2025 - Present)"
+              "parsed": "VP of Engineering @ Orion Telecom (November 2025 - Present)"
             },
             {
               "truth": "VP of Engineering @ Meridian Bank (March 2023 - October 2025)",
-              "parsed": "Meridian Bank @ VP of Engineering (March 2023 - October 2025)"
+              "parsed": "VP of Engineering @ Meridian Bank (March 2023 - October 2025)"
             }
           ],
           "extraExperience": [],
@@ -4015,13 +3549,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 99.1,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 91.2,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -4071,13 +3605,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 98,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 80,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -4122,13 +3656,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97,
+        "composite": 100,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 77.8,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -4169,15 +3703,15 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 97.2,
+        "composite": 99.8,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 79.2,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 100
+          "summaryTitle": 95.8
         },
         "hardFailures": [],
         "diffs": {
@@ -4220,13 +3754,13 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 97,
+        "composite": 100,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 77.8,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -4269,53 +3803,34 @@
       ],
       "error": null,
       "score": {
-        "composite": 30.3,
+        "composite": 100,
         "fields": {
-          "identity": 90,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 20,
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 96.9
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Design Lead at AppForge",
-          "role dropped: Senior UX Designer at Craftly",
-          "education dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Ananya Iyer",
             "parsed": "Ananya Iyer"
           },
-          "missingSkills": [
-            "design systems",
-            "usability testing",
-            "illustration",
-            "prototyping",
-            "figma",
-            "user research"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
-          "extraCerts": [
-            "redesigned onboarding flow raising activation from 34 to 52 .",
-            "reduced design to development handoff defects by 41 with annotated specs.",
-            "senior ux designer",
-            "craftly mar 2023 oct 2025",
-            "ran 38 usability sessions that cut task failure rate by half.",
-            "built a design system of 120 components adopted by 4 product teams."
-          ],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Design Lead @ AppForge (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Design Lead @ AppForge (Nov 2025 - Present)"
             },
             {
               "truth": "Senior UX Designer @ Craftly (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Senior UX Designer @ Craftly (Mar 2023 - Oct 2025)"
             }
           ],
           "extraExperience": [],
@@ -4340,56 +3855,40 @@
       ],
       "error": null,
       "score": {
-        "composite": 27.7,
+        "composite": 96.3,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 83.3,
           "projects": 100,
-          "summaryTitle": 93.1
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Financial Analyst at CapitalWorks",
-          "role dropped: Financial Analyst at Northgate Foods",
-          "role dropped: Financial Analyst at Harbour Insurance",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "James Carter",
             "parsed": "JAMES CARTER"
           },
-          "missingSkills": [
-            "audit support",
-            "financial modeling",
-            "gaap",
-            "variance analysis",
-            "sap",
-            "excel",
-            "forecasting"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [
-            "chartered financial analyst cfa level ii",
             "financial modeling certificate wall street prep"
           ],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Financial Analyst @ CapitalWorks (Nov 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Financial Analyst @ CapitalWorks (Nov 2025 - Present)"
             },
             {
               "truth": "Financial Analyst @ Northgate Foods (Mar 2023 - Oct 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Financial Analyst @ Northgate Foods (Mar 2023 - Oct 2025)"
             },
             {
               "truth": "Financial Analyst @ Harbour Insurance (Aug 2022 - Feb 2023)",
-              "parsed": "(dropped)"
+              "parsed": "Financial Analyst @ Harbour Insurance (Aug 2022 - Feb 2023)"
             }
           ],
           "extraExperience": [],
@@ -4406,13 +3905,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 99.3,
+        "composite": 99.7,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 100,
+          "educationCerts": 96.7,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -4458,13 +3957,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 98.9,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 88.9,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -4481,7 +3980,7 @@
           "experience": [
             {
               "truth": "Junior Analyst @ CityCare Clinics (11/2025 - Present)",
-              "parsed": "Junior Analyst @ CityCare Clinics (2025 - Present)"
+              "parsed": "Junior Analyst @ CityCare Clinics (11/2025 - Present)"
             }
           ],
           "extraExperience": [],
@@ -4504,39 +4003,26 @@
       ],
       "error": null,
       "score": {
-        "composite": 74,
+        "composite": 100,
         "fields": {
           "identity": 100,
-          "experience": 77.8,
+          "experience": 100,
           "bullets": 100,
-          "skills": 0,
-          "educationCerts": 45.8,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
-        "hardFailures": [
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Sarah Lindqvist",
             "parsed": "Sarah Lindqvist"
           },
-          "missingSkills": [
-            "m a integration",
-            "org design",
-            "change management",
-            "p l management",
-            "strategy",
-            "board reporting"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "certified board director institute of directors"
-          ],
-          "extraCerts": [
-            "certified board director institute of directors https linkedin.com in sarah lindqvist"
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Director of Product @ Meridian Bank (Nov 2025 - Present)",
@@ -4548,7 +4034,7 @@
             },
             {
               "truth": "VP of Engineering @ Orion Telecom (Aug 2022 - Feb 2023)",
-              "parsed": "Orion Telecom @ VP of Engineering (Aug 2022 - Feb 2023)"
+              "parsed": "VP of Engineering @ Orion Telecom (Aug 2022 - Feb 2023)"
             }
           ],
           "extraExperience": [],
@@ -4572,13 +4058,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97.9,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 78.6,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -4619,15 +4105,15 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 98,
+        "composite": 99.6,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 80,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 100
+          "summaryTitle": 92.9
         },
         "hardFailures": [],
         "diffs": {
@@ -4666,13 +4152,13 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 86.1,
+        "composite": 100,
         "fields": {
           "identity": 100,
-          "experience": 55.6,
+          "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 71.7,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -4684,12 +4170,8 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "advanced cardiac life support acls"
-          ],
-          "extraCerts": [
-            "advanced cardiac life support acls https linkedin.com in kenji tanaka"
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Nurse Team Lead @ Sunrise Medical Centre (November 2025 - Present)",
@@ -4697,11 +4179,11 @@
             },
             {
               "truth": "Senior Staff Nurse @ Harbour Health (March 2023 - October 2025)",
-              "parsed": "Harbour Health @ Senior Staff Nurse (March 2023 - October 2025)"
+              "parsed": "Senior Staff Nurse @ Harbour Health (March 2023 - October 2025)"
             },
             {
               "truth": "Registered Nurse @ CityCare Clinics (August 2022 - February 2023)",
-              "parsed": "CityCare Clinics @ Registered Nurse (August 2022 - February 2023)"
+              "parsed": "Registered Nurse @ CityCare Clinics (August 2022 - February 2023)"
             }
           ],
           "extraExperience": [],
@@ -4725,55 +4207,41 @@
       ],
       "error": null,
       "score": {
-        "composite": 43.5,
+        "composite": 100,
         "fields": {
-          "identity": 90,
-          "experience": 16.7,
-          "bullets": 50,
-          "skills": 0,
-          "educationCerts": 75.2,
-          "projects": 60,
-          "summaryTitle": 46.7
+          "identity": 100,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
+          "projects": 100,
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Mathematics Teacher at Bright Minds Institute",
-          "roles merged into one entry",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Maria Garcia",
             "parsed": "Maria Garcia"
           },
-          "missingSkills": [
-            "mentoring",
-            "curriculum design",
-            "classroom management",
-            "google classroom",
-            "assessment design"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
-          "extraCerts": [
-            "led the school maths olympiad team to 3 regional medals.",
-            "introduced weekly formative quizzes improving homework completion to 92 .",
-            "designed a remedial programme that raised average scores by 18 in one term."
-          ],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Mathematics Teacher @ Greenfield High School (11/2025 - Present)",
-              "parsed": " @ Mathematics Teacher (2025 - Present)"
+              "parsed": "Mathematics Teacher @ Greenfield High School (11/2025 - Present)"
             },
             {
               "truth": "Mathematics Teacher @ Bright Minds Institute (03/2023 - 10/2025)",
-              "parsed": "(dropped)"
+              "parsed": "Mathematics Teacher @ Bright Minds Institute (03/2023 - 10/2025)"
             }
           ],
           "extraExperience": [],
           "projects": [
             {
               "truth": "Interactive Algebra Workbook (07/2026)",
-              "parsed": "Interactive Algebra Workbook (07/2026) role=\"\""
+              "parsed": "Interactive Algebra Workbook (07/2026) role=\"Author\""
             }
           ]
         }
@@ -4790,50 +4258,34 @@
       ],
       "error": null,
       "score": {
-        "composite": 27.7,
+        "composite": 98,
         "fields": {
           "identity": 86.7,
-          "experience": 0,
-          "bullets": 0,
-          "skills": 0,
-          "educationCerts": 0,
+          "experience": 100,
+          "bullets": 100,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 94.2
+          "summaryTitle": 100
         },
-        "hardFailures": [
-          "role dropped: Regional Sales Lead at Orion Telecom",
-          "role dropped: Key Account Manager at TradeNest",
-          "education dropped",
-          "certifications section dropped",
-          "skills section dropped"
-        ],
+        "hardFailures": [],
         "diffs": {
           "name": {
             "truth": "Oliver Bennett",
             "parsed": "OLIVER BENNETT"
           },
-          "missingSkills": [
-            "forecasting",
-            "territory planning",
-            "b2b sales",
-            "negotiation",
-            "crm",
-            "cold outreach"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "hubspot sales software certification",
-            "spin selling certificate huthwaite"
-          ],
+          "missingCerts": [],
           "extraCerts": [],
           "experience": [
             {
               "truth": "Regional Sales Lead @ Orion Telecom (November 2025 - Present)",
-              "parsed": "(dropped)"
+              "parsed": "Regional Sales Lead @ Orion Telecom (November 2025 - Present)"
             },
             {
               "truth": "Key Account Manager @ TradeNest (March 2023 - October 2025)",
-              "parsed": "(dropped)"
+              "parsed": "Key Account Manager @ TradeNest (March 2023 - October 2025)"
             }
           ],
           "extraExperience": [],
@@ -4851,13 +4303,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 99.3,
+        "composite": 99.7,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 100,
+          "educationCerts": 96.7,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -4906,13 +4358,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 80.4,
+        "composite": 100,
         "fields": {
-          "identity": 95,
-          "experience": 33.3,
+          "identity": 100,
+          "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 77.8,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -4929,11 +4381,11 @@
           "experience": [
             {
               "truth": "Finance Manager @ Northgate Foods (11/2025 - Present)",
-              "parsed": "Northgate Foods @ Finance Manager (11/2025 - Present)"
+              "parsed": "Finance Manager @ Northgate Foods (11/2025 - Present)"
             },
             {
               "truth": "Senior Financial Analyst @ CapitalWorks (03/2023 - 10/2025)",
-              "parsed": "CapitalWorks @ Senior Financial Analyst (03/2023 - 10/2025)"
+              "parsed": "Senior Financial Analyst @ CapitalWorks (03/2023 - 10/2025)"
             }
           ],
           "extraExperience": [],
@@ -4956,13 +4408,13 @@
       ],
       "error": null,
       "score": {
-        "composite": 97.3,
+        "composite": 100,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 80,
+          "educationCerts": 100,
           "projects": 100,
           "summaryTitle": 100
         },
@@ -5007,14 +4459,14 @@
       ],
       "error": null,
       "score": {
-        "composite": 90.1,
+        "composite": 100,
         "fields": {
           "identity": 100,
           "experience": 100,
           "bullets": 100,
           "skills": 100,
-          "educationCerts": 69.4,
-          "projects": 32,
+          "educationCerts": 100,
+          "projects": 100,
           "summaryTitle": 100
         },
         "hardFailures": [],
@@ -5025,23 +4477,19 @@
           },
           "missingSkills": [],
           "extraSkills": [],
-          "missingCerts": [
-            "chatgpt and generative ai masterclass udemy"
-          ],
-          "extraCerts": [
-            "chatgpt and generative ai masterclass udemy https linkedin.com in nimal perera https github.com nimalperera"
-          ],
+          "missingCerts": [],
+          "extraCerts": [],
           "experience": [
             {
               "truth": "Junior Analyst @ TradeNest (11/2025 - Present)",
-              "parsed": "Junior Analyst @ TradeNest (2025 - Present)"
+              "parsed": "Junior Analyst @ TradeNest (11/2025 - Present)"
             }
           ],
           "extraExperience": [],
           "projects": [
             {
               "truth": "Superstore Sales Analysis (Jan 2026 - Mar 2026)",
-              "parsed": "Superstore Sales () role=\"\""
+              "parsed": "Superstore Sales Analysis (Jan 2026 - Mar 2026) role=\"Developer\""
             }
           ]
         }
@@ -5054,15 +4502,15 @@
       "tags": [],
       "error": null,
       "score": {
-        "composite": 95.8,
+        "composite": 99.8,
         "fields": {
-          "identity": 95,
+          "identity": 100,
           "experience": 100,
           "bullets": 100,
-          "skills": 90.9,
-          "educationCerts": 78.8,
+          "skills": 100,
+          "educationCerts": 100,
           "projects": 100,
-          "summaryTitle": 100
+          "summaryTitle": 95.8
         },
         "hardFailures": [],
         "diffs": {
@@ -5070,9 +4518,7 @@
             "truth": "Grace Mbeki",
             "parsed": "Grace Mbeki"
           },
-          "missingSkills": [
-            "p l management"
-          ],
+          "missingSkills": [],
           "extraSkills": [],
           "missingCerts": [],
           "extraCerts": [],

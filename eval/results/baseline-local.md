@@ -1,123 +1,107 @@
 # Local parser baseline
 
-Cases: 80 | seed 20261223 | generated 2026-12-23T14:42:49.928Z
+Cases: 80 | seed 20261223 | generated 2026-12-27T11:12:14.156Z
 
-**Composite mean 79.5 | median 97 | min 27.7 | max 100**
->=90: 61.3% | <80: 28.8% | hard failures: 89 across 24 cases
+**Composite mean 99.5 | median 100 | min 94.5 | max 100**
+>=90: 100% | <80: 0% | hard failures: 0 across 0 cases
 
 ## By layout
 
 | Layout | Mean | Min | Cases |
 |---|---:|---:|---:|
-| canva | 28 | 27.7 | 10 |
-| two-column | 40.8 | 30.3 | 10 |
-| header-labels | 92.4 | 80.4 | 10 |
-| shuffled-synonyms | 93.7 | 74 | 10 |
-| wrapped | 94.4 | 78 | 10 |
-| single-column | 95 | 86.1 | 10 |
-| minimal-missing | 95.2 | 86.9 | 10 |
-| table-like | 96.6 | 72.2 | 10 |
+| canva | 97.2 | 94.5 | 10 |
+| table-like | 99.6 | 99.3 | 10 |
+| single-column | 99.7 | 98.3 | 10 |
+| wrapped | 99.7 | 98.3 | 10 |
+| minimal-missing | 99.8 | 99.6 | 10 |
+| two-column | 100 | 100 | 10 |
+| header-labels | 100 | 100 | 10 |
+| shuffled-synonyms | 100 | 100 | 10 |
 
 ## By field (0-100)
 
 | Field | Mean |
 |---|---:|
-| educationCerts | 65.2 |
-| experience | 71.9 |
-| skills | 72.2 |
-| bullets | 77.1 |
-| projects | 95.1 |
-| identity | 95.9 |
-| summaryTitle | 97 |
+| educationCerts | 98.3 |
+| identity | 98.5 |
+| skills | 99.4 |
+| summaryTitle | 99.4 |
+| experience | 100 |
+| bullets | 100 |
+| projects | 100 |
 
 ## Worst 10 cases
 
-### case-011 canva/data — 27.7
+### case-011 canva/data — 94.5
 tags: same-title-roles, missing-projects, skill-bars, decorative-headings
-fields: identity=86.7 experience=0 bullets=0 skills=0 educationCerts=0 projects=100 summaryTitle=93.8
-hard: role dropped: Data Analyst at FreshKart; role dropped: Data Analyst at Quantia Labs; education dropped; certifications section dropped; skills section dropped
+fields: identity=86.7 experience=100 bullets=100 skills=76.9 educationCerts=100 projects=100 summaryTitle=100
 name truth="Lucas Meyer" parsed="LUCAS MEYER"
-- exp truth: Data Analyst @ FreshKart (Nov 2025 - Present) | parsed: (dropped)
-- exp truth: Data Analyst @ Quantia Labs (Mar 2023 - Oct 2025) | parsed: (dropped)
-- missing skills: statistics, dbt, python, tableau, power bi, excel, airflow
+- exp truth: Data Analyst @ FreshKart (Nov 2025 - Present) | parsed: Data Analyst @ FreshKart (Nov 2025 - Present)
+- exp truth: Data Analyst @ Quantia Labs (Mar 2023 - Oct 2025) | parsed: Data Analyst @ Quantia Labs (Mar 2023 - Oct 2025)
+- missing skills: statistics, dbt
+- extra skills: statistics dbt
 
-### case-019 canva/fresher — 27.7
+### case-051 canva/data — 94.5
 tags: missing-projects, skill-bars, decorative-headings
-fields: identity=86.7 experience=0 bullets=0 skills=0 educationCerts=0 projects=100 summaryTitle=93.2
-hard: role dropped: Junior Analyst at Quantia Labs; education dropped; certifications section dropped; skills section dropped
-name truth="Nimal Perera" parsed="NIMAL PERERA"
-- exp truth: Junior Analyst @ Quantia Labs (Nov 2025 - Present) | parsed: (dropped)
-- missing skills: communication, sql, excel, power bi, statistics, python
+fields: identity=86.7 experience=100 bullets=100 skills=76.9 educationCerts=100 projects=100 summaryTitle=100
+name truth="Lucas Meyer" parsed="LUCAS MEYER"
+- exp truth: Analytics Lead @ Northwind Retail (November 2025 - Present) | parsed: Analytics Lead @ Northwind Retail (November 2025 - Present)
+- exp truth: Senior Data Analyst @ FreshKart (March 2023 - October 2025) | parsed: Senior Data Analyst @ FreshKart (March 2023 - October 2025)
+- missing skills: power bi, dbt
+- extra skills: power bi dbt
 
-### case-027 canva/finance — 27.7
+### case-027 canva/finance — 96.3
 tags: promotion-same-company, missing-projects, skill-bars, decorative-headings
-fields: identity=86.7 experience=0 bullets=0 skills=0 educationCerts=0 projects=100 summaryTitle=93.1
-hard: role dropped: Finance Manager at Meridian Bank; role dropped: Senior Financial Analyst at Meridian Bank; education dropped; certifications section dropped; skills section dropped
+fields: identity=86.7 experience=100 bullets=100 skills=100 educationCerts=83.3 projects=100 summaryTitle=100
 name truth="James Carter" parsed="JAMES CARTER"
-- exp truth: Finance Manager @ Meridian Bank (Nov 2025 - Present) | parsed: (dropped)
-- exp truth: Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025) | parsed: (dropped)
-- missing skills: forecasting, audit support, gaap, excel, sap, financial modeling, variance analysis
+- exp truth: Finance Manager @ Meridian Bank (Nov 2025 - Present) | parsed: Finance Manager @ Meridian Bank (Nov 2025 - Present)
+- exp truth: Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025) | parsed: Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)
 
-### case-035 canva/sales — 27.7
-tags: missing-projects, skill-bars, decorative-headings
-fields: identity=86.7 experience=0 bullets=0 skills=0 educationCerts=0 projects=100 summaryTitle=94.2
-hard: role dropped: Regional Sales Lead at BluePeak Insurance; role dropped: Key Account Manager at Vertex Consumer Goods; education dropped; certifications section dropped; skills section dropped
-name truth="Oliver Bennett" parsed="OLIVER BENNETT"
-- exp truth: Regional Sales Lead @ BluePeak Insurance (Nov 2025 - Present) | parsed: (dropped)
-- exp truth: Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025) | parsed: (dropped)
-- missing skills: b2b sales, territory planning, crm, cold outreach, negotiation, forecasting
-
-### case-051 canva/data — 27.7
-tags: missing-projects, skill-bars, decorative-headings
-fields: identity=86.7 experience=0 bullets=0 skills=0 educationCerts=0 projects=100 summaryTitle=94.9
-hard: role dropped: Analytics Lead at Northwind Retail; role dropped: Senior Data Analyst at FreshKart; education dropped; certifications section dropped; skills section dropped
-name truth="Lucas Meyer" parsed="LUCAS MEYER"
-- exp truth: Analytics Lead @ Northwind Retail (November 2025 - Present) | parsed: (dropped)
-- exp truth: Senior Data Analyst @ FreshKart (March 2023 - October 2025) | parsed: (dropped)
-- missing skills: statistics, sql, power bi, dbt, airflow, python, tableau
-
-### case-059 canva/fresher — 27.7
-tags: missing-projects, skill-bars, decorative-headings
-fields: identity=86.7 experience=0 bullets=0 skills=0 educationCerts=0 projects=100 summaryTitle=94.4
-hard: role dropped: Junior Analyst at TradeNest; education dropped; certifications section dropped; skills section dropped
-name truth="Nimal Perera" parsed="NIMAL PERERA"
-- exp truth: Junior Analyst @ TradeNest (November 2025 - Present) | parsed: (dropped)
-- missing skills: statistics, communication, power bi, sql, python, excel
-
-### case-067 canva/finance — 27.7
+### case-067 canva/finance — 96.3
 tags: same-title-roles, missing-projects, skill-bars, decorative-headings
-fields: identity=86.7 experience=0 bullets=0 skills=0 educationCerts=0 projects=100 summaryTitle=93.1
-hard: role dropped: Financial Analyst at CapitalWorks; role dropped: Financial Analyst at Northgate Foods; role dropped: Financial Analyst at Harbour Insurance; education dropped; certifications section dropped; skills section dropped
+fields: identity=86.7 experience=100 bullets=100 skills=100 educationCerts=83.3 projects=100 summaryTitle=100
 name truth="James Carter" parsed="JAMES CARTER"
-- exp truth: Financial Analyst @ CapitalWorks (Nov 2025 - Present) | parsed: (dropped)
-- exp truth: Financial Analyst @ Northgate Foods (Mar 2023 - Oct 2025) | parsed: (dropped)
-- exp truth: Financial Analyst @ Harbour Insurance (Aug 2022 - Feb 2023) | parsed: (dropped)
-- missing skills: audit support, financial modeling, gaap, variance analysis, sap, excel, forecasting
+- exp truth: Financial Analyst @ CapitalWorks (Nov 2025 - Present) | parsed: Financial Analyst @ CapitalWorks (Nov 2025 - Present)
+- exp truth: Financial Analyst @ Northgate Foods (Mar 2023 - Oct 2025) | parsed: Financial Analyst @ Northgate Foods (Mar 2023 - Oct 2025)
+- exp truth: Financial Analyst @ Harbour Insurance (Aug 2022 - Feb 2023) | parsed: Financial Analyst @ Harbour Insurance (Aug 2022 - Feb 2023)
 
-### case-075 canva/sales — 27.7
+### case-019 canva/fresher — 98
 tags: missing-projects, skill-bars, decorative-headings
-fields: identity=86.7 experience=0 bullets=0 skills=0 educationCerts=0 projects=100 summaryTitle=94.2
-hard: role dropped: Regional Sales Lead at Orion Telecom; role dropped: Key Account Manager at TradeNest; education dropped; certifications section dropped; skills section dropped
+fields: identity=86.7 experience=100 bullets=100 skills=100 educationCerts=100 projects=100 summaryTitle=100
+name truth="Nimal Perera" parsed="NIMAL PERERA"
+- exp truth: Junior Analyst @ Quantia Labs (Nov 2025 - Present) | parsed: Junior Analyst @ Quantia Labs (Nov 2025 - Present)
+
+### case-035 canva/sales — 98
+tags: missing-projects, skill-bars, decorative-headings
+fields: identity=86.7 experience=100 bullets=100 skills=100 educationCerts=100 projects=100 summaryTitle=100
 name truth="Oliver Bennett" parsed="OLIVER BENNETT"
-- exp truth: Regional Sales Lead @ Orion Telecom (November 2025 - Present) | parsed: (dropped)
-- exp truth: Key Account Manager @ TradeNest (March 2023 - October 2025) | parsed: (dropped)
-- missing skills: forecasting, territory planning, b2b sales, negotiation, crm, cold outreach
+- exp truth: Regional Sales Lead @ BluePeak Insurance (Nov 2025 - Present) | parsed: Regional Sales Lead @ BluePeak Insurance (Nov 2025 - Present)
+- exp truth: Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025) | parsed: Key Account Manager @ Vertex Consumer Goods (Mar 2023 - Oct 2025)
 
-### case-003 canva/nurse — 29
+### case-059 canva/fresher — 98
 tags: missing-projects, skill-bars, decorative-headings
-fields: identity=95.6 experience=0 bullets=0 skills=0 educationCerts=0 projects=100 summaryTitle=93.6
-hard: role dropped: Nurse Team Lead at Sunrise Medical Centre; role dropped: Senior Staff Nurse at CityCare Clinics; education dropped; certifications section dropped; skills section dropped
-name truth="Arjun Patel" parsed="ARJUN PATEL"
-- exp truth: Nurse Team Lead @ Sunrise Medical Centre (Nov 2025 - Present) | parsed: (dropped)
-- exp truth: Senior Staff Nurse @ CityCare Clinics (Mar 2023 - Oct 2025) | parsed: (dropped)
-- missing skills: emr documentation, iv therapy, wound care, triage, patient assessment, medication administration
+fields: identity=86.7 experience=100 bullets=100 skills=100 educationCerts=100 projects=100 summaryTitle=100
+name truth="Nimal Perera" parsed="NIMAL PERERA"
+- exp truth: Junior Analyst @ TradeNest (November 2025 - Present) | parsed: Junior Analyst @ TradeNest (November 2025 - Present)
 
-### case-043 canva/nurse — 29
-tags: numeric-dates, missing-projects, skill-bars, decorative-headings
-fields: identity=95.6 experience=0 bullets=0 skills=0 educationCerts=0 projects=100 summaryTitle=92.6
-hard: role dropped: Nurse Team Lead at St Mary General Hospital; role dropped: Senior Staff Nurse at CityCare Clinics; role dropped: Registered Nurse at Sunrise Medical Centre; education dropped; certifications section dropped; skills section dropped
-name truth="Arjun Patel" parsed="ARJUN PATEL"
-- exp truth: Nurse Team Lead @ St Mary General Hospital (11/2025 - Present) | parsed: (dropped)
-- exp truth: Senior Staff Nurse @ CityCare Clinics (03/2023 - 10/2025) | parsed: (dropped)
-- exp truth: Registered Nurse @ Sunrise Medical Centre (08/2022 - 02/2023) | parsed: (dropped)
-- missing skills: emr documentation, wound care, triage, medication administration, iv therapy, patient assessment
+### case-075 canva/sales — 98
+tags: missing-projects, skill-bars, decorative-headings
+fields: identity=86.7 experience=100 bullets=100 skills=100 educationCerts=100 projects=100 summaryTitle=100
+name truth="Oliver Bennett" parsed="OLIVER BENNETT"
+- exp truth: Regional Sales Lead @ Orion Telecom (November 2025 - Present) | parsed: Regional Sales Lead @ Orion Telecom (November 2025 - Present)
+- exp truth: Key Account Manager @ TradeNest (March 2023 - October 2025) | parsed: Key Account Manager @ TradeNest (March 2023 - October 2025)
+
+### case-007 wrapped/finance — 98.3
+tags: numeric-dates, missing-summary, wrapped-title-link
+fields: identity=100 experience=100 bullets=100 skills=100 educationCerts=83.3 projects=100 summaryTitle=100
+name truth="James Carter" parsed="James Carter"
+- exp truth: Finance Manager @ Northgate Foods (11/2025 - Present) | parsed: Finance Manager @ Northgate Foods (11/2025 - Present)
+- exp truth: Senior Financial Analyst @ CapitalWorks (03/2023 - 10/2025) | parsed: Senior Financial Analyst @ CapitalWorks (03/2023 - 10/2025)
+- exp truth: Financial Analyst @ Meridian Bank (08/2022 - 02/2023) | parsed: Financial Analyst @ Meridian Bank (08/2022 - 02/2023)
+
+### case-017 single-column/finance — 98.3
+tags: -
+fields: identity=100 experience=100 bullets=100 skills=100 educationCerts=83.3 projects=100 summaryTitle=100
+name truth="Diego Fernandez" parsed="Diego Fernandez"
+- exp truth: Finance Manager @ CapitalWorks (Nov 2025 - Present) | parsed: Finance Manager @ CapitalWorks (Nov 2025 - Present)
+- exp truth: Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025) | parsed: Senior Financial Analyst @ Meridian Bank (Mar 2023 - Oct 2025)

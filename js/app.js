@@ -1622,7 +1622,7 @@ class ResuCraftApp {
     this._preTailorSnapshot = JSON.parse(JSON.stringify(this.resumeData));
     if (!this.resumeData.experience || this.resumeData.experience.length === 0) return;
 
-    const woven = window.resumeEngine ? window.resumeEngine.weaveKeywordIntoExperience(this.resumeData, keyword) : false;
+    const woven = window.resumeEngine ? window.resumeEngine.weaveKeywordIntoExperience(this.resumeData, keyword, { confirmed: true }) : false;
     if (!woven) {
       this.showToast(`"${keyword}" is already incorporated into your experience bullets.`, 'info');
       return;
@@ -1763,6 +1763,11 @@ class ResuCraftApp {
       return;
     }
 
+    const unsupported = targetKeywords.filter(kw => window.resumeEngine.classifyKeywordEvidence(this.resumeData, kw).status !== 'evidenced');
+    if (unsupported.length && !window.confirm(`No clear evidence for ${unsupported.join(', ')} was found in your resume. Only weave ${unsupported.length === 1 ? 'it' : 'them'} into a bullet if the underlying work is true and you can defend it in an interview. Continue?`)) {
+      this.showToast('Tailoring cancelled — no unsupported skill was added.', 'info');
+      return;
+    }
     const variations = window.resumeEngine.tailorBullet(originalText, targetKeywords, exp ? exp.title : "", exp ? exp.company : "");
 
     resultsContainer.innerHTML = `
@@ -1829,15 +1834,18 @@ class ResuCraftApp {
   }
 
   generateSmartSummary() {
-    const topKeywords = this.atsResult && this.atsResult.missingKeywords && this.atsResult.missingKeywords.length > 0 ?
-      this.atsResult.missingKeywords : (this.atsResult && this.atsResult.foundKeywords ? this.atsResult.foundKeywords : []);
+    // Never claim missing JD skills in the summary. Only evidenced
+    // keywords may be mirrored; gaps go through confirm-to-add.
+    const topKeywords = this.atsResult && this.atsResult.foundKeywords && this.atsResult.foundKeywords.length > 0 ?
+      this.atsResult.foundKeywords : Object.values(this.resumeData.skills || {}).flat().slice(0, 4);
 
     const summaries = window.resumeEngine.generateTailoredSummaries(
       this.resumeData.name,
       this.resumeData.targetTitle,
       "3+",
       topKeywords,
-      this.resumeData.summary
+      this.resumeData.summary,
+      { resumeData: this.resumeData }
     );
 
     const chosenSummary = summaries[0].text;
@@ -2835,9 +2843,12 @@ class ResuCraftApp {
     if (!this.inlineEditing) this.syncInlineEdits();
   }
 
-  syncInlineEdits() {
+  syncInlineEdits(force = false) {
     const doc = document.getElementById('printable-resume');
     if (!doc || !this.resumeData) return;
+    // Export/template switches must never reinterpret a rendered resume
+    // as edits. Only sync while Edit on Page is active or after an edit.
+    if (!force && !this.inlineEditing && !this._inlineDirty) return;
     const text = el => el ? el.innerText.replace(/\s+/g, ' ').trim() : '';
     const richHtml = el => {
       if (!el || !window.resumeTemplates) return '';
@@ -2869,8 +2880,8 @@ class ResuCraftApp {
       const items = section.querySelectorAll('.classic-exp-item, .exp-item, .proj-item');
       if (!items.length) return;
       const parsed = Array.from(items).map(item => ({
-        title: text(item.querySelector('.classic-exp-title, .proj-name, .exp-title, h3, strong')),
-        company: text(item.querySelector('.classic-exp-company, .exp-company')),
+        title: text(item.querySelector('.classic-exp-title, .proj-name, .exp-role, .exp-title')),
+        company: text(item.querySelector('.classic-exp-company, .exp-company')).replace(/^@\s*/, ''),
         role: text(item.querySelector('.proj-role')).replace(/^[•·\s]+/, ''),
         tech: text(item.querySelector('.proj-tech-list')),
         period: text(item.querySelector('.classic-proj-period, .proj-period, .classic-exp-period, .exp-period, .exp-date')),
@@ -2878,7 +2889,11 @@ class ResuCraftApp {
         bullets: Array.from(item.querySelectorAll('li')).map(li => text(li)).filter(Boolean)
       })).filter(x => x.title || x.company || x.bullets.length);
       if (heading.includes('EXPERIENCE') && parsed.length) {
-        this.resumeData.experience = parsed.map((x, i) => ({ ...(this.resumeData.experience?.[i] || {}), title: x.title, company: x.company, period: x.period, bullets: x.bullets, bulletsHtml: x.bulletEls.map(li => richHtml(li)) }));
+        this.resumeData.experience = parsed.map((x, i) => {
+          const prev = this.resumeData.experience?.[i] || {};
+          const company = prev.company && x.company.startsWith(prev.company) ? prev.company : x.company;
+          return { ...prev, title: x.title || prev.title, company: company || prev.company, period: x.period || prev.period, bullets: x.bullets, bulletsHtml: x.bulletEls.map(li => richHtml(li)) };
+        });
       }
       if (heading.includes('PROJECT') && parsed.length) {
         this.resumeData.projects = parsed.map((x, i) => {
@@ -2901,12 +2916,26 @@ class ResuCraftApp {
         if (certs.length) this.resumeData.certifications = certs;
       }
       if (heading.includes('EDUCATION')) {
-        const rows = Array.from(section.querySelectorAll('.classic-edu-row, .edu-item, li')).map(el => text(el)).filter(Boolean);
-        if (rows.length) this.resumeData.education = rows.map((row, i) => ({ ...(this.resumeData.education?.[i] || {}), degree: row }));
+        const rows = Array.from(section.querySelectorAll('.classic-edu-row, .edu-item, li')).filter(el => text(el));
+        if (rows.length) this.resumeData.education = rows.map((rowEl, i) => {
+          const prev = this.resumeData.education?.[i] || {};
+          const degree = text(rowEl.querySelector('.edu-degree'));
+          if (degree) {
+            const inst = text(rowEl.querySelector('.edu-inst'));
+            const [institution, ...loc] = inst.split('•').map(v => v.trim());
+            return { ...prev, degree, institution: institution || prev.institution, location: loc.join(' • ') || prev.location, year: text(rowEl.querySelector('.edu-year')) || prev.year };
+          }
+          const row = text(rowEl);
+          const composed = [prev.degree, prev.institution, prev.location, prev.year].filter(Boolean).join(' ');
+          if (prev.degree && row.replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase() === composed.replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase()) return prev;
+          const parts = row.split(/\s+[–—-]\s+|\s+•\s+/).map(v => v.trim()).filter(Boolean);
+          return { ...prev, degree: parts[0] || prev.degree, institution: parts[1] || prev.institution, location: parts[2] || prev.location, year: parts[3] || prev.year };
+        });
       }
     });
     const status = document.getElementById('inline-edit-status');
     if (status && this.inlineEditing) status.textContent = 'Saved ✓';
+    this._inlineDirty = false;
     this.updatePageFitMeter();
   }
 
@@ -2922,7 +2951,8 @@ class ResuCraftApp {
       button.addEventListener('mousedown', e => e.preventDefault());
       button.addEventListener('click', () => {
         document.execCommand(button.getAttribute('data-format'), false, null);
-        this.syncInlineEdits();
+        this._inlineDirty = true;
+        this.syncInlineEdits(true);
       });
     });
     const download = document.getElementById('btn-inline-download');
@@ -2936,6 +2966,7 @@ class ResuCraftApp {
       let timer = null;
       canvas.addEventListener('input', () => {
         if (!this.inlineEditing) return;
+        this._inlineDirty = true;
         const status = document.getElementById('inline-edit-status');
         if (status) status.textContent = 'Saving…';
         clearTimeout(timer);

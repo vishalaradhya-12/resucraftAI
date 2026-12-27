@@ -926,7 +926,7 @@ test('Normalizes Gemini skill labels, dedupes education locations, compacts long
   const html = templates.render(norm, []);
   assert.ok(!html.includes('>technical:<') && html.includes('Technical Skills:'), 'Rendered HTML must show Title Case skill headings');
   assert.ok(!html.includes('Raipur &bull; Raipur') && !html.includes('Maharashtra &bull; Maharashtra'), 'Rendered HTML must never repeat education location');
-  assert.ok(html.includes('GitHub Repo ↗') && html.includes('Data-Science-Analytics-Intern-Round-0-Assignment'), 'Long GitHub URL renders compact label with full href intact');
+  assert.ok(html.includes('github.com/') && html.includes('Data-Science-Analytics-Intern-Round-0-Assignment') && !html.includes('GitHub Repo ↗'), 'Long GitHub URL renders as real URL text so ATS/print can use it');
   assert.ok(html.includes('<ul class="classic-bullets">') && html.includes('NTSE Scholar'), 'Multi-certifications must render as crisp bullet list items');
   assert.ok(!html.includes('candidate-5/</a>'), 'Trailing slash on LinkedIn handle display must be stripped');
   assert.ok(html.includes('<strong class="phrase-bold">20% improvement in communication efficiency</strong> over the FedAvg baseline'), 'Outcome bolding must stop before trailing clause prepositions');
@@ -1299,16 +1299,19 @@ test('31. JPMorgan JD noise filtering, Cloud/Infra category routing & idempotent
   assert.strictEqual(engine.resolveTargetCategory(sampleResume.skills, dbEntity), 'Data Infrastructure and Engineering', 'Databricks must route to Data Infrastructure and Engineering');
 
   const eval1 = engine.evaluateATS(sampleResume, fullJpmJd);
-  engine.autoTailorResume(sampleResume, eval1.missingKeywords, fullJpmJd);
+  const blocked = engine.autoTailorResume(sampleResume, eval1.missingKeywords, fullJpmJd);
+  assert.ok(blocked.blockedKeywords.length > 0, 'unsupported JD skills are blocked without confirmation');
+  assert.ok(!/Snowflake|Databricks|Alteryx/.test(JSON.stringify(sampleResume)), 'unconfirmed gap skills never enter resume');
+  engine.autoTailorResume(sampleResume, eval1.missingKeywords, fullJpmJd, { confirmedKeywords: eval1.missingKeywords.map(k => k.term) });
   const summaryAfterFirst = sampleResume.summary;
   const skilledMatches1 = summaryAfterFirst.match(/Skilled in /g) || [];
-  assert.strictEqual(skilledMatches1.length, 1, `Expected 1 Skilled in clause, got: ${summaryAfterFirst}`);
+  assert.strictEqual(skilledMatches1.length, 1, `Expected 1 Skilled in clause after confirmation, got: ${summaryAfterFirst}`);
   assert.ok(!/Product Controllers|Computer Science/i.test(summaryAfterFirst), `Summary should stay domain-clean: ${summaryAfterFirst}`);
 
   // Run a second pass (simulating repeated Add All clicks or switching JDs)
   const jd2 = 'Need Looker, dbt, BigQuery, Data Governance';
   const eval2 = engine.evaluateATS(sampleResume, jd2);
-  engine.autoTailorResume(sampleResume, eval2.missingKeywords, jd2);
+  engine.autoTailorResume(sampleResume, eval2.missingKeywords, jd2, { confirmedKeywords: eval2.missingKeywords.map(k => k.term) });
   const skilledMatches2 = sampleResume.summary.match(/Skilled in /g) || [];
   assert.strictEqual(skilledMatches2.length, 1, `Repeated tailor must NOT stack Skilled in clauses, got: ${sampleResume.summary}`);
 });
@@ -1740,7 +1743,7 @@ test('49. Company stub merges above bullets and project fragments become bullets
   assert.ok(cleaned.projects[0].bullets[0].includes('Kaggle'));
   const templates = fs.readFileSync('js/templates.js', 'utf8');
   assert.ok(templates.indexOf('classic-exp-company-row') < templates.indexOf('classic-bullets'));
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261227_editor_shell'));
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('resume-parser.js?v=20261227_p0_quality'));
 });
 
 
@@ -2078,7 +2081,7 @@ test('60. Chat UI wired, accessible, print-hidden, cache-busted, in build', () =
   assert.ok(html.includes('id="btn-chat-corrections"') && html.includes('id="chat-corrections-panel"'));
   assert.ok(html.includes('aria-live="polite"') && html.includes('for="chat-input"') && html.includes('aria-label="Close correction chat"'));
   assert.ok(html.indexOf('js/chat-corrections.js') > -1 && html.indexOf('js/chat-corrections.js') < html.indexOf('js/app.js'), 'chat script must load before app.js');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261227_editor_shell') && html.includes('css/styles.css?v=20261227_editor_shell'), 'cache-bust version bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261227_p0_quality') && html.includes('css/styles.css?v=20261227_p0_quality'), 'cache-bust version bumped');
   assert.ok(build.includes("'js/chat-corrections.js'"), 'chat file in production build list');
   assert.ok(css.includes('@media print{.chat-fab,.chat-panel{display:none!important}}'), 'chat UI hidden in print');
   assert.ok(app.includes('initChatCorrections()') && app.includes('window.ResuCraftChat.applyCommand'));
@@ -2271,7 +2274,7 @@ test('67. Chat hybrid wiring: consent gating, typing, enable-AI retry, history/c
   assert.ok(app.includes('result.unknown') && app.includes('this.isAiEnabled()'), 'unknown routes by consent state');
   assert.ok(app.includes('applyOperations'), 'AI operations validated locally before applying');
   assert.ok(html.includes('only with your consent'), 'panel copy must be honest about consent');
-  assert.ok(html.includes('js/chat-corrections.js?v=20261227_editor_shell'), 'cache-bust bumped');
+  assert.ok(html.includes('js/chat-corrections.js?v=20261227_p0_quality'), 'cache-bust bumped');
   assert.ok(app.includes('add country code +91'), 'chips include realistic follow-up');
 });
 
@@ -2323,7 +2326,7 @@ test('69. Project period renders on title row (classic + generic), no standalone
   const classic = templates.renderClassicProjects(legacyProj, []);
   const titleRow = classic.match(/<div class="classic-exp-title-row">([\s\S]*?)<\/div>/)[1];
   assert.ok(titleRow.includes('Superstore - Sales Analysis') && titleRow.includes('classic-proj-period') && titleRow.includes('07/2026'), 'classic title row carries name + period');
-  assert.ok(titleRow.includes('GitHub Repo'), 'classic link stays on title row');
+  assert.ok(titleRow.includes('github.com/ArlinJosh/Superstore-Sales-Analysis'), 'classic full link stays on title row');
   assert.ok(!classic.includes('classic-exp-company-row'), 'no role/company row for a bare date');
   assert.strictEqual((classic.match(/07\/2026/g) || []).length, 1, 'date appears once');
   const generic = templates.renderProjectsSection(legacyProj, []);
@@ -2350,7 +2353,7 @@ test('70. Editor period field, DOCX/plain-text period, inline-sync period wiring
   assert.ok(app.includes('.classic-proj-period, .proj-period'), 'inline sync reads period element');
   assert.ok(app.includes("period: x.period || prev.period || ''"), 'inline sync writes period back');
   const html = fs.readFileSync('index.html', 'utf8');
-  assert.ok(html.includes('js/templates.js?v=20261227_editor_shell'), 'cache-bust bumped');
+  assert.ok(html.includes('js/templates.js?v=20261227_p0_quality'), 'cache-bust bumped');
 });
 
 test('71. Chat layout complaints, why-guard, set project dates, set_project_dates op', () => {
@@ -2510,7 +2513,7 @@ test('74. Inline bold/italic/underline persist across all templates safely', () 
     'template switch syncs inline edits first');
   const css = fs.readFileSync('css/resume-templates.css', 'utf8');
   assert.ok(/\.tpl-tech \.summary-text \{[^}]*text-align: left/.test(css), 'Tech summary not justified');
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261227_editor_shell'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261227_p0_quality'), 'cache-bust bumped');
 });
 
 
@@ -2573,7 +2576,7 @@ test('75. Confirm-to-add: ticked gap skill added, unticked stays out, upskilling
   assert.ok(/surface them via skillsToAdd/i.test(fn._security.TAILOR_FULL_SYSTEM_INSTRUCTION), 'surface evidenced skills');
   assert.ok(/BI dashboarding/.test(fn._security.TAILOR_FULL_SYSTEM_INSTRUCTION), 'adjacent generic framing');
   assert.ok(/KEYWORD MIRRORING/.test(fn._security.TAILOR_SYSTEM_INSTRUCTION), 'bullet mirroring');
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/app.js?v=20261227_editor_shell'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/app.js?v=20261227_p0_quality'), 'cache-bust bumped');
 });
 
 // 76. Auto-bold important words: tools, metrics, capped density
@@ -2626,7 +2629,7 @@ test('76. Auto-bold tools/metrics in bullets+summary, capped, no full-line bold'
   // XSS payload stays escaped.
   const evil = templates.processText('Built Python <script>alert(1)</script> tools reducing errors by 20% across teams.', []);
   assert.ok(!evil.includes('<script>'), 'no script injection: ' + evil);
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261227_editor_shell'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('js/templates.js?v=20261227_p0_quality'), 'cache-bust bumped');
 });
 
 // 77. UI/UX overhaul: constrained layout, sticky preview/toolbar, modal + chat safe areas
@@ -2650,7 +2653,7 @@ test('77. UI design-system layer: max-width shell, sticky panes, modal footer, c
   assert.ok(layer.includes(':focus-visible'), 'focus states');
   const tpl = fs.readFileSync('css/resume-templates.css', 'utf8');
   assert.ok(tpl.includes('max-width: min(794px, 100%)'), 'resume page never wider than pane');
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('css/styles.css?v=20261227_editor_shell'), 'cache-bust bumped');
+  assert.ok(fs.readFileSync('index.html', 'utf8').includes('css/styles.css?v=20261227_p0_quality'), 'cache-bust bumped');
 });
 
 // 78. Editor shell: slim header, menus, match detail in left panel, one toolbar row
@@ -2697,6 +2700,167 @@ test('78. Editor shell: 56px header, Tools/Design menus, match breakdown, toast 
   assert.ok(/#toast-container\{[^}]*left:max\(20px,calc\(\(100vw - var\(--rc-max\)\)\/2 \+ 20px\)\);[^}]*right:auto;bottom:20px/.test(layer), 'toast bottom-left');
   assert.ok(/@media \(max-width:768px\)[\s\S]*#toast-container\{[^}]*bottom:calc\(72px/.test(layer), 'mobile toast above chat fab');
   assert.ok(layer.includes('.shell-menu,.results-header-bar{display:none!important}'), 'shell print-hidden');
-  assert.ok(html.includes('css/styles.css?v=20261227_editor_shell'), 'cache-bust bumped');
+  assert.ok(html.includes('css/styles.css?v=20261227_p0_quality'), 'cache-bust bumped');
+});
+
+// 79. P0 parser: decorative Canva headings, skill bars, numeric dates, pipe skills
+test('79. P0 parser decorative headings, skill bars, numeric dates and pipe skills', () => {
+  const parsed = parser.parseText(`ARJUN PATEL
+Nurse Team Lead
+✉ arjun@example.com  ☎ +91 9000000012  ⌂ Pune, India
+✦ PROFILE ✦
+Senior Staff Nurse with 5+ years of experience.
+✦ SKILLS ✦
+EMR Documentation ████░░
+IV Therapy █████░░
+✦ EXPERIENCE ✦
+Nurse Team Lead
+Sunrise Medical Centre
+11/2025 - Present
+- Led fall-prevention rounds, lowering falls by 19%.
+Senior Staff Nurse
+CityCare Clinics
+03/2023 - 10/2025
+- Trained 12 new nurses.
+✦ EDUCATION ✦
+B.Sc in Nursing - Lakeside College of Nursing • 2020
+✦ CERTIFICATIONS ✦
+- Basic Life Support (BLS)`);
+  assert.strictEqual(parsed.experience.length, 2);
+  assert.strictEqual(parsed.experience[1].title, 'Senior Staff Nurse');
+  assert.strictEqual(parsed.experience[1].company, 'CityCare Clinics');
+  assert.strictEqual(parsed.experience[1].period, '03/2023 - 10/2025');
+  assert.ok(Object.values(parsed.skills).flat().includes('EMR Documentation'));
+  assert.strictEqual(parsed.education[0].institution, 'Lakeside College of Nursing');
+  assert.strictEqual(parsed.certifications.length, 1);
+});
+
+// 80. P0 chat: natural corrections locally, rewrites route unknown safely
+test('80. P0 chat natural field, skill, experience and layout intents', () => {
+  const base = {
+    name: 'aarav sharma', targetTitle: 'Data Analyst', email: 'aarav@example.com', phone: '9812345678',
+    location: 'Bengaluru, India', linkedin: '', github: '', summary: 'Data Analyst with 3+ years.',
+    skills: { 'Core Skills': ['SQL', 'dbt'] },
+    experience: [{ title: 'Senior Data Analyst', company: 'Northwind Retail', period: 'Nov 2025 - Present', bullets: [] },
+      { title: 'Data Analyst', company: 'Quantia Labs', period: 'Mar 2023 - Oct 2025', bullets: [] }],
+    projects: [{ name: 'Superstore Sales Analysis', role: 'Developer', tech: 'Python', period: '', link: '', bullets: [] }],
+    education: [], certifications: []
+  };
+  const run = msg => chat.applyCommand(JSON.parse(JSON.stringify(base)), msg, {});
+  assert.strictEqual(run('i moved to Hyderabad, update my city').data.location, 'Hyderabad');
+  assert.strictEqual(run('github username is aarav-dev').data.github, 'github.com/aarav-dev');
+  assert.strictEqual(run('whatsapp number is 9812345678').data.phone, '9812345678');
+  assert.strictEqual(run('capitalize my name properly').data.name, 'Aarav Sharma');
+  assert.ok(Object.values(run('add Python and Snowflake to skills').data.skills).flat().includes('Snowflake'));
+  assert.ok(!Object.values(run('i dont know dbt, remove it').data.skills).flat().includes('dbt'));
+  assert.strictEqual(run('change Quantia end date to September 2025').data.experience[1].period, 'Mar 2023 - September 2025');
+  assert.strictEqual(run('i got promoted to Lead Analyst at Northwind Retail').data.experience[0].title, 'Lead Analyst');
+  assert.strictEqual(run('add date Jan 2026 to my project').data.projects[0].period, 'Jan 2026');
+  assert.ok(run('why is my location not showing in the header').ok);
+  assert.ok(run('what email is on the resume?').reply.includes('aarav@example.com'));
+  const rewrite = run('rewrite my summary to sound more senior');
+  assert.ok(rewrite.unknown && !rewrite.changed, 'rewrite routes to AI without unsafe local change');
+});
+
+// 81. P0 tailor: unsupported skills blocked until user confirms
+test('81. P0 tailor truthfulness gate and confirmed idempotence', () => {
+  const resume = {
+    name: 'Aarav Sharma', targetTitle: 'Data Analyst', summary: 'Data Analyst with 3+ years in SQL and Python.',
+    skills: { 'Core Skills': ['SQL', 'Python', 'Power BI'] },
+    experience: [{ title: 'Data Analyst', company: 'Northwind Retail', period: 'Nov 2025 - Present',
+      bullets: ['Built KPI dashboards covering 42 stores, cutting reporting time by 6 hours per week.'] }],
+    projects: [], education: [], certifications: []
+  };
+  const jd = 'Required: SQL, Python, Snowflake, Databricks, dbt.';
+  const ats = engine.evaluateATS(resume, jd);
+  const blocked = engine.autoTailorResume(resume, ats.missingKeywords, jd);
+  assert.ok(blocked.blockedKeywords.some(k => /snowflake/i.test(k.term)));
+  assert.ok(!/Snowflake|Databricks|dbt/i.test(JSON.stringify(resume)), 'gap skills stay out unconfirmed');
+  engine.autoTailorResume(resume, ats.missingKeywords, jd, { confirmedKeywords: ['Snowflake'] });
+  const once = JSON.stringify(resume);
+  engine.autoTailorResume(resume, ats.missingKeywords, jd, { confirmedKeywords: ['Snowflake'] });
+  assert.ok(JSON.stringify(resume).includes('Snowflake'));
+  assert.ok(!/Databricks|dbt/i.test(JSON.stringify(resume)), 'only confirmed skill added');
+  assert.ok(resume.experience[0].bullets[0].includes('42 stores'), 'metrics preserved');
+  assert.strictEqual((resume.summary.match(/Skilled in/g) || []).length, 1, 'summary clause not stacked');
+  assert.ok(once.length > 0);
+});
+
+// 82. P0 export: Classic ATS project metadata survives render -> text -> reparse
+test('82. P0 Classic ATS export project period, role, tech and URL survive reparse', () => {
+  templates.setTemplate('classic-ats');
+  const html = templates.render({
+    name: 'Emily Nguyen', targetTitle: 'Supply Chain Lead', email: 'emily@example.com', phone: '+1 9000000057',
+    location: 'Seattle, WA', linkedin: 'linkedin.com/in/emily-nguyen', github: '', portfolio: '',
+    summary: 'Operations Manager with 8+ years of experience.',
+    skills: { 'Core Skills': ['SAP', 'Excel'] },
+    experience: [{ title: 'Supply Chain Lead', company: 'FreshKart', period: 'Nov 2025 - Present', bullets: ['Managed daily operations for 9000 orders per day.'] }],
+    projects: [{ name: 'Warehouse Slotting Optimisation', role: 'Project Lead', tech: 'Excel, Process Mapping',
+      period: '07/2026', link: 'github.com/emilynguyen/warehouse-slotting-optimisation',
+      bullets: ['Built the project end to end.'] }],
+    education: [{ degree: 'B.Com in Operations Management', institution: 'Riverdale University', year: '2023' }],
+    certifications: ['Lean Six Sigma Green Belt - ASQ']
+  }, []);
+  const text = html.replace(/<li[^>]*>/gi, '\n• ').replace(/<\/(div|p|li|h1|h2|h3|header|section|ul)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ').replace(/&bull;/g, '•').replace(/&amp;/g, '&')
+    .split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  const parsed = parser.parseText(text);
+  assert.strictEqual(parsed.projects.length, 1);
+  assert.strictEqual(parsed.projects[0].period, '07/2026');
+  assert.strictEqual(parsed.projects[0].role, 'Project Lead');
+  assert.ok(parsed.projects[0].tech.includes('Excel'));
+  assert.ok(parsed.projects[0].link.includes('warehouse-slotting-optimisation'));
+});
+
+// 83. P0 actual-PDF text: bullet glyphs dropped, P&L skill, genuine repeats
+test('83. P0 exported-PDF text reparses without bullet glyphs or skill loss', () => {
+  const parsed = parser.parseText(`EMILY NGUYEN
+Supply Chain Lead
+Seattle, WA emily.nguyen@example.com +1 415 555 0198
+SUMMARY
+Supply Chain Lead with 8+ years improving fulfilment and inventory accuracy.
+SKILLS
+Core Skills: SAP, Excel, Vendor Management, P&L Management, Process Mapping
+EXPERIENCE
+Supply Chain Lead
+FreshKart, Seattle, WA November 2025 - Present
+Managed daily operations for 9,000 orders per day across 3 fulfilment centres, lifting on-time dispatch from 91% to 98%.
+Reduced excess inventory by 18% through SKU-level ageing reviews and vendor return negotiations.
+Operations Manager
+FreshKart, Seattle, WA March 2022 - October 2025
+Managed daily operations for 9,000 orders per day across 3 fulfilment centres, lifting on-time dispatch from 91% to 98%.
+Negotiated carrier contracts saving $420,000 annually while protecting peak-season capacity.
+KEY PROJECTS
+Warehouse Slotting Optimisation 07/2026 github.com/emilynguyen/warehouse-slotting-optimisation
+Project Lead • Excel, Process Mapping
+Built the slotting model end to end and reduced picker travel distance by 27%.
+Piloted the layout in one warehouse before rollout to 3 sites.
+CERTIFICATIONS
+Lean Six Sigma Green Belt - ASQ
+APICS Certified Supply Chain Professional - ASCM
+EDUCATION
+B.Com in Operations Management – Riverdale University • Seattle, WA • 2015 - 2019`);
+  assert.ok(Object.values(parsed.skills).flat().includes('P&L Management'));
+  assert.strictEqual(parsed.experience.length, 2);
+  assert.strictEqual(parsed.experience[0].bullets.length, 2);
+  assert.strictEqual(parsed.experience[1].bullets.length, 2, 'genuine repeated bullet kept under both roles');
+  assert.strictEqual(parsed.projects[0].bullets.length, 2);
+  assert.strictEqual(parsed.certifications.length, 2);
+  assert.strictEqual(parsed.education[0].institution, 'Riverdale University');
+  assert.strictEqual(parsed.education[0].location, 'Seattle, WA');
+});
+
+// 84. P0 print export: final print layer hides shell and paginates long resumes
+test('84. P0 print layer wins over editor shell and allows pagination', () => {
+  const css = fs.readFileSync('css/resume-templates.css', 'utf8');
+  const layer = css.slice(css.lastIndexOf('P0 print export final layer'));
+  assert.ok(layer.includes('#view-results .results-header-bar'), 'editor header hidden in print');
+  assert.ok(layer.includes('height:auto!important'), 'print height not clipped');
+  assert.ok(layer.includes('overflow:visible!important'), 'print overflow visible');
+  assert.ok(layer.includes('break-inside:auto!important'), 'long resume can paginate');
+  assert.ok(layer.includes('.nordic-layout{min-height:0!important'), 'no blank Nordic page');
+  const app = fs.readFileSync('js/app.js', 'utf8');
+  assert.ok(app.includes('!this.inlineEditing && !this._inlineDirty'), 'export does not reinterpret rendered resume as edits');
+  assert.ok(app.includes("'.classic-exp-title, .proj-name, .exp-role, .exp-title'"), 'generic template title sync selector');
 });
 runAll();

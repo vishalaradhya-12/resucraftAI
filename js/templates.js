@@ -350,13 +350,9 @@ class ResumeTemplates {
     const href = this.safeUrl(raw);
     if (!href) return null;
     const compact = raw.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/+$/, '');
-    if (compact.length <= 36) return { href, label: compact };
-    if (/github\.com/i.test(compact)) return { href, label: 'GitHub Repo ↗' };
-    if (/gitlab\.com/i.test(compact)) return { href, label: 'GitLab Repo ↗' };
-    if (/colab\.research/i.test(compact)) return { href, label: 'Colab Notebook ↗' };
-    const hostMatch = compact.match(/^([^/]+)/);
-    const host = hostMatch ? hostMatch[1] : '';
-    return { href, label: (host && host.length <= 28) ? `${host} ↗` : 'Project Link ↗' };
+    // Always show the real URL: ATS parsers and printed PDFs cannot use
+    // a decorative "GitHub Repo" label, and the link must survive export.
+    return { href, label: compact };
   }
 
   // Project period repair at render time: resumes parsed before the

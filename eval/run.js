@@ -5,7 +5,8 @@
  *   node eval/run.js --mode local            parser baseline (default)
  *   node eval/run.js --mode chat             local chat-engine ceiling
  *   node eval/run.js --mode ats              Classic ATS render->reparse round-trip
- *   node eval/run.js --mode all              local + chat + ats
+ *   node eval/run.js --mode tailor           JD extraction + truthful tailoring
+ *   node eval/run.js --mode all              local + chat + ats + tailor
  *   node eval/run.js --mode ai --model gemini-3-flash-preview --thinking high
  *        AI bake-off. Requires GEMINI_API_KEY in env. NEVER run without
  *        explicit budget approval: each case is a paid API call.
@@ -170,6 +171,98 @@ function runAts(engine, cases) {
   return results;
 }
 
+/* ---------------- tailor eval ---------------- */
+function runTailor(engine) {
+  const E = engine.resumeEngine;
+  const cases = [
+    {
+      id: 'data-snowflake-gap',
+      resume: { name: 'Aarav Sharma', targetTitle: 'Data Analyst', summary: 'Data Analyst with 3+ years in SQL, Python and Power BI.',
+        skills: { 'Core Skills': ['SQL', 'Python', 'Power BI', 'Excel'] },
+        experience: [{ title: 'Data Analyst', company: 'Northwind Retail', period: 'Nov 2025 - Present',
+          bullets: ['Built KPI dashboards covering 42 stores, cutting reporting time by 6 hours per week.'] }],
+        projects: [], education: [], certifications: [] },
+      jd: 'Data Analyst required: SQL, Python, Power BI, Snowflake, Databricks, dbt, stakeholder management.',
+      expectedKeywords: ['sql', 'python', 'power bi', 'snowflake'],
+      gapKeywords: ['Snowflake', 'Databricks', 'dbt']
+    },
+    {
+      id: 'finance-gaap',
+      resume: { name: 'Priya Nair', targetTitle: 'Financial Analyst', summary: 'Financial Analyst with 4+ years in GAAP and variance analysis.',
+        skills: { 'Core Skills': ['GAAP', 'Variance Analysis', 'Excel', 'Forecasting'] },
+        experience: [{ title: 'Financial Analyst', company: 'Meridian Bank', period: 'Jan 2022 - Present',
+          bullets: ['Led quarterly variance analysis across a 45 million portfolio.'] }],
+        projects: [], education: [], certifications: [] },
+      jd: 'Senior Financial Analyst: GAAP, variance analysis, financial modeling, SAP, audit support, forecasting.',
+      expectedKeywords: ['gaap', 'variance analysis', 'forecasting'],
+      gapKeywords: ['SAP']
+    },
+    {
+      id: 'nurse-emr',
+      resume: { name: 'Arjun Patel', targetTitle: 'Registered Nurse', summary: 'Registered Nurse with 5+ years in patient assessment and triage.',
+        skills: { 'Core Skills': ['Patient Assessment', 'Triage', 'Wound Care', 'EMR Documentation'] },
+        experience: [{ title: 'Registered Nurse', company: 'CityCare Clinics', period: 'Mar 2021 - Present',
+          bullets: ['Provided direct care for 18 patients per shift.'] }],
+        projects: [], education: [], certifications: [] },
+      jd: 'Registered Nurse required: patient assessment, triage, EMR documentation, IV therapy, medication administration.',
+      expectedKeywords: ['patient assessment', 'triage'],
+      gapKeywords: ['IV Therapy', 'Medication Administration']
+    },
+    {
+      id: 'swe-react',
+      resume: { name: 'Meera Rao', targetTitle: 'Software Engineer', summary: 'Software Engineer with 4+ years in JavaScript, React and Node.js.',
+        skills: { 'Core Skills': ['JavaScript', 'React', 'Node.js', 'PostgreSQL'] },
+        experience: [{ title: 'Software Engineer', company: 'Cloudhaven', period: 'Jun 2022 - Present',
+          bullets: ['Shipped a checkout redesign that raised conversion by 11%.'] }],
+        projects: [], education: [], certifications: [] },
+      jd: 'Software Engineer: JavaScript, React, TypeScript, AWS, Docker, GraphQL, PostgreSQL.',
+      expectedKeywords: ['javascript', 'react', 'postgresql'],
+      gapKeywords: ['TypeScript', 'AWS', 'Docker', 'GraphQL']
+    }
+  ];
+  const rows = cases.map(c => {
+    const extracted = E.extractJDKeywords(c.jd).keywords.map(k => String(k.term).toLowerCase());
+    const keywordHits = c.expectedKeywords.filter(k => extracted.some(t => t.includes(k) || k.includes(t))).length;
+    const ats = E.evaluateATS(JSON.parse(JSON.stringify(c.resume)), c.jd);
+    const unconfirmed = JSON.parse(JSON.stringify(c.resume));
+    const blockedResult = E.autoTailorResume(unconfirmed, ats.missingKeywords, c.jd);
+    const unconfirmedText = JSON.stringify(unconfirmed);
+    const leakedGaps = c.gapKeywords.filter(g => new RegExp(`\\b${g.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(unconfirmedText));
+    const confirmed = JSON.parse(JSON.stringify(c.resume));
+    const confirmTerm = c.gapKeywords[0];
+    E.autoTailorResume(confirmed, ats.missingKeywords, c.jd, { confirmedKeywords: [confirmTerm] });
+    const afterOnce = JSON.stringify(confirmed);
+    E.autoTailorResume(confirmed, ats.missingKeywords, c.jd, { confirmedKeywords: [confirmTerm] });
+    const idempotent = JSON.stringify(confirmed) === afterOnce;
+    const metricsPreserved = c.resume.experience.every((e, i) => (e.bullets || []).every(b => {
+      const nums = b.match(/\d+(?:\.\d+)?/g) || [];
+      return nums.every(n => JSON.stringify(confirmed.experience[i].bullets).includes(n));
+    }));
+    const checks = {
+      keywordRecall: c.expectedKeywords.length ? keywordHits / c.expectedKeywords.length : 1,
+      noUnconfirmedGapLeak: leakedGaps.length === 0,
+      blockedReported: blockedResult.blockedKeywords.length > 0,
+      confirmedAdded: JSON.stringify(confirmed).toLowerCase().includes(confirmTerm.toLowerCase()),
+      idempotent,
+      metricsPreserved
+    };
+    const passed = Object.values(checks).every(v => v === true || v >= 0.75);
+    return { id: c.id, extracted, missing: ats.missingKeywords.map(k => k.term), leakedGaps, checks, passed };
+  });
+  const summary = {
+    cases: rows.length,
+    passed: rows.filter(r => r.passed).length,
+    accuracy: Math.round(1000 * rows.filter(r => r.passed).length / rows.length) / 10,
+    unsafeGapLeaks: rows.reduce((n, r) => n + r.leakedGaps.length, 0),
+    meanKeywordRecall: Math.round(1000 * rows.reduce((n, r) => n + r.checks.keywordRecall, 0) / rows.length) / 10
+  };
+  const md = ['# Tailor truthfulness eval', '',
+    `Cases: ${summary.cases} | passed: **${summary.passed}/${summary.cases}** | unsafe gap leaks: **${summary.unsafeGapLeaks}** | mean expected-keyword recall: **${summary.meanKeywordRecall}%**`, '',
+    ...rows.map(r => `- ${r.passed ? 'PASS' : 'FAIL'} ${r.id}: extracted=[${r.extracted.join(', ')}] missing=[${r.missing.join(', ')}] leaked=[${r.leakedGaps.join(', ')}] checks=${JSON.stringify(r.checks)}`)
+  ].join('\n');
+  return { summary, rows, md };
+}
+
 /* ---------------- AI mode (interface only unless key present) ---------------- */
 const BAKE_OFF = [
   { name: 'flash-high (current prod)', model: 'gemini-3-flash-preview', thinking: 'high', estCostPerCaseUsd: 0.025 },
@@ -238,6 +331,11 @@ async function main() {
     const { summary, md } = runChat(engine);
     writeResult('chat-local', { meta, summary }, md);
     console.log(`CHAT local: accuracy ${summary.completionAccuracy}% unsafe ${summary.unsafeChanges} unknown ${summary.routedUnknown}/${summary.cases}`);
+  }
+  if (MODE === 'tailor' || MODE === 'all') {
+    const { summary, rows, md } = runTailor(engine);
+    writeResult('tailor-local', { meta, summary, rows }, md);
+    console.log(`TAILOR local: passed ${summary.passed}/${summary.cases} unsafe gap leaks ${summary.unsafeGapLeaks} keyword recall ${summary.meanKeywordRecall}%`);
   }
   if (MODE === 'ats' || MODE === 'all') {
     const results = runAts(engine, cases);

@@ -1085,3 +1085,20 @@ mark.kw-matched {
     line-height: 1.4 !important;
   }
 }
+
+/* P0 print export final layer: this stylesheet loads last, so these rules
+   must override the older one-page print assumptions above. Long resumes
+   paginate; editor chrome never prints. */
+@media print{
+  @page{size:A4 portrait;margin:0}
+  html,body{display:block!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;background:#fff!important}
+  body>.app-header,body>#view-scanner,#toast-container,.chat-fab,.chat-panel,.modal-backdrop,.inline-format-bar{display:none!important}
+  #view-results{display:block!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;background:#fff!important}
+  #view-results .results-header-bar,#view-results .left-cockpit,#view-results .canvas-toolbar,#view-results .mobile-back-bar,#view-results .mobile-segmented-bar{display:none!important}
+  #view-results .studio-container,#view-results .right-studio,#view-results .canvas-viewport,#view-results .resume-scale-wrapper,#view-results #resume-canvas-body{position:static!important;display:block!important;width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important;overflow:visible!important;background:#fff!important;break-after:auto!important;page-break-after:auto!important}
+  #view-results #printable-resume{position:static!important;display:block!important;width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;box-shadow:none!important;border:0!important;border-radius:0!important;overflow:visible!important;break-after:auto!important;page-break-after:auto!important;break-inside:auto!important;page-break-inside:auto!important}
+  #view-results #printable-resume .classic-exp-item,#view-results #printable-resume .exp-item,#view-results #printable-resume .proj-item{break-inside:avoid-page}
+  #view-results #printable-resume h1,#view-results #printable-resume h2,#view-results #printable-resume h3{break-after:avoid-page}
+  #view-results #printable-resume .nordic-layout{min-height:0!important;height:auto!important}
+  #view-results #printable-resume mark.kw-matched{background:transparent!important;border:0!important;color:inherit!important;padding:0!important;text-decoration:none!important}
+}
