@@ -491,6 +491,8 @@ class ResuCraftApp {
       });
     }
 
+    this.initShellMenus();
+
     // Active Resume Card in Left Panel
     const cardChangeBtn = document.getElementById('btn-card-change-resume');
     if (cardChangeBtn) {
@@ -945,6 +947,71 @@ class ResuCraftApp {
     this.bindResumeImporter();
   }
 
+  initShellMenus() {
+    const menus = [
+      { button: document.getElementById('btn-editor-tools'), menu: document.getElementById('editor-tools-menu') },
+      { button: document.getElementById('btn-design-menu'), menu: document.getElementById('design-menu') }
+    ].filter(entry => entry.button && entry.menu);
+    if (!menus.length) return;
+
+    const closeMenu = (entry, restoreFocus = false) => {
+      entry.menu.hidden = true;
+      entry.button.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) entry.button.focus();
+    };
+    const closeAll = (except = null) => {
+      menus.forEach(entry => { if (entry !== except) closeMenu(entry); });
+    };
+
+    menus.forEach(entry => {
+      entry.button.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = entry.menu.hidden;
+        closeAll(entry);
+        entry.menu.hidden = !willOpen;
+        entry.button.setAttribute('aria-expanded', String(willOpen));
+      });
+      entry.menu.addEventListener('click', (e) => {
+        // Tools actions and the layout guide leave the menu; design controls
+        // stay open so several settings can be adjusted in one visit.
+        if (e.target.closest('.shell-menu-item')) closeMenu(entry);
+      });
+      entry.menu.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          closeMenu(entry, true);
+        }
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      menus.forEach(entry => {
+        if (!entry.menu.hidden && !entry.menu.contains(e.target) && !entry.button.contains(e.target)) {
+          closeMenu(entry);
+        }
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const open = menus.find(entry => !entry.menu.hidden);
+      if (open) closeMenu(open, true);
+    });
+
+    // Accent swatches are spans in the original markup; make them operable
+    // by keyboard as well as pointer.
+    document.querySelectorAll('.color-swatch').forEach(swatch => {
+      swatch.setAttribute('role', 'button');
+      swatch.setAttribute('tabindex', '0');
+      swatch.setAttribute('aria-label', swatch.getAttribute('title') || 'Accent colour');
+      swatch.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          swatch.click();
+        }
+      });
+    });
+  }
+
   loadBenchmarkJd() {
     const profile = (typeof SAMPLE_PROFILES !== 'undefined' && SAMPLE_PROFILES[this.currentProfileId]) || (typeof SAMPLE_PROFILES !== 'undefined' && SAMPLE_PROFILES['vishal_aradhya']);
     if (profile && profile.matchingJD) {
@@ -1111,7 +1178,7 @@ class ResuCraftApp {
         scoreCircle.style.stroke = '#CBD5E1';
       }
       if (scoreBadge) {
-        scoreBadge.innerHTML = '<span class="badge badge-primary">Paste a Job Description Below</span>';
+        scoreBadge.innerHTML = '<span class="badge badge-primary">Add a job description</span>';
       }
       if (resultsScoreBadge) resultsScoreBadge.innerText = 'Waiting for Job Description';
       return;
@@ -1142,13 +1209,13 @@ class ResuCraftApp {
 
     if (scoreBadge) {
       if (score >= 85) {
-        scoreBadge.innerHTML = '<span class="badge badge-success">Strong Match Estimate</span>';
+        scoreBadge.innerHTML = '<span class="badge badge-success">Strong</span>';
       } else if (score >= 70) {
-        scoreBadge.innerHTML = '<span class="badge badge-primary">Good Match Estimate</span>';
+        scoreBadge.innerHTML = '<span class="badge badge-primary">Good</span>';
       } else if (score >= 50) {
-        scoreBadge.innerHTML = '<span class="badge badge-warning">Moderate Match Estimate</span>';
+        scoreBadge.innerHTML = '<span class="badge badge-warning">Moderate</span>';
       } else {
-        scoreBadge.innerHTML = '<span class="badge badge-danger">Low Match Estimate</span>';
+        scoreBadge.innerHTML = '<span class="badge badge-danger">Low</span>';
       }
     }
 
@@ -1239,10 +1306,10 @@ class ResuCraftApp {
       if (valElem) valElem.innerText = text || `${val || 0}%`;
     };
 
-    const bCount = breakdown ? `(${breakdown.matchedCount || 0}/${breakdown.totalCount || 0} terms)` : '';
+    const bCount = breakdown ? `(${breakdown.matchedCount || 0}/${breakdown.totalCount || 0})` : '';
     setMeter('cov-score', keywordCoverageScore, `${keywordCoverageScore || 0}% ${bCount}`);
     setMeter('tech-score', hardSkillsScore, `${hardSkillsScore || 0}%`);
-    const qCount = (this.atsResult.bulletStats && this.atsResult.bulletStats.quantifiedBullets !== undefined) ? ` (${this.atsResult.bulletStats.quantifiedBullets} quantified bullets)` : '';
+    const qCount = (this.atsResult.bulletStats && this.atsResult.bulletStats.quantifiedBullets !== undefined) ? ` (${this.atsResult.bulletStats.quantifiedBullets} bullets)` : '';
     setMeter('quant-score', quantificationScore, `${quantificationScore || 0}%${qCount}`);
     setMeter('verb-score', actionVerbScore, `${actionVerbScore || 0}%`);
   }
@@ -2740,11 +2807,11 @@ class ResuCraftApp {
     const a4Height = 1122;
 
     if (docHeight <= a4Height + 40) {
-      badge.innerHTML = '<span class="page-pill page-pill-success">1 Page Fit (Perfect for ATS)</span>';
+      badge.innerHTML = '<span class="page-pill page-pill-success">1 page</span>';
     } else if (docHeight <= a4Height * 2 + 60) {
-      badge.innerHTML = '<span class="page-pill page-pill-warning">2 Pages (Balanced Senior Fit)</span>';
+      badge.innerHTML = '<span class="page-pill page-pill-warning">2 pages</span>';
     } else {
-      badge.innerHTML = '<span class="page-pill page-pill-danger">3+ Pages (Consider trimming bullets)</span>';
+      badge.innerHTML = '<span class="page-pill page-pill-danger">3+ pages</span>';
     }
   }
 

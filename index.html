@@ -38,8 +38,8 @@
     rel="stylesheet">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/styles.css?v=20261223_ui_nits">
-  <link rel="stylesheet" href="css/resume-templates.css?v=20261223_ui_nits">
+  <link rel="stylesheet" href="css/styles.css?v=20261227_editor_shell">
+  <link rel="stylesheet" href="css/resume-templates.css?v=20261227_editor_shell">
 
   <style>
     .quickstart-guide {
@@ -384,69 +384,37 @@
       </div>
 
       <div class="rhb-center">
-        <!-- Compact Horizontal Match Score Strip -->
-        <div class="rhb-score-strip" id="ats-master-header-strip">
-          <div class="rhb-dial-wrap">
-            <svg class="score-svg-sm" width="44" height="44" viewBox="0 0 96 96">
+        <div class="match-pill" id="ats-master-header-strip" title="Resume-to-job-description match estimate. Breakdown is in the Match &amp; Tailor panel.">
+          <div class="rhb-dial-wrap" aria-hidden="true">
+            <svg class="score-svg-sm" width="36" height="36" viewBox="0 0 96 96">
               <circle class="score-circle-bg" cx="48" cy="48" r="42"></circle>
               <circle class="score-circle-progress" id="ats-progress-svg-circle" cx="48" cy="48" r="42"></circle>
             </svg>
             <span class="rhb-score-num" id="ats-score-value">88%</span>
           </div>
-
-          <div class="rhb-score-meta">
-            <div class="rhb-score-title-row">
-              <span class="rhb-score-title" title="Heuristic estimate: keyword coverage 45%, must-have skills 25%, quantified bullets 15%, action verbs 15%. It is not a score from any ATS vendor.">Resume–JD Match Estimate</span>
-              <span id="ats-score-rating"><span class="badge badge-success">Strong Match Estimate</span></span>
-            </div>
-            <div class="rhb-metrics-row">
-              <div class="rhb-metric">
-                <div class="rhb-metric-top"><span>Keywords</span><strong id="cov-score-val">85%</strong></div>
-                <div class="meter-track">
-                  <div class="meter-fill" id="cov-score-bar" style="width: 85%;"></div>
-                </div>
-              </div>
-              <div class="rhb-metric">
-                <div class="rhb-metric-top"><span>Skills</span><strong id="tech-score-val">90%</strong></div>
-                <div class="meter-track">
-                  <div class="meter-fill" id="tech-score-bar" style="width: 90%;"></div>
-                </div>
-              </div>
-              <div class="rhb-metric">
-                <div class="rhb-metric-top"><span>Metrics</span><strong id="quant-score-val">82%</strong></div>
-                <div class="meter-track">
-                  <div class="meter-fill" id="quant-score-bar" style="width: 82%;"></div>
-                </div>
-              </div>
-              <div class="rhb-metric">
-                <div class="rhb-metric-top"><span>Action</span><strong id="verb-score-val">88%</strong></div>
-                <div class="meter-track">
-                  <div class="meter-fill" id="verb-score-bar" style="width: 88%;"></div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <span class="match-pill-label">Match</span>
+          <span id="ats-score-rating"><span class="badge badge-success">Strong</span></span>
         </div>
       </div>
 
       <div class="rhb-right">
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-open-cover-letter">Cover Letter</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-open-versions">Versions</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-open-tracker">Tracker</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-open-interview">Interview Prep</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-export-docx">Download DOCX</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-ats-results"
-          title="Copy plaintext for application forms">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round" style="margin-right: 5px;">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-          </svg>
-          <span>Copy Text</span>
-        </button>
+        <div class="shell-menu-wrap">
+          <button type="button" class="btn btn-secondary btn-sm shell-menu-button" id="btn-editor-tools" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-tools-menu">
+            Tools
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </button>
+          <div class="shell-menu" id="editor-tools-menu" role="menu" hidden>
+            <button type="button" class="shell-menu-item" role="menuitem" id="btn-open-cover-letter">Cover Letter</button>
+            <button type="button" class="shell-menu-item" role="menuitem" id="btn-open-versions">Saved Versions</button>
+            <button type="button" class="shell-menu-item" role="menuitem" id="btn-open-tracker">Application Tracker</button>
+            <button type="button" class="shell-menu-item" role="menuitem" id="btn-open-interview">Interview Prep</button>
+            <div class="shell-menu-separator" role="separator"></div>
+            <button type="button" class="shell-menu-item" role="menuitem" id="btn-export-docx">Download DOCX</button>
+            <button type="button" class="shell-menu-item" role="menuitem" id="btn-copy-ats-results" title="Copy plaintext for application forms">Copy Text</button>
+          </div>
+        </div>
         <button type="button" class="btn btn-primary btn-sm" id="btn-print-pdf-results" title="Download tailored PDF">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round" style="margin-right: 5px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -530,7 +498,35 @@
               </div>
             </div>
 
-            <!-- ATS Master Score Card -->
+
+            <section class="match-breakdown" aria-labelledby="match-breakdown-title">
+              <div class="match-breakdown-header">
+                <h3 id="match-breakdown-title">Resume–JD match</h3>
+                <details class="score-explainer">
+                  <summary>How it works</summary>
+                  <p>Keyword coverage 45% · must-have skills 25% · quantified bullets 15% · strong action verbs 15%. This is a transparent ResuCraft heuristic, not a score or ranking from Workday, Taleo, Greenhouse, Lever or any other ATS vendor.</p>
+                </details>
+              </div>
+              <div class="rhb-metrics-row">
+                <div class="rhb-metric">
+                  <div class="rhb-metric-top"><span>Keywords</span><strong id="cov-score-val">85%</strong></div>
+                  <div class="meter-track"><div class="meter-fill" id="cov-score-bar" style="width: 85%;"></div></div>
+                </div>
+                <div class="rhb-metric">
+                  <div class="rhb-metric-top"><span>Skills</span><strong id="tech-score-val">90%</strong></div>
+                  <div class="meter-track"><div class="meter-fill" id="tech-score-bar" style="width: 90%;"></div></div>
+                </div>
+                <div class="rhb-metric">
+                  <div class="rhb-metric-top"><span>Metrics</span><strong id="quant-score-val">82%</strong></div>
+                  <div class="meter-track"><div class="meter-fill" id="quant-score-bar" style="width: 82%;"></div></div>
+                </div>
+                <div class="rhb-metric">
+                  <div class="rhb-metric-top"><span>Action verbs</span><strong id="verb-score-val">88%</strong></div>
+                  <div class="meter-track"><div class="meter-fill" id="verb-score-bar" style="width: 88%;"></div></div>
+                </div>
+              </div>
+            </section>
+
             <!-- How it Works Quick Guide -->
             <div class="quickstart-guide desktop-only">
               <div class="qs-steps">
@@ -545,12 +541,6 @@
               </div>
             </div>
 
-            <!-- ATS Match Score Strip is now pinned cleanly in the top header banner -->
-
-            <details class="score-explainer" style="margin: 10px 0; font-size: 12px; color: var(--text-muted);">
-              <summary style="cursor: pointer; font-weight: 600;">How the match estimate works</summary>
-              <p style="margin-top: 6px; line-height: 1.5;">Keyword coverage 45% · must-have skills 25% · quantified bullets 15% · strong action verbs 15%. This is a transparent ResuCraft heuristic, not a score or ranking from Workday, Taleo, Greenhouse, Lever or any other ATS vendor.</p>
-            </details>
 
             <!-- One-Click Auto-Tailor Action Command Bar -->
             <div class="auto-tailor-banner" id="auto-tailor-banner">
@@ -934,7 +924,7 @@
                     <line x1="4.5" y1="12.5" x2="10.5" y2="12.5" stroke="currentColor" stroke-width="0.9"
                       stroke-linecap="round" />
                   </svg>
-                  <span>Classic ATS</span>
+                  <span>Classic</span>
                 </button>
 
                 <button class="tpl-btn" data-tpl="tech" id="tpl-btn-tech"
@@ -950,7 +940,7 @@
                     <line x1="4.5" y1="12.5" x2="10" y2="12.5" stroke="currentColor" stroke-width="0.9"
                       stroke-linecap="round" />
                   </svg>
-                  <span>Tech Modern</span>
+                  <span>Tech</span>
                 </button>
 
                 <button class="tpl-btn" data-tpl="executive" id="tpl-btn-executive"
@@ -982,7 +972,7 @@
                     <line x1="4.5" y1="11.5" x2="11.5" y2="11.5" stroke="currentColor" stroke-width="0.8" />
                     <line x1="4.5" y1="13" x2="9" y2="13" stroke="currentColor" stroke-width="0.8" />
                   </svg>
-                  <span>Harvard Minimal</span>
+                  <span>Harvard</span>
                 </button>
 
                 <button class="tpl-btn" data-tpl="nordic" id="tpl-btn-nordic"
@@ -997,26 +987,33 @@
                     <line x1="7.5" y1="10.5" x2="12.5" y2="10.5" stroke="currentColor" stroke-width="0.9" />
                     <line x1="7.5" y1="12.5" x2="11" y2="12.5" stroke="currentColor" stroke-width="0.9" />
                   </svg>
-                  <span>Nordic Clean (2-Col)</span>
+                  <span>Nordic</span>
                 </button>
               </div>
 
-              <!-- Layout Gallery Button -->
-              <button type="button" class="btn-browse-layouts" id="btn-open-template-gallery"
-                title="Open visual layout guide and recommendations">
-                <span>Layout Guide</span>
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </button>
             </div>
 
-            <div class="toolbar-sep"></div>
+          </div>
 
-            <!-- Color Palettes with Label -->
-            <div class="color-picker-wrap">
-              <span class="toolbar-label">Accent:</span>
-              <div class="color-picker-group" title="Select Heading Accent">
+          <div class="toolbar-right">
+            <button id="btn-inline-edit" class="btn btn-primary btn-sm" type="button" aria-pressed="false" title="Edit the parsed resume directly on the page">✎ Edit on Page</button>
+            <span id="inline-edit-status" class="inline-edit-status" aria-live="polite"></span>
+
+            <div class="zoom-controls-group" title="Zoom canvas view">
+              <button id="btn-zoom-out" class="zoom-btn" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+              <button id="btn-zoom-fit" class="zoom-btn zoom-fit-btn" type="button" title="Reset zoom to 100%"><span id="zoom-level-label" class="zoom-level-text">100%</span></button>
+              <button id="btn-zoom-in" class="zoom-btn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+            </div>
+
+            <div class="shell-menu-wrap design-menu-wrap">
+              <button type="button" class="btn btn-secondary btn-sm shell-menu-button" id="btn-design-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="design-menu">
+                Design
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              <div class="shell-menu design-menu" id="design-menu" role="menu" hidden>
+                <div class="design-field">
+                  <span class="design-label" id="accent-label">Accent</span>
+                  <div class="color-picker-group" title="Select Heading Accent">
                 <span class="color-swatch swatch-black active" data-theme="black"
                   title="Executive Charcoal (ATS Default)"></span>
                 <span class="color-swatch swatch-navy" data-theme="navy" title="Deep Navy"></span>
@@ -1026,52 +1023,47 @@
                 <span class="color-swatch swatch-purple" data-theme="purple" title="Royal Purple"></span>
                 <span class="color-swatch swatch-slate" data-theme="slate" title="Obsidian Slate"></span>
               </div>
+                </div>
+                <div class="design-field">
+                  <label class="design-label" for="font-family-select">Font</label>
+                  <select id="font-family-select" class="form-select font-family-select" title="Select resume typography style">
+                    <option value="sora" selected>Sora · Geometric</option>
+                    <option value="space">Space Grotesk · Technical</option>
+                    <option value="garamond">EB Garamond · Editorial</option>
+                    <option value="playfair">Playfair · Serif</option>
+                    <option value="merriweather">Merriweather · Executive</option>
+                    <option value="inter">Inter · Neutral</option>
+                  </select>
+                </div>
+                <div class="design-field">
+                  <label class="design-label" for="font-size-select">Density</label>
+                  <select id="font-size-select" class="form-select" title="Select resume density">
+                    <option value="small">Compact (1 Page)</option>
+                    <option value="medium" selected>Standard</option>
+                    <option value="large">Spacious (2 Pages)</option>
+                  </select>
+                </div>
+                <label class="toggle-wrapper design-toggle" title="Visually highlight keywords from the target JD in the resume">
+                  <span>Highlight keywords</span>
+                  <span class="switch">
+                    <input type="checkbox" id="toggle-kw-highlight" checked>
+                    <span class="slider"></span>
+                  </span>
+                </label>
+                <div class="shell-menu-separator" role="separator"></div>
+                <!-- Layout Gallery Button -->
+              <button type="button" class="shell-menu-item design-layout-item" role="menuitem" id="btn-open-template-gallery"
+                title="Open visual layout guide and recommendations">
+                <span>Layout Guide</span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              </div>
             </div>
-          </div>
 
-          <div class="toolbar-right">
-            <button id="btn-inline-edit" class="btn btn-primary btn-sm" type="button" aria-pressed="false" title="Edit the parsed resume directly on the page">✎ Edit on Page</button>
-            <span id="inline-edit-status" class="inline-edit-status" aria-live="polite"></span>
-            <!-- Zoom Controls -->
-            <div class="zoom-controls-group" title="Zoom Canvas View">
-              <button id="btn-zoom-out" class="zoom-btn" title="Zoom Out (−)">−</button>
-              <span id="zoom-level-label" class="zoom-level-text">100%</span>
-              <button id="btn-zoom-in" class="zoom-btn" title="Zoom In (+)">+</button>
-              <button id="btn-zoom-fit" class="zoom-btn" style="width: auto; padding: 0 6px; font-size: 11px;"
-                title="Reset Zoom to 100%">100%</button>
-            </div>
-
-            <!-- Keyword Highlight Toggle -->
-            <label class="toggle-wrapper" title="Visually highlight keywords from the target JD in the resume">
-              <span class="switch">
-                <input type="checkbox" id="toggle-kw-highlight" checked>
-                <span class="slider"></span>
-              </span>
-              <span>Highlight Keywords</span>
-            </label>
-
-            <!-- Typography Style Selector -->
-            <select id="font-family-select" class="form-select font-family-select"
-              style="width: auto; padding: 4px 8px; font-size: 11px; font-weight: 500;"
-              title="Select Resume Typography Style">
-              <option value="sora" selected>Sora · Geometric</option>
-              <option value="space">Space Grotesk · Technical</option>
-              <option value="garamond">EB Garamond · Editorial</option>
-              <option value="playfair">Playfair · Serif</option>
-              <option value="merriweather">Merriweather · Executive</option>
-              <option value="inter">Inter · Neutral</option>
-            </select>
-
-            <!-- Font Size Scaling -->
-            <select id="font-size-select" class="form-select" style="width: auto; padding: 4px 8px; font-size: 11px;">
-              <option value="small">Compact (1 Page)</option>
-              <option value="medium" selected>Standard</option>
-              <option value="large">Spacious (2 Pages)</option>
-            </select>
-
-            <!-- Page Fit Indicator -->
-            <div id="page-fit-badge">
-              <span class="page-pill page-pill-success">1 Page Fit</span>
+            <div id="page-fit-badge" title="Estimated page fit">
+              <span class="page-pill page-pill-success">1 page</span>
             </div>
           </div>
         </div>
@@ -1604,13 +1596,13 @@
   <!-- Third-Party PDF & Word Client-Side Extraction Engines -->
 
   <!-- Script Modules with Cache Busters -->
-  <script src="js/sample-data.js?v=20261223_ui_nits"></script>
-  <script src="js/parser-v3.js?v=20261223_ui_nits"></script>
-  <script src="js/resume-parser.js?v=20261223_ui_nits"></script>
-  <script src="js/engine.js?v=20261223_ui_nits"></script>
-  <script src="js/templates.js?v=20261223_ui_nits"></script>
-  <script src="js/chat-corrections.js?v=20261223_ui_nits"></script>
-  <script src="js/app.js?v=20261223_ui_nits"></script>
+  <script src="js/sample-data.js?v=20261227_editor_shell"></script>
+  <script src="js/parser-v3.js?v=20261227_editor_shell"></script>
+  <script src="js/resume-parser.js?v=20261227_editor_shell"></script>
+  <script src="js/engine.js?v=20261227_editor_shell"></script>
+  <script src="js/templates.js?v=20261227_editor_shell"></script>
+  <script src="js/chat-corrections.js?v=20261227_editor_shell"></script>
+  <script src="js/app.js?v=20261227_editor_shell"></script>
 </body>
 
 </html>
